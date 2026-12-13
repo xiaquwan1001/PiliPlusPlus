@@ -497,77 +497,83 @@ void _showUiScaleDialog(BuildContext context, VoidCallback setState) {
     builder: (context) => AlertDialog(
       title: const Text('界面缩放'),
       contentPadding: const EdgeInsets.fromLTRB(24, 20, 24, 12),
+      // 缩放越大、逻辑宽越窄：`dialogTheme` 的 minWidth 280 在高倍率下会把
+      // 对话框挤成一条窄柱（1.6 倍真机实测「取消/确定」重叠、重置按不到）。
+      // 这里放开最小宽并允许内容滚动，保证**任何倍率下都能改回来**。
+      constraints: const BoxConstraints(minWidth: 0, maxWidth: 420),
       content: StatefulBuilder(
         onDispose: textController.dispose,
-        builder: (context, setDialogState) => Column(
-          spacing: 20,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Slider(
-              padding: .zero,
-              value: uiScale,
-              min: minUiScale,
-              max: maxUiScale,
-              secondaryTrackValue: 1.0,
-              divisions: ((maxUiScale - minUiScale) * 20).toInt(),
-              label: textController.text,
-              onChanged: (value) {
-                final next = value.toPrecision(2);
-                setDialogState(() {
-                  uiScale = next;
-                  textController.text = next.toStringAsFixed(2);
-                });
-              },
-              // 拖动只改读数，不落生效（见上面的注释：预览会把对话框压变形）。
-            ),
-            TextFormField(
-              controller: textController,
-              keyboardType: const .numberWithOptions(decimal: true),
-              inputFormatters: [
-                LengthLimitingTextInputFormatter(4),
-                FilteringTextInputFormatter.allow(RegExp(r'[\d.]+')),
-              ],
-              decoration: InputDecoration(
-                labelText: '缩放比例',
-                hintText: hintText,
-                helperText: '改完立刻生效，不需要重启',
-                border: const OutlineInputBorder(),
-              ),
-              onChanged: (value) {
-                final parsed = double.tryParse(value);
-                if (parsed != null &&
-                    parsed >= minUiScale &&
-                    parsed <= maxUiScale) {
+        builder: (context, setDialogState) => SingleChildScrollView(
+          child: Column(
+            spacing: 20,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Slider(
+                padding: .zero,
+                value: uiScale,
+                min: minUiScale,
+                max: maxUiScale,
+                secondaryTrackValue: 1.0,
+                divisions: ((maxUiScale - minUiScale) * 20).toInt(),
+                label: textController.text,
+                onChanged: (value) {
+                  final next = value.toPrecision(2);
                   setDialogState(() {
-                    uiScale = parsed;
+                    uiScale = next;
+                    textController.text = next.toStringAsFixed(2);
                   });
-                }
-              },
-            ),
-            if (uiScale > DeviceUtils.warnUiScaleAbove)
-              Row(
-                spacing: 8,
-                children: [
-                  Icon(
-                    Icons.warning_amber_rounded,
-                    size: 18,
-                    color: ColorScheme.of(context).error,
-                  ),
-                  Expanded(
-                    child: Text(
-                      '超过 ${DeviceUtils.warnUiScaleAbove.toStringAsFixed(2)} 后'
-                      '部分页面可能排版溢出（本仓只对 ≤'
-                      '${DeviceUtils.warnUiScaleAbove.toStringAsFixed(2)} 做过布局'
-                      '回归）。遇到挤压请调低。',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: ColorScheme.of(context).error,
+                },
+                // 拖动只改读数，不落生效（见上面的注释：预览会把对话框压变形）。
+              ),
+              TextFormField(
+                controller: textController,
+                keyboardType: const .numberWithOptions(decimal: true),
+                inputFormatters: [
+                  LengthLimitingTextInputFormatter(4),
+                  FilteringTextInputFormatter.allow(RegExp(r'[\d.]+')),
+                ],
+                decoration: InputDecoration(
+                  labelText: '缩放比例',
+                  hintText: hintText,
+                  helperText: '改完立刻生效，不需要重启',
+                  border: const OutlineInputBorder(),
+                ),
+                onChanged: (value) {
+                  final parsed = double.tryParse(value);
+                  if (parsed != null &&
+                      parsed >= minUiScale &&
+                      parsed <= maxUiScale) {
+                    setDialogState(() {
+                      uiScale = parsed;
+                    });
+                  }
+                },
+              ),
+              if (uiScale > DeviceUtils.warnUiScaleAbove)
+                Row(
+                  spacing: 8,
+                  children: [
+                    Icon(
+                      Icons.warning_amber_rounded,
+                      size: 18,
+                      color: ColorScheme.of(context).error,
+                    ),
+                    Expanded(
+                      child: Text(
+                        '超过 ${DeviceUtils.warnUiScaleAbove.toStringAsFixed(2)} 后'
+                        '部分页面可能排版溢出（本仓只对 ≤'
+                        '${DeviceUtils.warnUiScaleAbove.toStringAsFixed(2)} 做过布局'
+                        '回归）。遇到挤压请调低。',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: ColorScheme.of(context).error,
+                        ),
                       ),
                     ),
-                  ),
-                ],
-              ),
-          ],
+                  ],
+                ),
+            ],
+          ),
         ),
       ),
       actions: [
