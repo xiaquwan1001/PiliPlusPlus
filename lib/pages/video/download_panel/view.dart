@@ -594,7 +594,7 @@ class _DownloadPanelState extends State<DownloadPanel> {
 
 /// 缓存面板头部「画质 / 音质」选择行（`B02`）。
 ///
-/// 有效宽 = 硬件逻辑宽（方案 A 起不再除以 uiScale），真机可低至 300 dp：默认
+/// 有效宽 = 硬件逻辑宽 ÷ uiScale，真机可低至 ≈260 dp（300 dp × 1.15）：默认
 /// 1080P 高码率 + Hi-Res 时两个完整 desc 共需 285 dp > 内层可用 268 dp
 /// （360 dp 屏）⇒ 两个 `PopupMenuButton` 必须在 `Expanded` 内可压缩，否则
 /// 下拉箭头被右侧图标覆盖。降级分两档：

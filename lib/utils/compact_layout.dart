@@ -3,8 +3,8 @@ import 'package:flutter/widgets.dart' show BuildContext, MediaQuery;
 
 /// 紧凑布局判定的有效宽阈值（单位 dp）。
 ///
-/// 「有效宽」= 硬件逻辑宽（方案 A 起不再除以 uiScale）：`MyApp.contentMediaQuery`
-/// 不改 `MediaQuery.size`，所以这里直接读 `MediaQuery.sizeOf` 即可。
+/// 「有效宽」= 硬件逻辑宽 ÷ uiScale：`MyApp.contentMediaQuery` 与 binding 的
+/// ViewConfiguration 同一算式，所以这里直接读 `MediaQuery.sizeOf` 即得有效宽。
 /// 阈值取自 Batch10 布局回归矩阵：300 dp 硬件宽必须走紧凑档；
 /// 360 dp 属正常档；取 320 为二者的中界（320 本身算正常档）。
 const double compactWidthThreshold = 320.0;

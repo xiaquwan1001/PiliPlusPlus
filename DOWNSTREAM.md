@@ -129,9 +129,9 @@
 #### 界面缩放上限与紧凑布局判据（Batch10 L-scale）
 
 全局「界面缩放」`Pref.uiScale` 使有效宽 = 硬件逻辑宽 ÷ uiScale。
-> **Batch13 方案 A 起这条算式已不成立**：缩放退出 binding，布局宽 = 硬件逻辑宽，
-> 有效宽不再被除（见下文「缩放退出 binding」）。本小节的 clamp 参数与阈值**保留不变**，
-> 只是「有效宽 ≥ 260 dp」相对上限失去了原来的溢出理由，放宽属独立裁定项。
+> **2026-12-13 起上限口径改为固定 1.75**（见下文「缩放回到全局」）：相对上限
+> `min(硬件宽/260, 1.5)` 已退役——它会把 300 dp 机卡在 1.15，正是用户报的「上限被前置
+> 在 1.15」。下限 `minSupportedUiScale = 0.5` 不变；超 1.5 只在设置页给警告，不拦截。
 
 真机 300 dp × 1.15 ≈ 261 dp 时全站按 360 dp 设计的硬编码布局溢出，
 原可调上限 2.0 会把 300 dp 屏压到 150 dp，任何布局都装不下。因此：
@@ -151,8 +151,9 @@
 - **语义重定义（key 不变，无迁移）**：`Pref.uiScale` 的设置项标题由「界面缩放」改为
   「内容缩放」，副标题明确「只改内容（封面/正文/卡片）的观感缩放，不改变交互控件尺寸；
   上限保证有效宽 ≥260 dp」。key 仍为 `uiScale`，存量用户无感知、无需迁移。
-  **注（Batch13 起）**：卡片尺寸改由「列表宽度（dp）限制」负责，内容缩放不再管卡片，
-  副标题中「卡片」二字属旧口径（见下方案 A 末尾）。
+  **注（2026-12-13 已回退）**：该改义随「方案 A」一起撤回——设置项重新叫「界面缩放」，
+  副标题写明「整站等比放大（布局/字号/触控靶一起变），改完立刻生效」，上限 1.75。
+  卡片尺寸仍只由「列表宽度」控制（不给卡片单独接缩放，避免双重缩放）。
 - **紧凑模式三态开关**：新增 `SettingBoxKey.compactMode`（`bool?`：null=自动 /
   true=强制紧凑 / false=强制常规）。`isCompactLayout` 先读强制档再走自动档
   （阈值 320 dp 不变）；设置页三选一，选「自动」时**删 key**（箱内无值 = null，
@@ -163,37 +164,37 @@
   `rcmd/view.dart` 与 `Grid.smallCardWidth` 同源。
 - 本条目实现 commit：`befaf019e`…`e591e6c04`（分支 `audit/b10-scale`，正向 CI 绿 run `48924675494`，959 tests passed）。
 
-#### 缩放退出 binding（Batch13 方案 A）
+#### 缩放回到全局 + 上限 1.75 + 即时生效（2026-12-13，用户裁定）
 
-「内容缩放」的落地方式整体换了一层，**用户可见变化**：
+Batch13「方案 A」（缩放退出 binding、只作用于内容层）**已撤回**：它让「界面缩放」对
+绝大多数页面失去作用，用户实测「重启也看不出明显效果」；上游原版是全局缩放且改完立刻
+生效。现在的口径：
 
-- **坐标系不再被缩放**：`ScaledWidgetsFlutterBinding` 的
-  `devicePixelRatioScaled = dpr × scaleFactor` 改为恒等（该类随后整体删除，`main()` 回到
-  标准 `WidgetsFlutterBinding`），`MyApp._builder` 改走新增的 `contentMediaQuery`
-  （只覆盖 `textScaler` / 系统栏 `padding`，`size` / `viewInsets` / `devicePixelRatio`
-  保持真实值）。⇒ 布局宽 = **硬件逻辑宽**，300 dp 机不再被除成 261 dp。
-- **缩放只作用于内容层**：新增 `lib/common/widgets/content_scaler.dart`
-  （`contentScale` = `ValueNotifier<double>`、`ContentScaleScope`、`ContentScaler`）。
-  `ContentScaler` 在布局阶段按 `child.size × scale` 占位（`Transform.scale` 只改绘制矩阵、
-  父级仍按未缩放尺寸分配），点击命中经 `Matrix4` 换算回子级坐标。
-  **网格/瀑布流瓦片与交互控件不得使用它**（瓦片内容尺寸由列宽单独控制，
-  `Grid.videoCardHMinWidth` 的下限在 300 dp 屏上已不够，再乘缩放会横向溢出）。
-- **改缩放即时生效**：设置页「重置/确定」改写 `contentScale` 并由
-  `MyApp.buildContent` 的 `ValueListenableBuilder` 重建内容层（`Get.appUpdate()` 不重建
-  `runApp(const MyApp())`）。
-- **补偿点清零**：`live_room/view.dart`、`video/view.dart` 的 `maxWidth × uiScale`
-  （喂 `MaxScreenSize.isWindowMode`），`common_publish_page.dart` 的
-  `uiScale: Pref.uiScale`（键盘面板高换算），`pl_player/controller.dart` 的
-  `late final uiScale` 快照全部删除；`test/metrics/interaction_scale_test.dart` 增加
-  「`lib/pages/**` 不得出现 `* uiScale`」的源码层断言。
-- **不变项**：`DeviceUtils.clampUiScale`（「有效宽 ≥ 260 dp」判据）本批**不动**——放宽上限
-  属独立裁定项，避免与本改动连锁 red。
-- **卡片尺寸不跟内容缩放（2026-12-12 用户裁定）**：视频卡片的大小已由设置里
-  「列表宽度（dp）限制」直接控制（`Pref.smallCardWidth` → `Grid.smallCardWidth`，
-  `rcmd/view.dart:79` 的 `maxCrossAxisExtent`；横向卡 delegate 用 `×2` 并带
-  `videoCardHMinWidth` 下限，共 27 文件 46 处），与内容缩放语义重叠。
-  ⇒ **不给卡片接 `ContentScaler`**，保持卡片尺寸只由「列表宽度」改；两套控件共用会
-  变成双重缩放（用户在两个设置间互相抵消）。
+- **一个数、两处落地、同源**：`lib/utils/ui_scale.dart` 的 `uiScaleNotifier` 是唯一来源，
+  `applyUiScale()` 同时写
+  ① `ScaledWidgetsFlutterBinding.scaleFactor`（`lib/common/widgets/scale_app.dart` 恢复，
+  改 ViewConfiguration：逻辑约束 = 物理 / (dpr × scale)，整棵树的布局/字号/触控靶一起变），
+  ② `MyApp.contentMediaQuery`（`MediaQueryData.fromView` 读的是原始 dpr，不会跟随
+  ViewConfiguration，所以 size/padding/viewInsets/viewPadding/dpr 要按同一份 scale 折算）。
+- **立刻生效、无需重启**：`scaleFactor` setter 走 `handleMetricsChanged()` 重排 +
+  通知值触发 `MyApp.buildContent` 重建 MediaQuery。设置页滑块拖动即预览，取消回滚、
+  确定落盘。
+- **上限固定 1.75**：`DeviceUtils.fixedMaxUiScale = 1.75`、下限 0.5；
+  `maxUiScaleFor(硬件宽)` / `minEffectiveWidth` 相对上限**删除**（300 dp 机不再被卡 1.15）。
+  超过 `warnUiScaleAbove = 1.5` 只弹警告文案（不做兼容性适配，用户裁定）。
+- **内容层缩放删除**：`lib/common/widgets/content_scaler.dart`（`ContentScaleScope` /
+  `ContentScaler` / `ScaledContent`）整体退役，两个接线点（正文单图、番剧简介封面）
+  回归普通布局——否则会与全局缩放叠成 s²。
+- **补偿点恢复**：`video/view.dart`、`live_room/view.dart` 的 `maxWidth × uiScale`
+  （`MaxScreenSize.isWindowMode` 要真实物理 dp）、`pl_player/controller.dart` 的
+  `uiScale` 快照、`common_publish_page.dart` 的 `uiScale:` 实参（键盘面板高换算）。
+  `test/metrics/global_scale_test.dart` 有源码层断言：乘回 uiScale 的位置只允许这两处播放面。
+- **测试坐标系改成「有效宽 = 硬件 ÷ 缩放」**：`test/metrics/global_scale_test.dart` 是新的
+  门禁（MediaQuery 折算、通知值即时重排、clamp、接线断言）；矩阵类夹具
+  （`ui_fit_ui2/3`、`ui_compact_rows`、`ui_composer_toolbar`、`reply_action_bar_overflow`、
+  `token_dynamic_card`、`interaction_scale_test`、`compact_layout_test`）改为
+  「物理表面 = 硬件宽 / dpr = uiScale ⇒ 逻辑宽 = 硬件 ÷ 缩放」；`content_scaler_test.dart`
+  与 `ui_scale_clamp_test.dart` 按新口径重写。
 
 #### Batch12 审计残余（B1-10 / B3-14 / F3-12 / 动态瀑布流）
 

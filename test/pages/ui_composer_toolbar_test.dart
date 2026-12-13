@@ -53,14 +53,15 @@ void main() {
     onPressed: () {},
   );
 
-  var currentHardwareWidth = 300.0;
+  /// 有效宽（= 硬件宽 ÷ uiScale）；MediaQuery 与布局约束都读它。
+  var currentEffectiveWidth = 300.0;
 
   Widget host() => MaterialApp(
     home: MediaQuery(
-      // 与生产 main.dart `_builder` 同一变换：size 不除 uiScale。
+      // 与生产 main.dart `_builder` 同一变换：size 已按缩放折算。
       data: MyApp.contentMediaQuery(
         MediaQueryData(
-          size: Size(currentHardwareWidth, 800),
+          size: Size(currentEffectiveWidth, 800 / uiScale),
           devicePixelRatio: uiScale,
         ),
       ),
@@ -84,12 +85,11 @@ void main() {
     required double uiScaleValue,
   }) async {
     uiScale = uiScaleValue;
-    currentHardwareWidth = hardwareWidth;
+    currentEffectiveWidth = hardwareWidth / uiScaleValue;
     publishCalls = 0;
-    // 物理/逻辑口径：物理表面 = 硬件宽 × uiScale、dpr = uiScale
-    // ⇒ 布局宽 = 硬件宽（方案 A：uiScale 不参与布局）。
-    tester.view.physicalSize =
-        Size(hardwareWidth * uiScaleValue, 800 * uiScaleValue);
+    // 全局缩放口径：物理表面按 dpr=1 口径记成硬件宽、dpr = uiScale
+    // ⇒ 布局宽 = 硬件宽 ÷ uiScale。
+    tester.view.physicalSize = Size(hardwareWidth, 800);
     tester.view.devicePixelRatio = uiScaleValue;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(host());
@@ -106,7 +106,7 @@ void main() {
       hardwareWidth: hardwareWidth,
       uiScaleValue: uiScaleValue,
     );
-    final layoutWidth = hardwareWidth;
+    final layoutWidth = hardwareWidth / uiScaleValue;
     final scene =
         '硬件 ${hardwareWidth}dp / uiScale $uiScaleValue（布局宽 '
         '${layoutWidth.toStringAsFixed(1)}dp，窄档）';
@@ -179,9 +179,16 @@ void main() {
     );
   });
 
-  testWidgets('同一硬件宽 300：uiScale 1.0 与 1.15 的工具条几何逐位相等', (tester) async {
-    Future<(Rect, int, int)> measure(double uiScaleValue) async {
-      await pumpAt(tester, hardwareWidth: 300, uiScaleValue: uiScaleValue);
+  testWidgets('同一有效宽 300：硬件 300×1.0 与 345×1.15 的工具条几何逐位相等', (tester) async {
+    Future<(Rect, int, int)> measure(
+      double hardwareWidth,
+      double uiScaleValue,
+    ) async {
+      await pumpAt(
+        tester,
+        hardwareWidth: hardwareWidth,
+        uiScaleValue: uiScaleValue,
+      );
       expect(
         tester.takeException(),
         isNull,
@@ -194,12 +201,12 @@ void main() {
       );
     }
 
-    final at10 = await measure(1.0);
-    final at115 = await measure(1.15);
+    final at10 = await measure(300, 1.0);
+    final atScaled = await measure(345, 1.15);
     expect(
-      at115,
+      atScaled,
       at10,
-      reason: 'uiScale 不得影响工具条布局（方案 A）：$at10 vs $at115',
+      reason: '有效宽（硬件 ÷ 缩放）相同则工具条几何必须相同：$at10 vs $atScaled',
     );
   });
 }

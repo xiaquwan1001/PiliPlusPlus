@@ -14,11 +14,10 @@ import 'package:material_ui/material_ui.dart';
 
 /// Batch10 UI-2 排版回归。
 ///
-/// 布局宽就是硬件逻辑宽。方案 A 之前 App 的「界面缩放」把整个坐标系除以
-/// `uiScale`（300/1.15 ≈ 261 dp）；方案 A 之后 `uiScale` 退出 binding、
-/// 不参与布局。断言仍按 **(硬件宽, uiScale)** 矩阵走：
-/// (300,1.15)、(300,1.0)、(360,1.0)、(360,1.3)、(411,1.0)——其中 uiScale
-/// 只折进 dpr，不再改变布局宽（见 [pumpAtScale]）。
+/// **布局宽 = 硬件逻辑宽 ÷ uiScale**（全局缩放语义：binding 的
+/// ViewConfiguration 与 `MyApp.contentMediaQuery` 同一算式）。断言按
+/// **(硬件宽, uiScale)** 矩阵走：(300,1.15)⇒261dp、(300,1.0)⇒300dp、
+/// (360,1.0)⇒360dp、(360,1.3)⇒≈277dp、(411,1.0)⇒411dp，见 [pumpAtScale]。
 ///
 /// - B02 `CacheQualitySelector`：两个 PopupMenuButton 在 Expanded 内可压缩，
 ///   布局宽 ≤360 dp 画质降级为 shortDesc，右端不越过屏内可用区。
@@ -46,23 +45,23 @@ void main() {
     await tempDir.delete(recursive: true);
   });
 
-  /// 模拟一档「硬件宽 + 界面缩放」：方案 A 之后 `uiScale` 只折进
-  /// `devicePixelRatio`（物理表面 = 硬件宽 × uiScale，dpr = uiScale）
-  /// ⇒ 逻辑约束 = 硬件宽；MediaQuery 用生产同一函数
-  /// [MyApp.contentMediaQuery]（不改 size），保证组件读到的 `size.width`
-  /// 与布局约束一致。
+  /// 模拟一档「硬件宽 + 界面缩放」（全局缩放坐标）：物理表面按 dpr=1 口径
+  /// 记成硬件宽，`dpr = uiScale` ⇒ 逻辑约束 = 硬件宽 ÷ uiScale；MediaQuery
+  /// 直接取自该 view（= 生产侧 `contentMediaQuery` 折算后的同一个数），保证
+  /// 组件读到的 `size.width` 与布局约束一致。
   Future<double> pumpAtScale(
     WidgetTester tester, {
     required double hardwareWidth,
     required double uiScale,
     required Widget child,
   }) async {
-    tester.view.physicalSize = Size(hardwareWidth * uiScale, 600 * uiScale);
+    final layoutWidth = hardwareWidth / uiScale;
+    tester.view.physicalSize = Size(hardwareWidth, 600);
     tester.view.devicePixelRatio = uiScale;
     addTearDown(tester.view.reset);
     final content = MyApp.contentMediaQuery(
       MediaQueryData(
-        size: Size(hardwareWidth, 600),
+        size: Size(layoutWidth, 600 / uiScale),
         devicePixelRatio: uiScale,
       ),
     );
@@ -82,13 +81,13 @@ void main() {
     await tester.pump();
     expect(
       content.size.width,
-      moreOrLessEquals(hardwareWidth, epsilon: 0.001),
+      moreOrLessEquals(layoutWidth, epsilon: 0.001),
       reason: 'MediaQuery 有效宽与布局约束不同源',
     );
-    return hardwareWidth;
+    return layoutWidth;
   }
 
-  /// 硬件宽 × uiScale 矩阵：uiScale 只折进 dpr，前四组布局宽是 300/300/360/360。
+  /// 硬件宽 × uiScale 矩阵：布局宽 = 硬件 ÷ 缩放（261/300/360/≈277/411 dp）。
   const matrix = <({double hardware, double scale})>[
     (hardware: 300, scale: 1.15),
     (hardware: 300, scale: 1.0),
@@ -97,7 +96,8 @@ void main() {
     (hardware: 411, scale: 1.0),
   ];
   String label(({double hardware, double scale}) c) =>
-      '硬件 ${c.hardware}dp × uiScale ${c.scale}（布局宽 ${c.hardware.toStringAsFixed(1)}dp）';
+      '硬件 ${c.hardware}dp × uiScale ${c.scale}'
+      '（布局宽 ${(c.hardware / c.scale).toStringAsFixed(1)}dp）';
 
   group('B02 缓存面板画质/音质行', () {
     Widget harness() => Padding(
@@ -155,7 +155,7 @@ void main() {
     for (final c in matrix) {
       testWidgets('${label(c)}：无溢出、右端在界内', (tester) async {
         await expectFits(tester, c);
-        final layoutWidth = c.hardware;
+        final layoutWidth = c.hardware / c.scale;
         expect(
           find.text(
             layoutWidth <= 360

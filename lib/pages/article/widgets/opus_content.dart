@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:piliplusplus/common/assets.dart';
 import 'package:piliplusplus/common/widgets/badge.dart';
-import 'package:piliplusplus/common/widgets/content_scaler.dart';
 import 'package:piliplusplus/common/widgets/emote_tooltip.dart';
 import 'package:piliplusplus/common/widgets/gesture/tap_gesture_recognizer.dart';
 import 'package:piliplusplus/common/widgets/image/cached_network_svg_image.dart';
@@ -385,18 +384,16 @@ class OpusContent extends StatelessWidget {
                   );
                 }
                 final images = this.images();
-                // 正文单图是内容面：自然尺寸 < 列宽时随界面缩放放大（正文多图
-                // 的 `ImageGridView` 是瓦片，按 DESIGN-A-IMPL §3 不接）。
-                return ScaledContent(
-                  child: GestureDetector(
-                    onTap: () => PageUtils.imageView(
-                      imgList: images,
-                      initialPage: images.indexWhere((e) => e.url == pic.url),
-                      quality: 60,
-                      tag: hashCode.toString(),
-                    ),
-                    child: child,
+                // 正文单图与全站一致跟随全局界面缩放（`uiScale` 落在 binding
+                // 的 ViewConfiguration 上），这里不再单独包一层内容缩放。
+                return GestureDetector(
+                  onTap: () => PageUtils.imageView(
+                    imgList: images,
+                    initialPage: images.indexWhere((e) => e.url == pic.url),
+                    quality: 60,
+                    tag: hashCode.toString(),
                   ),
+                  child: child,
                 );
               } else {
                 return ImageGridView(

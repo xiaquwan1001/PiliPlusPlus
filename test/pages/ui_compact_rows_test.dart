@@ -44,11 +44,9 @@ void main() {
 
   /// 在「硬件宽 × 界面缩放」档下泵 [child]。
   ///
-  /// 方案 A 口径（与 `content_scaler_test.pumpAtHardware`、`interaction_scale_test`
-  /// 一致）：`physicalSize = 硬件宽 × uiScale`、`dpr = uiScale` ⇒ 逻辑约束 =
-  /// 硬件宽；MediaQuery 走生产同一函数 [MyApp.contentMediaQuery]（不改 `size`）。
-  /// 因此**布局有效宽 = 硬件宽**，uiScale 只改变物理表面密度。不要再改用
-  /// `MyApp.scaledMediaQuery`（已退役的「size ÷ uiScale」坐标系）。
+  /// 全局缩放口径：物理表面按 dpr=1 口径记成硬件宽、`dpr = uiScale` ⇒ 逻辑约束
+  /// = **有效宽 = 硬件宽 ÷ uiScale**；MediaQuery 用生产同一个
+  /// `MyApp.contentMediaQuery`（与 binding 的 ViewConfiguration 同一算式）。
   Future<void> pumpAtScale(
     WidgetTester tester,
     Widget child, {
@@ -57,7 +55,8 @@ void main() {
     double height = 640,
     TextScaler? textScaler,
   }) async {
-    tester.view.physicalSize = Size(hardwareWidth * uiScale, height * uiScale);
+    final effectiveWidth = hardwareWidth / uiScale;
+    tester.view.physicalSize = Size(hardwareWidth, height);
     tester.view.devicePixelRatio = uiScale;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
@@ -65,7 +64,7 @@ void main() {
         home: MediaQuery(
           data: MyApp.contentMediaQuery(
             MediaQueryData(
-              size: Size(hardwareWidth, height),
+              size: Size(effectiveWidth, height / uiScale),
               devicePixelRatio: uiScale,
             ),
             textScaler: textScaler,
@@ -118,7 +117,7 @@ void main() {
         hardwareWidth: hardwareWidth,
         uiScale: uiScale,
       );
-      final effectiveWidth = hardwareWidth;
+      final effectiveWidth = hardwareWidth / uiScale;
       final scene =
           'A3 (硬件 ${hardwareWidth}dp / uiScale $uiScale，布局宽 '
           '${effectiveWidth.toStringAsFixed(1)}dp)';
@@ -213,7 +212,7 @@ void main() {
         hardwareWidth: hardwareWidth,
         uiScale: uiScale,
       );
-      final effectiveWidth = hardwareWidth;
+      final effectiveWidth = hardwareWidth / uiScale;
       final scene =
           'B10 (硬件 ${hardwareWidth}dp / uiScale $uiScale，布局宽 '
           '${effectiveWidth.toStringAsFixed(1)}dp)';
@@ -331,7 +330,7 @@ void main() {
       expect(find.byTooltip('更多'), findsNothing);
     });
 
-    testWidgets('强制常规 @ (300, 1.15)：常规 token 36 生效、直出 3 项、其余收「更多」', (
+    testWidgets('强制常规 @ (300, 1.15)：常规 token 36 生效、直出 2 项、其余收「更多」', (
       tester,
     ) async {
       settingBox.data[SettingBoxKey.compactMode] = false;
@@ -346,12 +345,12 @@ void main() {
         36.0,
         reason: '强制常规档必须走 36 dp 占位宽（自动档 300 dp 是 32）',
       );
-      // 300 dp 常规档预算：tail 4 + 5 槽位 × 36 + 4 × 8 = 216 ≤ avail 248，
-      // 6 槽位 = 260 > 248 ⇒ 直出前 3 个。
+      // 有效宽 261 dp（300 ÷ 1.15）常规档预算：avail = 261 − 52 = 209；
+      // tail 4 + 4 槽位 × 36 + 3 × 8 = 192 ≤ 209，5 槽位 = 216 > 209
+      // ⇒ 直出前 2 个，其余进「更多」。
       expect(find.byTooltip('搜索'), findsOneWidget);
       expect(find.byTooltip('评论记录'), findsOneWidget);
-      expect(find.byTooltip('进入无痕模式'), findsOneWidget);
-      for (final tooltip in ['切换账号', '切换主题', '设置']) {
+      for (final tooltip in ['进入无痕模式', '切换账号', '切换主题', '设置']) {
         expect(
           find.byTooltip(tooltip),
           findsNothing,

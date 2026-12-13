@@ -8,7 +8,6 @@ import 'package:piliplusplus/common/widgets/emote_tooltip.dart'
     show enableEmoteTooltip;
 import 'package:piliplusplus/common/widgets/image/network_img_layer.dart';
 import 'package:piliplusplus/common/widgets/pendant_avatar.dart';
-import 'package:piliplusplus/common/widgets/content_scaler.dart';
 import 'package:piliplusplus/common/widgets/scroll_physics.dart'
     show kSpringDescription;
 import 'package:piliplusplus/common/widgets/stateful_builder.dart';
@@ -42,6 +41,7 @@ import 'package:piliplusplus/utils/platform_utils.dart';
 import 'package:piliplusplus/utils/storage.dart';
 import 'package:piliplusplus/utils/storage_key.dart';
 import 'package:piliplusplus/utils/storage_pref.dart';
+import 'package:piliplusplus/utils/ui_scale.dart';
 import 'package:piliplusplus/utils/theme_utils.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -101,14 +101,13 @@ List<SettingsModel> get styleSettings => [
     onTap: (context, setState) => Get.toNamed('/fontSetting'),
   ),
   NormalModel(
-    title: '内容缩放',
+    title: '界面缩放',
     getSubtitle: () {
-      final width = DeviceUtils.size.width;
-      return '只改内容（封面/正文/卡片）的观感缩放，不改变交互控件尺寸；'
-          '上限保证有效宽 ≥${DeviceUtils.minEffectiveWidth.toStringAsFixed(0)} dp。'
-          '当前缩放比例：${Pref.uiScale.toStringAsFixed(2)}'
-          '（本机（${width.toStringAsFixed(0)}dp）上限 = '
-          '${DeviceUtils.maxUiScaleFor(width).toStringAsFixed(2)}）';
+      return '整站等比放大（布局/字号/触控靶一起变），改完立刻生效、不需重启。'
+          '当前：${Pref.uiScale.toStringAsFixed(2)} '
+          '（可调 ${DeviceUtils.minSupportedUiScale.toStringAsFixed(2)} - '
+          '${DeviceUtils.fixedMaxUiScale.toStringAsFixed(2)}，'
+          '超过 ${DeviceUtils.warnUiScaleAbove.toStringAsFixed(2)} 会有排版溢出风险）';
     },
     leading: const Icon(Icons.zoom_in_outlined),
     onTap: _showUiScaleDialog,
@@ -478,19 +477,27 @@ void _showQualityDialog({
 
 void _showUiScaleDialog(BuildContext context, VoidCallback setState) {
   const minUiScale = DeviceUtils.minSupportedUiScale;
-  final maxUiScale = DeviceUtils.maxUiScaleFor(DeviceUtils.size.width);
+  const maxUiScale = DeviceUtils.fixedMaxUiScale;
+  // 打开时的存档值：取消/点外部要还原（滑块是即时生效的预览）。
+  final original = Pref.uiScale;
   final hintText =
       '${minUiScale.toStringAsFixed(2)} - ${maxUiScale.toStringAsFixed(2)}';
 
-  double uiScale = Pref.uiScale;
+  double uiScale = original;
   final textController = TextEditingController(
     text: uiScale.toStringAsFixed(2),
   );
 
+  /// 预览即生效：binding 的 ViewConfiguration 与 MediaQuery 都立刻换成新倍率，
+  /// 不需要重启（`applyUiScale` 是两处唯一入口）。
+  void preview(double value) {
+    applyUiScale(value);
+  }
+
   showDialog(
     context: context,
     builder: (context) => AlertDialog(
-      title: const Text('内容缩放'),
+      title: const Text('界面缩放'),
       contentPadding: const EdgeInsets.fromLTRB(24, 20, 24, 12),
       content: StatefulBuilder(
         onDispose: textController.dispose,
@@ -506,10 +513,14 @@ void _showUiScaleDialog(BuildContext context, VoidCallback setState) {
               secondaryTrackValue: 1.0,
               divisions: ((maxUiScale - minUiScale) * 20).toInt(),
               label: textController.text,
-              onChanged: (value) => setDialogState(() {
-                uiScale = value.toPrecision(2);
-                textController.text = uiScale.toStringAsFixed(2);
-              }),
+              onChanged: (value) {
+                final next = value.toPrecision(2);
+                setDialogState(() {
+                  uiScale = next;
+                  textController.text = next.toStringAsFixed(2);
+                });
+                preview(next);
+              },
             ),
             TextFormField(
               controller: textController,
@@ -521,7 +532,7 @@ void _showUiScaleDialog(BuildContext context, VoidCallback setState) {
               decoration: InputDecoration(
                 labelText: '缩放比例',
                 hintText: hintText,
-                helperText: '缩放上限受布局适配限制',
+                helperText: '改完立刻生效，不需要重启',
                 border: const OutlineInputBorder(),
               ),
               onChanged: (value) {
@@ -532,9 +543,33 @@ void _showUiScaleDialog(BuildContext context, VoidCallback setState) {
                   setDialogState(() {
                     uiScale = parsed;
                   });
+                  preview(parsed);
                 }
               },
             ),
+            if (uiScale > DeviceUtils.warnUiScaleAbove)
+              Row(
+                spacing: 8,
+                children: [
+                  Icon(
+                    Icons.warning_amber_rounded,
+                    size: 18,
+                    color: ColorScheme.of(context).error,
+                  ),
+                  Expanded(
+                    child: Text(
+                      '超过 ${DeviceUtils.warnUiScaleAbove.toStringAsFixed(2)} 后'
+                      '部分页面可能排版溢出（本仓只对 ≤'
+                      '${DeviceUtils.warnUiScaleAbove.toStringAsFixed(2)} 做过布局'
+                      '回归）。遇到挤压请调低。',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: ColorScheme.of(context).error,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
           ],
         ),
       ),
@@ -544,14 +579,18 @@ void _showUiScaleDialog(BuildContext context, VoidCallback setState) {
             Navigator.pop(context);
             GStorage.setting.delete(SettingBoxKey.uiScale).whenComplete(() {
               setState();
+              applyUiScale(1.0);
               Get.appUpdate();
-              contentScale.value = 1.0;
             });
           },
           child: const Text('重置'),
         ),
         TextButton(
-          onPressed: () => Navigator.pop(context),
+          onPressed: () {
+            // 取消 = 回到打开时的倍率（预览期间可能已经改过）。
+            applyUiScale(original);
+            Navigator.pop(context);
+          },
           child: Text(
             '取消',
             style: TextStyle(color: ColorScheme.of(context).outline),
@@ -563,8 +602,8 @@ void _showUiScaleDialog(BuildContext context, VoidCallback setState) {
             GStorage.setting.put(SettingBoxKey.uiScale, uiScale).whenComplete(
               () {
                 setState();
+                applyUiScale(uiScale);
                 Get.appUpdate();
-                contentScale.value = uiScale;
               },
             );
           },

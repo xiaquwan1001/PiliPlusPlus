@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:piliplusplus/build_config.dart';
 import 'package:piliplusplus/common/constants.dart';
 import 'package:piliplusplus/common/widgets/back_detector.dart';
-import 'package:piliplusplus/common/widgets/content_scaler.dart';
+import 'package:piliplusplus/common/widgets/scale_app.dart';
 import 'package:piliplusplus/common/widgets/custom_toast.dart';
 import 'package:piliplusplus/common/widgets/route_aware_mixin.dart';
 import 'package:piliplusplus/common/widgets/scroll_behavior.dart';
@@ -34,6 +34,7 @@ import 'package:piliplusplus/utils/request_utils.dart';
 import 'package:piliplusplus/utils/storage.dart';
 import 'package:piliplusplus/utils/storage_key.dart';
 import 'package:piliplusplus/utils/storage_pref.dart';
+import 'package:piliplusplus/utils/ui_scale.dart';
 import 'package:piliplusplus/utils/theme_utils.dart';
 import 'package:piliplusplus/utils/utils.dart';
 import 'package:catcher_2/catcher_2.dart';
@@ -215,7 +216,7 @@ void _onStartupError(StartupStep step, Object error, StackTrace stack) {
 }
 
 void main() async {
-  WidgetsFlutterBinding.ensureInitialized();
+  ScaledWidgetsFlutterBinding.ensureInitialized();
   MediaKit.ensureInitialized();
   await runStartupSteps([
     (name: 'appPath', run: _initAppPath),
@@ -227,8 +228,9 @@ void main() async {
     if (kDebugMode) debugPrint('GStorage init error: $e');
     DeviceUtils.exitApp();
   }
-  // 界面缩放的运行时来源（方案 A）：binding 不再持有缩放值。
-  contentScale.value = Pref.uiScale;
+  // 界面缩放的运行时来源：一个数同时播给 binding（ViewConfiguration）与
+  // contentMediaQuery（MediaQuery），两处口径同源。
+  initUiScale();
   WidgetsBinding.instance.addObserver(const _ImageCacheMemoryObserver());
   WidgetsBinding.instance.addObserver(
     const _DynamicPaletteLifecycleObserver(),
@@ -527,25 +529,27 @@ class MyApp extends StatelessWidget {
   static Widget _builder(BuildContext context, Widget? child) =>
       buildContent(context, child);
 
-  /// 内容层：全局 `MediaQuery` 变换 + 内容缩放下发。
+  /// 内容层：全局 `MediaQuery` 变换。
   ///
-  /// 缩放值经 [ValueListenableBuilder] 监听 [contentScale] —— 设置页改缩放后
-  /// 走的是 `Get.appUpdate()`，那不会重建 `runApp(const MyApp())`，重建入口
-  /// 只能靠这里（DESIGN-A-IMPL §5 R5）。
+  /// 缩放值经 [ValueListenableBuilder] 监听 [uiScaleNotifier] —— 设置页改缩放后
+  /// `Get.appUpdate()` 不会重建 `runApp(const MyApp())`，`MediaQuery` 这一侧
+  /// 的重建入口只能靠这里（binding 的 ViewConfiguration 由
+  /// `applyUiScale` 里的 `scaleFactor` setter 触发 `handleMetricsChanged`）。
   @visibleForTesting
   static Widget buildContent(BuildContext context, Widget? child) {
     return ValueListenableBuilder<double>(
-      valueListenable: contentScale,
+      valueListenable: uiScaleNotifier,
       builder: (context, scale, _) {
         final content = MediaQuery(
           data: contentMediaQuery(
             MediaQuery.of(context),
+            scale: scale,
             barPadding: systemBarPaddingHold.value,
             textScaler: TextScaler.linear(
               clampTextScale(Pref.defaultTextScale),
             ),
           ),
-          child: ContentScaleScope(scale: scale, child: child!),
+          child: child!,
         );
         if (PlatformUtils.isDesktop) {
           return BackDetector(
@@ -558,24 +562,35 @@ class MyApp extends StatelessWidget {
     );
   }
 
-  /// `_builder` 的 MediaQuery 变换（方案 A）。
+  /// `_builder` 的 MediaQuery 变换：把全局界面缩放 [scale] 折进 MediaQuery。
   ///
-  /// `MediaQuery.size` 就是**硬件逻辑尺寸**，`uiScale` 不再进入任何布局约束：
-  /// 界面缩放改由内容层（`ContentScaleScope` + `ContentScaler`）表达，所以这里
-  /// 只覆盖全局 `textScaler` 与系统栏 `padding`。
-  ///
-  /// Batch15：旧夹具 `scaledMediaQuery`（`size / uiScale` 的退役坐标系）已删除，
-  /// 测试一律用本方法构造生产坐标系。
+  /// 为什么必须在这里除一遍：`MediaQueryData.fromView` 用的是**原始**
+  /// `view.devicePixelRatio`，不会跟随 [ScaledWidgetsFlutterBinding] 改过的
+  /// ViewConfiguration，所以逻辑尺寸/安全区/键盘 inset 都要按同一份 [scale]
+  /// 折算，才能和 binding 侧的布局约束（`物理 / (dpr × scale)`）出发同一个
+  /// 坐标系。两处同源由 `lib/utils/ui_scale.dart` 的 `uiScaleNotifier` 保证。
   @visibleForTesting
   static MediaQueryData contentMediaQuery(
     MediaQueryData base, {
+    double scale = 1.0,
     EdgeInsets? barPadding,
     TextScaler? textScaler,
   }) {
-    return base.copyWith(
+    final scaled = scale == 1.0
+        ? base
+        : base.copyWith(
+            size: base.size / scale,
+            padding: base.padding / scale,
+            viewPadding: base.viewPadding / scale,
+            viewInsets: base.viewInsets / scale,
+            systemGestureInsets: base.systemGestureInsets / scale,
+            devicePixelRatio: base.devicePixelRatio * scale,
+          );
+    return scaled.copyWith(
       textScaler: textScaler,
-      padding: barPadding ?? base.padding,
-      viewPadding: barPadding ?? base.viewPadding,
+      // barPadding 由调用方（全屏查看器）在**已缩放**的坐标系里 hold，不再除。
+      padding: barPadding ?? scaled.padding,
+      viewPadding: barPadding ?? scaled.viewPadding,
     );
   }
 

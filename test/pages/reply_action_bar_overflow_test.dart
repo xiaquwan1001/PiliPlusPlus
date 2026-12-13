@@ -142,19 +142,20 @@ void main() {
       required double hardwareWidth,
       required double uiScale,
     }) async {
-      tester.view.physicalSize = Size(hardwareWidth * uiScale, 600 * uiScale);
+      // 全局缩放：物理表面按 dpr=1 口径记成硬件宽、dpr = uiScale
+      // ⇒ 布局宽 = 硬件宽 ÷ uiScale（与 binding 的 ViewConfiguration 一致）。
+      tester.view.physicalSize = Size(hardwareWidth, 600);
       tester.view.devicePixelRatio = uiScale;
       addTearDown(tester.view.reset);
-      // 方案 A：布局宽 = 硬件宽（uiScale 只折进 dpr，不再除布局宽）。
-      final layoutWidth = hardwareWidth;
+      final layoutWidth = hardwareWidth / uiScale;
       final available = layoutWidth - 59 - 12;
       await tester.pumpWidget(
         MaterialApp(
           home: MediaQuery(
-            // 与生产 main.dart `_builder` 同一变换：size 不除 uiScale。
+            // 与生产 main.dart `_builder` 同一变换（size 已按缩放折算）。
             data: MyApp.contentMediaQuery(
               MediaQueryData(
-                size: Size(hardwareWidth, 600),
+                size: Size(layoutWidth, 600 / uiScale),
                 devicePixelRatio: uiScale,
               ),
             ),

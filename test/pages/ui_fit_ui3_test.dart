@@ -30,12 +30,10 @@ import 'package:material_ui/material_ui.dart';
 /// Batch10 UI-3（P2 排版）：账号/私信/搜索/下载详情侧四处「文案长度是常态」
 /// 的横向溢出。
 ///
-/// 真机口径（方案 A）：布局宽 = **硬件逻辑宽**，`uiScale` 不再进入坐标系。
-/// 硬件 300 dp、`设置 → 界面缩放` = 1.15 时布局宽仍是 300 dp（Batch10 那版
-/// 曾按 `ScaledWidgetsFlutterBinding` 的 dpr × scaleFactor 除成 ≈261 dp，该
-/// binding 变换已恒等）。测试仍按 (硬件宽, uiScale) 矩阵推进，其中 uiScale
-/// 只折进 `devicePixelRatio`（见 `pumpScaled`），MediaQuery.size 由生产同一个
-/// `MyApp.contentMediaQuery` 给出。
+/// 真机口径（全局缩放）：布局宽 = **硬件逻辑宽 ÷ uiScale**。硬件 300 dp、
+/// `设置 → 界面缩放` = 1.15 时布局宽 ≈261 dp（binding 的 ViewConfiguration 与
+/// `MyApp.contentMediaQuery` 同一算式）。测试按 (硬件宽, uiScale) 矩阵推进，
+/// `pumpScaled` 把物理表面记成硬件宽、dpr 取 uiScale ⇒ 逻辑宽 = 硬件 ÷ 缩放。
 ///
 /// 每条断言两件事：① 该档下不得有 RenderFlex overflow / 布局异常；② 被修的
 /// 字段在**最窄档**仍能读出可辨识内容（不变量是「没有整体消失」，宽度阈值按
@@ -71,25 +69,26 @@ void main() {
     _Group(411, 1.0),
   ];
 
-  /// 把测试表面钉成「硬件宽 × 界面缩放」：`uiScale` 只折进 dpr
-  /// （物理表面 = 硬件宽 × 真实 dpr，dpr 不再乘 uiScale）⇒ 布局宽 = 硬件宽。
-  /// MediaQuery 用生产同一个 `MyApp.contentMediaQuery` 覆盖（不改 size）。
+  /// 把测试表面钉成「硬件宽 × 界面缩放」：物理表面按 dpr=1 口径记成硬件宽，
+  /// `dpr = uiScale` ⇒ 逻辑宽 = 硬件宽 ÷ uiScale（= 生产侧缩放后的坐标系）。
   Future<void> pumpScaled(
     WidgetTester tester,
     _Group g,
     Widget child,
   ) async {
-    const dpr = 4.8;
-    tester.view.physicalSize = Size(g.hardwareWidth * dpr, 800 * dpr);
-    tester.view.devicePixelRatio = dpr;
+    tester.view.physicalSize = Size(g.hardwareWidth, 800);
+    tester.view.devicePixelRatio = g.uiScale;
     addTearDown(tester.view.reset);
     final mq = MyApp.contentMediaQuery(
-      MediaQueryData(size: Size(g.hardwareWidth, 800), devicePixelRatio: dpr),
+      MediaQueryData(
+        size: Size(g.width, 800 / g.uiScale),
+        devicePixelRatio: g.uiScale,
+      ),
     );
     expect(
       mq.size.width,
       closeTo(g.width, 0.01),
-      reason: '布局宽口径：硬件宽（不除 uiScale）',
+      reason: '布局宽口径：硬件宽 ÷ uiScale',
     );
     await tester.pumpWidget(
       MaterialApp(
@@ -447,9 +446,8 @@ class _Group {
   final double hardwareWidth;
   final double uiScale;
 
-  /// 布局宽 = 硬件逻辑宽（方案 A：`uiScale` 退出 binding，不再除布局宽）。
-  /// `uiScale` 字段仍保留：矩阵按用户真机偏好取档（现在只折进 dpr）。
-  double get width => hardwareWidth;
+  /// 布局宽 = 硬件逻辑宽 ÷ uiScale（全局缩放后的坐标系）。
+  double get width => hardwareWidth / uiScale;
 
   String get label =>
       '硬件 ${hardwareWidth.toInt()} dp / 界面缩放 $uiScale（布局宽 ${width.toStringAsFixed(1)} dp）';

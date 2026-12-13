@@ -3,13 +3,14 @@ import 'package:piliplusplus/utils/compact_layout.dart' as compact_layout;
 
 /// 交互层设计 token：间距 / 图标 / 图标按钮尺寸 / 触控靶。
 ///
-/// 定位（Batch11 方案 B）：界面缩放是内容层的全局变换，交互控件
-/// 若写死固定 dp，在窄硬件逻辑宽（如 300 dp 机，方案 A 起布局宽不再除以缩放值）
-/// 下必然溢出。因此交互层的「间距/图标/图标按钮」改为按**紧凑档**取值，
-/// 让交互层随硬件逻辑宽自动收紧——与缩放彻底解耦。
+/// 定位（Batch11 方案 B）：界面缩放是**全局**变换（binding 的 ViewConfiguration
+/// 与 MediaQuery 同源折算），交互控件跟着整棵树一起放大。但在窄**有效宽**
+/// （= 硬件逻辑宽 ÷ uiScale，如 300 dp 机开 1.2 倍只剩 250 dp）下，写死固定 dp
+/// 的间距/图标必然溢出，因此交互层改为按**紧凑档**取值：档位只看有效宽，
+/// 不读偏好里的缩放值（缩放已由全局那一层处理，这里再乘一次就是 s²）。
 ///
-/// 硬约束：本文件**不得**读取偏好里的界面缩放值（交互控件不随缩放变化，
-/// 用户裁定；`test/metrics/interaction_scale_test.dart` 有源码层断言），
+/// 硬约束：本文件**不得**读取偏好里的界面缩放值（自适应只看有效宽，
+/// `test/metrics/interaction_scale_test.dart` 有源码层断言），
 /// 也不得出现被禁的字面量（见同测试对 toolbar_icon_button 的断言）。
 abstract final class AppMetrics {
   /// 紧凑档判据：唯一实现在 `lib/utils/compact_layout.dart`（有效宽小于

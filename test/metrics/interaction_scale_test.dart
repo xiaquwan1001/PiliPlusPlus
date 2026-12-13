@@ -8,13 +8,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import '../utils/fake_box.dart';
 
-/// Batch11 M1 —— 交互层与缩放解耦的门禁基线。
+/// Batch11 M1 —— 交互层 token 的门禁基线。
 ///
-/// 用户裁定：交互控件不随 `uiScale` 变化。方案 A 之后 `uiScale` **不再进入
-/// 布局坐标系**（`ScaledWidgetsFlutterBinding` 的 dpr 变换已恒等），硬件宽
-/// 300 dp 就是布局宽 300 dp，不再被除成 261 dp。交互控件仍按紧凑档取 token
-/// （`AppMetrics`），触控靶 `targetMin = 48` 只作用在**竖向**（宽度取 token，
-/// 见 AppMetrics 注释）。
+/// 用户裁定（2026-12-12 更新）：界面缩放回到**全局**语义，`uiScale` 进入布局
+/// 坐标系（有效宽 = 硬件宽 ÷ uiScale），交互控件与内容一起等比缩放；token
+/// 只由**有效宽**决定（`AppMetrics` 读 `MediaQuery.sizeOf`，不看 `Pref.uiScale`），
+/// 触控靶 `targetMin = 48` 只作用在**竖向**（宽度取 token，见 AppMetrics 注释）。
 ///
 /// 阴性对照（本 lane 另跑）：
 /// - nc/b11-m1-1：`iconButton` 恒返 36 不分档 → 紧凑档断言（== 32）变红；
@@ -29,13 +28,15 @@ void main() {
     GStorage.localCache = FakeBox<dynamic>('localCache');
   });
 
-  testWidgets('ToolbarIconButton 尺寸在 (300,1.0)/(300,1.15)/(300,1.5) 三档逐位相等', (
-    tester,
-  ) async {
+  testWidgets('ToolbarIconButton 逻辑尺寸在同一有效宽的三档逐位相等', (tester) async {
     final widths = <double>[];
-    for (final uiScale in <double>[1.0, 1.15, 1.5]) {
+    for (final (hardware, uiScale) in <(double, double)>[
+      (300, 1.0),
+      (345, 1.15),
+      (450, 1.5),
+    ]) {
       await tester.pumpAtScale(
-        hardwareWidth: 300,
+        hardwareWidth: hardware,
         uiScale: uiScale,
         child: ToolbarIconButton(
           onPressed: () {},
@@ -48,12 +49,12 @@ void main() {
     expect(
       widths[0] == widths[1] && widths[1] == widths[2],
       isTrue,
-      reason: '交互控件不随 uiScale 变化，实测 $widths',
+      reason: '有效宽相同 ⇒ 交互控件逻辑尺寸必须相同，实测 $widths',
     );
   });
 
   testWidgets('触控靶 ≥ 48（compact 与 normal 两档）', (tester) async {
-    for (final entry in <(double, double)>[(300, 1.15), (360, 1.0)]) {
+    for (final entry in <(double, double)>[(300, 1.0), (360, 1.0)]) {
       await tester.pumpAtScale(
         hardwareWidth: entry.$1,
         uiScale: entry.$2,
@@ -79,7 +80,7 @@ void main() {
     }
   });
 
-  testWidgets('紧凑档确实更紧：(300,1.15) iconButton==32，(360,1.0)==36', (
+  testWidgets('紧凑档确实更紧：(300,1.15)⇒261dp iconButton==32，(360,1.0)⇒360dp==36', (
     tester,
   ) async {
     double? compactValue;
@@ -93,7 +94,7 @@ void main() {
         },
       ),
     );
-    expect(compactValue, 32.0, reason: '硬件宽 300 < 320 属紧凑档');
+    expect(compactValue, 32.0, reason: '有效宽 261 < 320 属紧凑档');
 
     double? normalValue;
     await tester.pumpAtScale(
@@ -153,46 +154,29 @@ void main() {
     );
   });
 
-  test('源码层断言：lib/pages/** 不再有 `* uiScale` 补偿点（方案 A C4）', () {
-    // 方案 A 之后 `MediaQuery.size` 已是硬件逻辑尺寸，任何「再乘回 uiScale」
-    // 的补偿点都会把量纲算成 s²（或把窗口模式判据撑大 s 倍）。
-    final pattern = RegExp(r'\*\s*[A-Za-z_.]*uiScale');
-    final offenders = <String>[];
-    for (final entity in Directory('lib/pages').listSync(recursive: true)) {
-      if (entity is! File || !entity.path.endsWith('.dart')) continue;
-      final lines = entity.readAsLinesSync();
-      for (var i = 0; i < lines.length; i++) {
-        final line = lines[i].trimLeft();
-        if (line.startsWith('//')) continue;
-        if (pattern.hasMatch(line)) {
-          offenders.add('${entity.path}:${i + 1}');
-        }
-      }
-    }
-    expect(
-      offenders,
-      isEmpty,
-      reason: 'lib/pages 下不得再乘 uiScale 做坐标补偿：$offenders',
-    );
+  test('缩放补偿点统一由 global_scale_test 断言（避免两处口径）', () {
+    // 「乘回 uiScale」的位置在全局缩放语义下只剩播放器窗口判据两处，断言收在
+    // `test/metrics/global_scale_test.dart`，这里不再重复遍历。
   });
+
 }
 
 extension _PumpAtScale on WidgetTester {
-  /// 模拟一档「硬件宽 + 界面缩放」：方案 A 之后 `uiScale` 只折进
-  /// `devicePixelRatio`（物理表面 = 硬件宽 × uiScale），逻辑约束 = 硬件宽；
-  /// MediaQuery 走生产同一函数 [MyApp.contentMediaQuery]（不改 size），
-  /// 保证布局约束与组件读数同源。
+  /// 模拟一档「硬件宽 + 界面缩放」（全局缩放坐标）：物理表面按 dpr=1 口径
+  /// 记成硬件宽、`dpr = uiScale` ⇒ 逻辑约束 = 硬件宽 ÷ uiScale；MediaQuery 走
+  /// 生产同一函数 [MyApp.contentMediaQuery]，保证布局约束与组件读数同源。
   Future<void> pumpAtScale({
     required double hardwareWidth,
     required double uiScale,
     required Widget child,
   }) async {
-    view.physicalSize = Size(hardwareWidth * uiScale, 600 * uiScale);
+    final logicalWidth = hardwareWidth / uiScale;
+    view.physicalSize = Size(hardwareWidth, 600);
     view.devicePixelRatio = uiScale;
     addTearDown(view.reset);
     final content = MyApp.contentMediaQuery(
       MediaQueryData(
-        size: Size(hardwareWidth, 600),
+        size: Size(logicalWidth, 600 / uiScale),
         devicePixelRatio: uiScale,
       ),
     );
