@@ -478,7 +478,6 @@ void _showQualityDialog({
 void _showUiScaleDialog(BuildContext context, VoidCallback setState) {
   const minUiScale = DeviceUtils.minSupportedUiScale;
   const maxUiScale = DeviceUtils.fixedMaxUiScale;
-  // 打开时的存档值：取消/点外部要还原（滑块是即时生效的预览）。
   final original = Pref.uiScale;
   final hintText =
       '${minUiScale.toStringAsFixed(2)} - ${maxUiScale.toStringAsFixed(2)}';
@@ -488,11 +487,10 @@ void _showUiScaleDialog(BuildContext context, VoidCallback setState) {
     text: uiScale.toStringAsFixed(2),
   );
 
-  /// 预览即生效：binding 的 ViewConfiguration 与 MediaQuery 都立刻换成新倍率，
-  /// 不需要重启（`applyUiScale` 是两处唯一入口）。
-  void preview(double value) {
-    applyUiScale(value);
-  }
+  // 生效点只有「确定 / 重置」两处（`applyUiScale` 是全局唯一入口，见
+  // `lib/utils/ui_scale.dart`）。刻意**不做**「拖动/输入即预览」：缩放会改
+  // ViewConfiguration（整棵树按新逻辑宽重排），对话框自己也会被压窄到按钮
+  // 重叠——1.6 倍真机实测对话框正文只剩一条窄柱。
 
   showDialog(
     context: context,
@@ -520,10 +518,7 @@ void _showUiScaleDialog(BuildContext context, VoidCallback setState) {
                   textController.text = next.toStringAsFixed(2);
                 });
               },
-              // 松手才落生效：`applyUiScale` 会改 ViewConfiguration（整棵树重排），
-              // 拖动过程中重排会把后续 move 事件的坐标换算改掉，手势会跳。
-              // 「不用重启」的要求不受影响——松手即变。
-              onChangeEnd: preview,
+              // 拖动只改读数，不落生效（见上面的注释：预览会把对话框压变形）。
             ),
             TextFormField(
               controller: textController,
@@ -546,7 +541,6 @@ void _showUiScaleDialog(BuildContext context, VoidCallback setState) {
                   setDialogState(() {
                     uiScale = parsed;
                   });
-                  preview(parsed);
                 }
               },
             ),
@@ -589,11 +583,7 @@ void _showUiScaleDialog(BuildContext context, VoidCallback setState) {
           child: const Text('重置'),
         ),
         TextButton(
-          onPressed: () {
-            // 取消 = 回到打开时的倍率（预览期间可能已经改过）。
-            applyUiScale(original);
-            Navigator.pop(context);
-          },
+          onPressed: () => Navigator.pop(context),
           child: Text(
             '取消',
             style: TextStyle(color: ColorScheme.of(context).outline),
