@@ -7,6 +7,16 @@ extension ThemeDataExt on ThemeData {
   bool get isLight => brightness.isLight;
 
   bool get isDark => brightness.isDark;
+
+  /// 动态页「嵌套块」底色（转发原文、活动卡、音乐卡、附加内容）。
+  ///
+  /// 早先这些块写的是 `dividerColor.withValues(alpha: 0.08)`：`dividerColor` 是
+  /// **分割线**颜色（M3 下 = `colorScheme.outline`，一个很亮的灰），拿它当背景色
+  /// 叠在页面上，结果同一屏里出现三种互不相干的灰——页面底（surface）、嵌套块
+  /// （outline 8%）、条目分隔带（outline 5%）——看起来像「灰色条状不一致」。
+  /// 语义正确的 token 是 M3 的容器系：`surfaceContainerLow` 与 surface 同族、
+  /// 只高一层，纯黑主题下也被 `pureBlackFrom` 一并派生，切换主题不会漂。
+  Color get nestedBlockColor => colorScheme.surfaceContainerLow;
 }
 
 extension ColorSchemeExt on ColorScheme {

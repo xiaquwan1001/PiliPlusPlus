@@ -7,6 +7,7 @@ import 'package:piliplusplus/http/loading_state.dart';
 import 'package:piliplusplus/models/dynamics/result.dart';
 import 'package:piliplusplus/pages/dynamics/widgets/vote.dart';
 import 'package:piliplusplus/utils/app_scheme.dart';
+import 'package:piliplusplus/utils/extension/theme_ext.dart';
 import 'package:piliplusplus/utils/num_utils.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -20,7 +21,7 @@ Widget? addWidget(
 }) {
   final type = additional.type;
   late final Color bgColor = floor == 1
-      ? theme.dividerColor.withValues(alpha: 0.08)
+      ? theme.nestedBlockColor
       : theme.colorScheme.surface;
   late final borderRadius = floor == 1 ? null : Style.mdRadius;
   Widget? child;
@@ -420,7 +421,7 @@ Widget? addWidget(
                   decoration: BoxDecoration(
                     color: floor == 1
                         ? theme.colorScheme.surface
-                        : theme.dividerColor.withValues(alpha: 0.08),
+                        : theme.nestedBlockColor,
                     borderRadius: const BorderRadius.all(
                       Radius.circular(8),
                     ),

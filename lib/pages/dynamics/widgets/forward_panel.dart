@@ -3,6 +3,7 @@ import 'package:piliplusplus/models/dynamics/result.dart';
 import 'package:piliplusplus/pages/dynamics/widgets/dyn_content.dart';
 import 'package:piliplusplus/pages/dynamics/widgets/module_panel.dart';
 import 'package:piliplusplus/utils/date_utils.dart';
+import 'package:piliplusplus/utils/extension/theme_ext.dart';
 import 'package:piliplusplus/utils/page_utils.dart';
 import 'package:piliplusplus/utils/platform_utils.dart';
 import 'package:get/get.dart';
@@ -49,7 +50,8 @@ Widget forwardPanel(
 
   child = Container(
     padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 8),
-    color: theme.dividerColor.withValues(alpha: 0.08),
+    // 嵌套块底色统一走 token（见 `ThemeDataExt.nestedBlockColor`）。
+    color: theme.nestedBlockColor,
     child: child,
   );
 

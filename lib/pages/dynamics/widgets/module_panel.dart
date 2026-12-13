@@ -11,6 +11,7 @@ import 'package:piliplusplus/pages/dynamics/widgets/live_panel_sub.dart';
 import 'package:piliplusplus/pages/dynamics/widgets/live_rcmd_panel.dart';
 import 'package:piliplusplus/pages/dynamics/widgets/video_panel.dart';
 import 'package:piliplusplus/utils/extension/num_ext.dart';
+import 'package:piliplusplus/utils/extension/theme_ext.dart';
 import 'package:piliplusplus/utils/image_utils.dart';
 import 'package:piliplusplus/utils/page_utils.dart';
 import 'package:cached_network_image_ce/cached_network_image.dart';
@@ -109,9 +110,7 @@ Widget module(
       final common = major?.common ?? major?.upowerCommon;
       if (common == null) return const SizedBox.shrink();
       return Material(
-        color: floor == 1
-            ? theme.dividerColor.withValues(alpha: 0.08)
-            : theme.colorScheme.surface,
+        color: theme.nestedBlockColor,
         shape: floor == 1
             ? null
             : const RoundedRectangleBorder(borderRadius: Style.mdRadius),
@@ -180,9 +179,7 @@ Widget module(
     case 'DYNAMIC_TYPE_MUSIC':
       final music = major!.music!;
       final borderRadius = floor == 1 ? null : Style.mdRadius;
-      final Color bgColor = floor == 1
-          ? theme.dividerColor.withValues(alpha: 0.08)
-          : theme.colorScheme.surface;
+      final bgColor = theme.nestedBlockColor;
       return Material(
         color: bgColor,
         borderRadius: borderRadius,
