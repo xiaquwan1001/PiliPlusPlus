@@ -519,8 +519,11 @@ void _showUiScaleDialog(BuildContext context, VoidCallback setState) {
                   uiScale = next;
                   textController.text = next.toStringAsFixed(2);
                 });
-                preview(next);
               },
+              // 松手才落生效：`applyUiScale` 会改 ViewConfiguration（整棵树重排），
+              // 拖动过程中重排会把后续 move 事件的坐标换算改掉，手势会跳。
+              // 「不用重启」的要求不受影响——松手即变。
+              onChangeEnd: preview,
             ),
             TextFormField(
               controller: textController,
