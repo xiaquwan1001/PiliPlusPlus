@@ -33,7 +33,10 @@ class ScaledWidgetsFlutterBinding extends WidgetsFlutterBinding {
     handleMetricsChanged();
   }
 
-  double devicePixelRatioScaled = 0;
+  /// 缩放后的 dpr（`createViewConfigurationFor` 里随每次配置更新）。
+  /// 初值取 1 而不是 0：指针事件若早于首个 ViewConfiguration 到达，
+  /// 0 会让 `PointerEventConverter` 除出 NaN 坐标。
+  double devicePixelRatioScaled = 1;
 
   static ScaledWidgetsFlutterBinding? _binding;
 
@@ -106,7 +109,8 @@ class ScaledWidgetsFlutterBinding extends WidgetsFlutterBinding {
     }
   }
 
-  double? _devicePixelRatioForView(int viewId) => devicePixelRatioScaled;
+  double? _devicePixelRatioForView(int viewId) =>
+      devicePixelRatioScaled > 0 ? devicePixelRatioScaled : null;
 
   /// Dispatch a [PointerCancelEvent] for the given pointer soon.
   ///
