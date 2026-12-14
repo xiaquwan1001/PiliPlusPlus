@@ -5,16 +5,17 @@
 
 > 基线：上游 `bggRGjQaUbCoE/PiliPlus` `main` @ `217fb54f5`（Release 2.2.1，2026-11-14）。
 > 本文件描述**相对该基线**的全部下游改动；数字可用 `git diff --shortstat 217fb54f5..HEAD` 复算。
-> 最后核实：2026-12-12（`main` = `a45b60766`，Batch15 收尾：测试夹具去重、卡宽旧 key 迁移、固定签名）。
+> 最后核实：2026-12-14（`main` = `533d19ca0`，四项修复：评论换排序游标 / 动态条目灰带 / 设置项归组 / 视频页返回黑屏）。
+> 仓根同日从 `~/Pili++/PiliPlus` 上提到 `~/Pili++`（只影响本机路径，see `.pi/plans/2026-12-14-fix3/L2-gitpath.md`）。
 
 ## 0. 一页数字
 
 | 项 | 值 |
 |---|---|
-| 下游提交 | **305**（`git rev-list --count 217fb54f5..HEAD`） |
-| 改动规模 | **1161 文件，+44064 / −10669** |
-| 其中 lib | 975 文件改，+19372 / −10580 |
-| 测试 | `test/` 现有 **159** 个 `*_test.dart`，**1116 用例全绿**（本机 `flutter test` 实测） |
+| 下游提交 | **317**（`git rev-list --count 217fb54f5..HEAD`） |
+| 改动规模 | **1166 文件，+44463 / −10673** |
+| 其中 lib | 976 文件改，+19571 / −10584 |
+| 测试 | `test/` 现有 **163** 个 `*_test.dart`，**1140 用例全绿**（本机 `flutter test --no-pub` 实测） |
 | 静态门 | `flutter analyze` = 40 info / **0 warning / 0 error** |
 | 构建门 | arm64 Linux CI（`linux_arm64.yml`）在每次合 main 后跑；Android APK 走 `build.yml`（已配固定签名 secret） |
 | 上游同步 | 上游 `main` 是本仓 HEAD 的祖先（`git merge-base --is-ancestor 217fb54f5 HEAD` = 0），无分叉 |
@@ -292,3 +293,18 @@ git diff --stat origin/main...HEAD         # 本仓相对上游的净改动
 **兼容**：`Constants.legacyAppName = 'PiliPlus'` —— 配置归档导入时接受旧包（否则旧备份会提示「来自别的应用」，有回归测试）；
 WebDAV 远端备份目录沿用旧名（否则同一账号下的历史备份会「看不见」）。
 应用内缓存（tmp）与 `Pictures/PiliPlus` 相册不自动迁移：前者可再生，后者可手搬。
+
+## 8. 2026-12-14 四项用户报障修复（`7c051ac85` … `533d19ca0`）
+
+四项都是用户真机报障，先取读数再改，判定逻辑抽成纯函数并配回归测试（全部离网可跑）。
+
+| 报障 | 根因（实证） | 修复 | 提交 |
+|---|---|---|---|
+| 评论区切「最新」后整块报 `min_score(1.000000) must be <= max_score(0.000000)` | gRPC `pagination.offset` **按 mode 编码**（HOT 首屏 `CAEiAggC`、TIME 另一套结构）；把 HOT 的 offset 发给 TIME，服务端 `grpc-status: 2` + 该文案（curl 直连复现）。客户端把旧模式游标带出去：`queryBySort → onReload → forceRetry → queryData` 不经过 `onRefresh`，而清游标只写在 `onRefresh` | `_resetPagination()`，`onRefresh` 与 `onReload` 共用 | `7c051ac85` |
+| 动态页每个视频卡下方一条灰白横带 | `dynamic_panel.dart` 收尾 `BorderSide(width: 8, color: dividerColor@5%)`；M3 下 `dividerColor = outline`（亮灰），当**背景**叠在页面上就是第二种灰（与 12-13 嵌套块同源，当时只换了嵌套块） | 新增 `ThemeDataExt.dynamicItemGapColor = surface`；几何不变（border 画在盒内，8 dp 带盖住 `Padding(bottom: 8)` ⇒ 条目间距 8 dp） | `abbf43f5c` `a094f51db` |
+| UI 设置项语义重叠 | 「动态页显示」5 项在样式组；「顶/底栏收起类型」+ 两个开关把同一件事拆成三层；`Pref` 里 `dynamicBadgeType`/`dynamicBadgeMode`、`defaultPicQa`/`picQuality` 同 key 两读口 | 5 项迁入「动态设置」组；三项合成一个「顶/底栏收起」弹窗入口；删重复 getter；三组源码级不变量测试 | `cf0c329d7` |
+| 视频页 push 另一条视频后返回：全黑无 UI + 放另一条视频的音频 | 回归 `823422001`：`didPushNext` 置 `videoState=false`（整块播放器 UI 被 `SizedBox.shrink()` 顶掉），`didPopNext` 只看「控制器在 + 地址不过期 + 刚才在播」就 `play()`——既没重开本页媒体，也不经过 `playerInit`（唯一置 `videoState=true` 的地方）；播放器是进程单例，`_playerCount > 1` 时 pop 不 dispose | `PlPlayerController.isSameMedia()`（cid→bvid→aid 降级）+ 纯函数 `decidePopReturn()`（reattach/reopen/idle）+ `didPopNext` 重写；顺带 `kDebugMode` 的 `[didPopNext]` 一行取证日志 | `533d19ca0` |
+
+读数：`flutter analyze --no-pub lib` = 40 info / 0 warn / 0 error；`flutter test --no-pub` = 1140 用例全绿。
+回归测试：`test/pages/common/reply/reply_sort_pagination_reset_test.dart`、`test/pages/dynamics/dynamic_item_gap_color_test.dart`、
+`test/utils/settings_control_boundaries_test.dart`、`test/plugin/pl_player/pop_return_policy_test.dart`。
