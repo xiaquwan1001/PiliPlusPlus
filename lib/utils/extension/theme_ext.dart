@@ -17,6 +17,20 @@ extension ThemeDataExt on ThemeData {
   /// 语义正确的 token 是 M3 的容器系：`surfaceContainerLow` 与 surface 同族、
   /// 只高一层，纯黑主题下也被 `pureBlackFrom` 一并派生，切换主题不会漂。
   Color get nestedBlockColor => colorScheme.surfaceContainerLow;
+
+  /// 动态条目之间的满宽间隙带（`DynamicPanel` 底部 8 dp 分隔 + 8 dp 内边距）。
+  ///
+  /// 条目本身平铺在页面底（`colorScheme.surface`，即 Scaffold/Material 的
+  /// canvas 底色），没有自己的卡片底色；因此条目间「分隔带」语义上就是页面
+  /// 底色本身，取 [ColorScheme.surface] 与 [nestedBlockColor] 同族。
+  ///
+  /// 早先这里写的是 `dividerColor.withValues(alpha: 0.05)`：`dividerColor` =
+  /// `colorScheme.outline`（一个很亮的灰），叠在页面上就是一条比页面更亮的
+  /// 灰白色条带，和重构后平铺卡排版不协调。换成任何容器系 token
+  /// （`surfaceContainerLowest`/`Low`）都会重新造出一条可见色带，并让亮/暗/纯黑
+  /// 三种派生下带子颜色各不相同，所以直接取页面底色：几何（满宽 8 dp 带 + 8 dp
+  /// 内边距）不变，视觉上只剩留白。
+  Color get dynamicItemGapColor => colorScheme.surface;
 }
 
 extension ColorSchemeExt on ColorScheme {
