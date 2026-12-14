@@ -70,22 +70,23 @@ class _SettingPageState extends State<SettingPage> {
     ),
     _SettingsModel(
       type: .replySetting,
-      subtitle: '过滤、屏蔽、记录、默认展示等',
+      subtitle: '评论/楼中楼：过滤、屏蔽、反诈、折叠与默认展示',
       icon: Icon(Icons.comment_outlined),
     ),
     _SettingsModel(
       type: .dynSetting,
-      subtitle: '过滤、屏蔽、默认展示等',
+      subtitle: '动态页：显示方式（瀑布流/UP 面板/未读标记）与过滤屏蔽',
       icon: Icon(CustomIcons.motion_photos_on_outlined),
     ),
     _SettingsModel(
       type: .styleSetting,
-      subtitle: '横屏适配（平板）、侧栏、列宽、首页、动态红点、主题、字号、图片、帧率等',
+      // 本组只放「全局外观/布局」：具体页面的行为归各自的组（如动态页归「动态设置」）。
+      subtitle: '全局外观：横屏适配、侧栏与顶底栏、界面缩放/字号、列宽、主题、帧率',
       icon: Icon(Icons.style_outlined),
     ),
     _SettingsModel(
       type: .extraSetting,
-      subtitle: '震动、搜索、收藏、ai、评论、动态、代理、更新检查等',
+      subtitle: '杂项与外部通道：震动、搜索、收藏、AI、代理、重试与更新检查',
       icon: Icon(Icons.extension_outlined),
     ),
     _SettingsModel(

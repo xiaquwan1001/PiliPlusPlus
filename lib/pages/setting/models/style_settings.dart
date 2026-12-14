@@ -13,7 +13,6 @@ import 'package:piliplusplus/common/widgets/scroll_physics.dart'
 import 'package:piliplusplus/common/widgets/stateful_builder.dart';
 import 'package:piliplusplus/models/common/bar_hide_type.dart';
 import 'package:piliplusplus/models/common/dynamic/dynamic_badge_mode.dart';
-import 'package:piliplusplus/models/common/dynamic/up_panel_position.dart';
 import 'package:piliplusplus/models/common/home_tab_type.dart';
 import 'package:piliplusplus/models/common/member/tab_type.dart';
 import 'package:piliplusplus/models/common/mine_tab_type.dart';
@@ -202,47 +201,8 @@ List<SettingsModel> get styleSettings => [
     setKey: SettingBoxKey.removeSafeArea,
     defaultVal: false,
   ),
-  SwitchModel(
-    title: '动态页启用瀑布流',
-    subtitle: '关闭会显示为单列',
-    leading: const Icon(Icons.view_array_outlined),
-    setKey: SettingBoxKey.dynamicsWaterfallFlow,
-    defaultVal: Pref.horizontalScreen,
-    needReboot: true,
-  ),
-  PopupModel(
-    title: '动态页UP主显示位置',
-    leading: const Icon(Icons.person_outlined),
-    value: () => Pref.upPanelPosition,
-    items: UpPanelPosition.values,
-    onSelected: (value, setState) {
-      GStorage.setting
-          .put(SettingBoxKey.upPanelPosition, value.index)
-          .whenComplete(setState);
-      SmartDialog.showToast('重启生效');
-    },
-  ),
-  const SwitchModel(
-    title: '动态页显示所有已关注UP主',
-    leading: Icon(Icons.people_alt_outlined),
-    setKey: SettingBoxKey.dynamicsShowAllFollowedUp,
-    defaultVal: false,
-    needReboot: true,
-  ),
-  const SwitchModel(
-    title: '动态页展开正在直播UP列表',
-    leading: Icon(Icons.live_tv),
-    setKey: SettingBoxKey.expandDynLivePanel,
-    defaultVal: false,
-    needReboot: true,
-  ),
-  PopupModel(
-    title: '动态未读标记',
-    leading: const Icon(Icons.motion_photos_on_outlined),
-    value: () => Pref.dynamicBadgeType,
-    items: DynamicBadgeMode.values,
-    onSelected: _setDynBadge,
-  ),
+  // 动态页显示类（瀑布流 / UP 主面板位置 / 关注列表 / 未读标记）已整体迁到
+  // 「动态设置」（`dyn_settings.dart`）：本组只管全局外观，不接管某个页面的行为。
   PopupModel(
     title: '消息未读标记',
     leading: const Icon(MdiIcons.bellBadgeOutline),
@@ -257,17 +217,14 @@ List<SettingsModel> get styleSettings => [
     getSubtitle: () =>
         '当前消息类型：${Pref.msgUnReadTypeV2.map((item) => item.title).join('、')}',
   ),
-  PopupModel(
-    title: '顶/底栏收起类型',
+  NormalModel(
+    title: '顶/底栏收起',
     leading: const Icon(MdiIcons.arrowExpandVertical),
-    value: () => Pref.barHideType,
-    items: BarHideType.values,
-    onSelected: (value, setState) {
-      GStorage.setting
-          .put(SettingBoxKey.barHideType, value.index)
-          .whenComplete(setState);
-      SmartDialog.showToast('重启生效');
-    },
+    getSubtitle: () =>
+        '顶栏${Pref.hideTopBar ? '收起' : '常驻'} · '
+        '底栏${Pref.hideBottomBar ? '收起' : '常驻'} · '
+        '节奏：${Pref.barHideType.label}（改动重启后生效）',
+    onTap: _showBarHideDialog,
   ),
   NormalModel(
     title: '用户页默认展示TAB',
@@ -281,22 +238,6 @@ List<SettingsModel> get styleSettings => [
     setKey: SettingBoxKey.showMemberShop,
     defaultVal: false,
     onChanged: (value) => MemberTabType.showMemberShop = value,
-  ),
-  SwitchModel(
-    title: '首页顶栏收起',
-    subtitle: '首页列表滑动时，收起顶栏',
-    leading: const Icon(Icons.vertical_align_top_outlined),
-    setKey: SettingBoxKey.hideTopBar,
-    defaultVal: PlatformUtils.isMobile,
-    needReboot: true,
-  ),
-  SwitchModel(
-    title: '首页底栏收起',
-    subtitle: '首页列表滑动时，收起底栏',
-    leading: const Icon(Icons.vertical_align_bottom_outlined),
-    setKey: SettingBoxKey.hideBottomBar,
-    defaultVal: PlatformUtils.isMobile,
-    needReboot: true,
   ),
   NormalModel(
     onTap: (context, setState) => _showQualityDialog(
@@ -820,12 +761,91 @@ Future<void> _showCompactModeDialog(
   setState();
 }
 
-void _setDynBadge(DynamicBadgeMode value, VoidCallback setState) {
-  final mainController = Get.find<MainController>()..dynamicBadgeMode = value;
-  if (value != DynamicBadgeMode.hidden) mainController.getUnreadDynamic();
-  GStorage.setting
-      .put(SettingBoxKey.dynamicBadgeMode, value.index)
-      .whenComplete(setState);
+/// 顶/底栏收起：一个入口管三件事（谁收起 + 收起节奏）。
+///
+/// 2026-12-14 简化：早先是并列三个控件（「顶/底栏收起类型」Popup + 「首页顶栏收起」
+/// 「首页底栏收起」两个开关），同一件事拆在两层，看不出「类型」只是节奏、开关才是
+/// 到底收谁；三个 key 物理上仍分开存（`barHideType` / `hideSearchBar` / `hideTabBar`），
+/// 因为读侧 `MainController` 要独立取值。
+Future<void> _showBarHideDialog(
+  BuildContext context,
+  VoidCallback setState,
+) async {
+  await showDialog<void>(
+    context: context,
+    builder: (context) => StatefulBuilder(
+      builder: (context, setDialogState) {
+        // 先落盘再刷界面：读侧（`Pref.hideTopBar`）每次 build 都现读，
+        // 副标题必须等箱内值真的变了再重绘。
+        void update(Future<void> Function() write) {
+          write().whenComplete(() {
+            // 这里拿到的是本仓 `StatefulBuilder` 的 `State.setState`（VoidCallback），
+            // 不是 Flutter 的 `StateSetter`。
+            setDialogState(() {});
+            // 页内副标题跟着变；真正生效仍靠重启（MainController 在 onInit 读一次）。
+            setState();
+          });
+        }
+
+        return AlertDialog(
+          title: const Text('顶/底栏收起'),
+          contentPadding: const EdgeInsets.fromLTRB(0, 12, 0, 0),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SwitchListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                title: const Text('首页顶栏收起'),
+                subtitle: const Text('列表滑动时收起顶栏'),
+                value: Pref.hideTopBar,
+                onChanged: (value) => update(
+                  () => GStorage.setting.put(SettingBoxKey.hideTopBar, value),
+                ),
+              ),
+              SwitchListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                title: const Text('首页底栏收起'),
+                subtitle: const Text('列表滑动时收起底栏'),
+                value: Pref.hideBottomBar,
+                onChanged: (value) => update(
+                  () => GStorage.setting.put(SettingBoxKey.hideBottomBar, value),
+                ),
+              ),
+              ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                title: const Text('收起节奏'),
+                subtitle: Text('当前：${Pref.barHideType.label}'),
+                onTap: () async {
+                  final res = await showDialog<BarHideType>(
+                    context: context,
+                    builder: (context) => SelectDialog<BarHideType>(
+                      title: '收起节奏',
+                      value: Pref.barHideType,
+                      values: [
+                        for (final item in BarHideType.values)
+                          (item, item.label),
+                      ],
+                    ),
+                  );
+                  if (res == null) return;
+                  update(
+                    () => GStorage.setting.put(
+                      SettingBoxKey.barHideType,
+                      res.index,
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: Get.back, child: const Text('完成')),
+          ],
+        );
+      },
+    ),
+  );
 }
 
 void _setMsgBadge(DynamicBadgeMode value, VoidCallback setState) {

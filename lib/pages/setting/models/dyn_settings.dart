@@ -1,5 +1,7 @@
 import 'package:piliplusplus/common/widgets/custom_icon.dart';
+import 'package:piliplusplus/models/common/dynamic/dynamic_badge_mode.dart';
 import 'package:piliplusplus/models/common/dynamic/dynamics_type.dart';
+import 'package:piliplusplus/models/common/dynamic/up_panel_position.dart';
 import 'package:piliplusplus/models/dynamics/result.dart'
     show DynamicsDataModel, ItemModulesModel;
 import 'package:piliplusplus/pages/main/controller.dart';
@@ -13,6 +15,49 @@ import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart' hide RefreshIndicator;
 
 List<SettingsModel> get dynSettings => [
+  // ───── 显示类（2026-12-14 从「样式设置」迁入：本组才是动态页行为的归属地）─────
+  SwitchModel(
+    title: '启用瀑布流',
+    subtitle: '关闭会显示为单列',
+    leading: const Icon(Icons.view_array_outlined),
+    setKey: SettingBoxKey.dynamicsWaterfallFlow,
+    defaultVal: Pref.horizontalScreen,
+    needReboot: true,
+  ),
+  PopupModel(
+    title: 'UP主面板显示位置',
+    leading: const Icon(Icons.person_outlined),
+    value: () => Pref.upPanelPosition,
+    items: UpPanelPosition.values,
+    onSelected: (value, setState) {
+      GStorage.setting
+          .put(SettingBoxKey.upPanelPosition, value.index)
+          .whenComplete(setState);
+      SmartDialog.showToast('重启生效');
+    },
+  ),
+  const SwitchModel(
+    title: '显示所有已关注UP主',
+    leading: Icon(Icons.people_alt_outlined),
+    setKey: SettingBoxKey.dynamicsShowAllFollowedUp,
+    defaultVal: false,
+    needReboot: true,
+  ),
+  const SwitchModel(
+    title: '展开正在直播UP列表',
+    leading: Icon(Icons.live_tv),
+    setKey: SettingBoxKey.expandDynLivePanel,
+    defaultVal: false,
+    needReboot: true,
+  ),
+  PopupModel(
+    title: '未读标记',
+    leading: const Icon(Icons.motion_photos_on_outlined),
+    value: () => Pref.dynamicBadgeMode,
+    items: DynamicBadgeMode.values,
+    onSelected: _setDynBadge,
+  ),
+  // ───── 过滤/检查类 ─────
   SplitModel(
     normalModel: const NormalModel.split(
       title: '检查未读动态',
@@ -79,6 +124,14 @@ List<SettingsModel> get dynSettings => [
     onChanged: (val) => ItemModulesModel.showDynInteraction = val,
   ),
 ];
+
+void _setDynBadge(DynamicBadgeMode value, VoidCallback setState) {
+  final mainController = Get.find<MainController>()..dynamicBadgeMode = value;
+  if (value != DynamicBadgeMode.hidden) mainController.getUnreadDynamic();
+  GStorage.setting
+      .put(SettingBoxKey.dynamicBadgeMode, value.index)
+      .whenComplete(setState);
+}
 
 void _showDynDialog(BuildContext context) {
   String dynamicPeriod = Pref.dynamicPeriod.toString();

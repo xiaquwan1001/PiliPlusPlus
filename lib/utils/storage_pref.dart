@@ -280,12 +280,6 @@ abstract final class Pref {
   static int get picQuality =>
       _setting.get(SettingBoxKey.defaultPicQa, defaultValue: 10);
 
-  static DynamicBadgeMode get dynamicBadgeType => _atIndex(
-    _setting.get(SettingBoxKey.dynamicBadgeMode),
-    DynamicBadgeMode.values,
-    DynamicBadgeMode.number,
-  );
-
   static DynamicBadgeMode get msgBadgeMode => _atIndex(
     _setting.get(SettingBoxKey.msgBadgeMode),
     DynamicBadgeMode.values,
@@ -572,9 +566,6 @@ abstract final class Pref {
     }
     return length;
   }
-
-  static int get defaultPicQa =>
-      _setting.get(SettingBoxKey.defaultPicQa, defaultValue: 10);
 
   static double get danmakuLineHeight =>
       _setting.get(SettingBoxKey.danmakuLineHeight, defaultValue: 1.6);
@@ -927,6 +918,8 @@ abstract final class Pref {
     ReplySortType.time,
   );
 
+  /// 动态未读标记样式/是否显示（唯一读出口；旧名 `dynamicBadgeType` 是同一 key
+  /// 的第二条读路径，2026-12-14 删除，避免「一个概念两个名字」）。
   static DynamicBadgeMode get dynamicBadgeMode => _atIndex(
     _setting.get(SettingBoxKey.dynamicBadgeMode),
     DynamicBadgeMode.values,
