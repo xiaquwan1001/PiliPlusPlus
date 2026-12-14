@@ -1,4 +1,9 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:piliplusplus/utils/extension/theme_ext.dart';
+import 'package:piliplusplus/utils/theme_utils.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -16,17 +21,21 @@ import 'package:material_ui/material_ui.dart';
 /// 阴性对照：把 `dynamicItemGapColor` 改回 `dividerColor.withValues(alpha: 0.05)`
 /// （或换成任何容器系 token），第一条断言立刻变红。
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   String hex(Color c) =>
       '#${(c.a * 255).round().toRadixString(16).padLeft(2, '0')}'
       '${(c.r * 255).round().toRadixString(16).padLeft(2, '0')}'
       '${(c.g * 255).round().toRadixString(16).padLeft(2, '0')}'
       '${(c.b * 255).round().toRadixString(16).padLeft(2, '0')}';
 
+  ColorScheme schemeFor(Brightness brightness) => ColorScheme.fromSeed(
+    seedColor: const Color(0xFFFB7299),
+    brightness: brightness,
+  );
+
   for (final brightness in [Brightness.dark, Brightness.light]) {
-    final scheme = ColorScheme.fromSeed(
-      seedColor: const Color(0xFFFB7299),
-      brightness: brightness,
-    );
+    final scheme = schemeFor(brightness);
     final theme = ThemeData(colorScheme: scheme);
 
     test('${brightness.name}：分隔带 == 页面底色（不再造第二种灰）', () {
@@ -62,4 +71,91 @@ void main() {
       expect(theme.nestedBlockColor, isNot(theme.dynamicItemGapColor));
     });
   }
+
+  test('纯黑派生：分隔带跟随 surface（= #000000，不漂成近黑）', () {
+    final pureBlack = ThemeUtils.pureBlackFrom(ThemeData(
+      colorScheme: schemeFor(Brightness.dark),
+    ));
+    expect(pureBlack.dynamicItemGapColor, pureBlack.colorScheme.surface);
+    expect(pureBlack.dynamicItemGapColor, Colors.black);
+  });
+
+  for (final brightness in [Brightness.dark, Brightness.light]) {
+    testWidgets('${brightness.name}：8 dp 带真实渲染取样 == 页面底色', (tester) async {
+      final theme = ThemeData(colorScheme: schemeFor(brightness));
+      final surface = theme.colorScheme.surface;
+
+      /// 按 `DynamicPanel` 的几何画一条 8 dp 底边带（`BoxDecoration` 的 border
+      /// 画在盒子内部，正好覆盖 `Padding(bottom: 8)` 的内边距），读带子中心像素。
+      Future<Color> sampleBand(Color bandColor) async {
+        final key = GlobalKey();
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: theme,
+            home: Align(
+              alignment: Alignment.topLeft,
+              child: RepaintBoundary(
+                key: key,
+                child: ColoredBox(
+                  color: surface,
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 20, left: 20),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        border: Border(
+                          bottom: BorderSide(width: 8, color: bandColor),
+                        ),
+                      ),
+                      child: const SizedBox(width: 80, height: 40),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        final boundary =
+            key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+        final pixel = await tester.runAsync(() async {
+          final image = await boundary.toImage(pixelRatio: 1);
+          final bytes = (await image.toByteData(
+            format: ui.ImageByteFormat.rawRgba,
+          ))!;
+          final row = 20 + 40 - 4; // 带子中心
+          final i = (row * image.width + 40) * 4;
+          final d = bytes.buffer.asUint8List();
+          return Color.fromARGB(d[i + 3], d[i], d[i + 1], d[i + 2]);
+        });
+        return pixel!;
+      }
+
+      final newPixel = await sampleBand(theme.dynamicItemGapColor);
+      final oldPixel = await sampleBand(
+        theme.dividerColor.withValues(alpha: 0.05),
+      );
+      expect(
+        newPixel.toARGB32(),
+        surface.toARGB32(),
+        reason: '新带子应融进页面底：${hex(newPixel)} vs ${hex(surface)}',
+      );
+      expect(
+        oldPixel.toARGB32(),
+        isNot(surface.toARGB32()),
+        reason: '旧带子确实更亮（灰白条带来源）：${hex(oldPixel)}',
+      );
+    });
+  }
+
+  test('源码层：DynamicPanel 分隔带读 dynamicItemGapColor', () {
+    final src = File(
+      'lib/pages/dynamics/widgets/dynamic_panel.dart',
+    ).readAsStringSync();
+    expect(src, contains('theme.dynamicItemGapColor'));
+    expect(
+      RegExp(r'dividerColor\.withValues\(alpha: 0\.05\)').hasMatch(src),
+      isFalse,
+      reason: '条目分隔带不得退回 dividerColor 半透明叠色',
+    );
+  });
 }

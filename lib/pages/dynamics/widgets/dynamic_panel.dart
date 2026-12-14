@@ -124,8 +124,9 @@ class DynamicPanel extends StatelessWidget {
     if (isSave || (isDetail && !isDetailPortraitW)) {
       return child;
     }
-    // 条目间满宽间隙带：底色走页面底（见 `ThemeDataExt.dynamicItemGapColor`），
-    // 几何（8 dp 带 + 8 dp 内边距）保持不变。
+    // 条目间满宽间隙带：底色走页面底（见 `ThemeDataExt.dynamicItemGapColor`）。
+    // 几何不变：border 画在盒子内部，这条 8 dp 带正好盖住下面的
+    // `Padding(bottom: 8)` ⇒ 条目内容到下一个条目是 8 dp。
     return DecoratedBox(
       decoration: BoxDecoration(
         border: Border(
