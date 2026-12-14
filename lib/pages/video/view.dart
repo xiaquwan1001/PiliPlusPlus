@@ -52,6 +52,7 @@ import 'package:piliplusplus/plugin/pl_player/models/fullscreen_mode.dart';
 import 'package:piliplusplus/plugin/pl_player/models/play_repeat.dart';
 import 'package:piliplusplus/plugin/pl_player/models/play_status.dart';
 import 'package:piliplusplus/plugin/pl_player/utils/fullscreen.dart';
+import 'package:piliplusplus/plugin/pl_player/utils/pop_return_policy.dart';
 import 'package:piliplusplus/plugin/pl_player/view/view.dart';
 import 'package:piliplusplus/services/service_locator.dart';
 import 'package:piliplusplus/services/shutdown_timer_service.dart'
@@ -440,29 +441,58 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     plPlayerController
       ?..addStatusLister(playerListener)
       ..addPositionListener(positionListener);
-    // 返回二级页时不再无条件重建播放器：仅播放器不存在或地址超龄才 init，
-    // 其余情况用 play()/pause() 恢复，避免每次返回都重新开流。
+    // 返回时先问一句「共享播放器里还是本页的媒体吗」：播放器是进程单例，
+    // push 出去的第二个视频页会把它换成自己的源，旧页若直接 play() 会放出
+    // 别人的声音，而本页 `videoState` 还停在 false（didPushNext 置的）
+    // ⇒ 整屏全黑、连控制 UI 都没了（2026-12-14 真机缺陷，判据见
+    // `lib/plugin/pl_player/utils/pop_return_policy.dart`）。
     final wasPlaying = videoDetailController.playerStatus?.isPlaying ?? false;
-    if (videoDetailController.autoPlay) {
-      if (plPlayerController?.videoController == null) {
-        videoDetailController.playerInit(autoplay: wasPlaying);
-      } else if (videoDetailController.isPlayUrlStale) {
-        videoDetailController.updatePlayer();
-      } else if (wasPlaying) {
-        plPlayerController!.play();
-      } else {
-        plPlayerController!.pause();
-      }
-    } else if (videoDetailController.plPlayerController.preInitPlayer &&
-        (plPlayerController?.videoController == null ||
-            videoDetailController.isPlayUrlStale) &&
-        !videoDetailController.isQuerying &&
-        videoDetailController.videoUrl != null) {
-      if (videoDetailController.isPlayUrlStale) {
-        videoDetailController.queryVideoUrl(fromReset: true);
-      } else {
-        videoDetailController.playerInit();
-      }
+    final sameMedia =
+        plPlayerController?.isSameMedia(
+          aid: videoDetailController.aid,
+          bvid: videoDetailController.bvid,
+          cid: videoDetailController.cid.value,
+        ) ??
+        false;
+    if (kDebugMode) {
+      // 真机一次复现就能同时看到「三个判据值 + 归属比对 + 朝向/全屏」，
+      // 不用再猜黑屏是 videoState 没挂回还是媒体没重开（2026-12-14 缺陷）。
+      debugPrint(
+        '[didPopNext] autoPlay=${videoDetailController.autoPlay} '
+        'hasVC=${plPlayerController?.videoController != null} '
+        'stale=${videoDetailController.isPlayUrlStale} wasPlaying=$wasPlaying '
+        'sameMedia=$sameMedia playerCid=${plPlayerController?.cid} '
+        'pageCid=${videoDetailController.cid.value} '
+        'videoState=${videoDetailController.videoState.value} '
+        'isFullScreen=$isFullScreen isPortrait=$isPortrait',
+      );
+    }
+    switch (decidePopReturn(
+      autoPlay: videoDetailController.autoPlay,
+      sameMedia: sameMedia,
+      hasVideoController: plPlayerController?.videoController != null,
+      playUrlStale: videoDetailController.isPlayUrlStale,
+      preInitPlayer: videoDetailController.plPlayerController.preInitPlayer,
+    )) {
+      case .reattach:
+        // 同一媒体：把播放器 UI 挂回来（didPushNext 里被置成 false），
+        // 再按离开前的播放意图续上，不重开流。
+        videoDetailController.videoState.value = true;
+        if (wasPlaying) {
+          plPlayerController!.play();
+        } else {
+          plPlayerController!.pause();
+        }
+      case .reopen:
+        if (videoDetailController.isQuerying) break;
+        if (videoDetailController.isPlayUrlStale) {
+          videoDetailController.updatePlayer();
+        } else {
+          // onInit 回调把 `videoState` 置回 true（= 播放器 UI 挂回来）。
+          videoDetailController.playerInit(autoplay: wasPlaying);
+        }
+      case .idle:
+        break;
     }
   }
 

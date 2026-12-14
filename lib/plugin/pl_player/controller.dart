@@ -2327,6 +2327,22 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   bool _isCloseAll = false;
   bool get isCloseAll => _isCloseAll;
 
+  /// 共享播放器里现在装的**是不是这一页**的视频。
+  ///
+  /// 播放器是进程单例（[getInstance] + `_playerCount`），第二个视频页会把它改写成
+  /// 本页以外的媒体源；返回旧页时 `didPopNext` 必须先问这一句，否则会把
+  /// 「别人的媒体」当成自己的接着 `play()`（声音是另一条视频的），而本页的
+  /// `videoState` 还停在 false ⇒ 整屏全黑连控制 UI 都没了。
+  ///
+  /// 比对的优先级：cid（分 P 级，最准）→ bvid → aid。任一拿不到就降级。
+  bool isSameMedia({int? aid, String? bvid, int? cid}) {
+    if (cid != null && this.cid != null) return this.cid == cid;
+    if (bvid != null && _bvid != null) return _bvid == bvid;
+    if (aid != null && _aid != null) return _aid == aid;
+    // 三样都比不了（例如播放器还没 open 过任何东西）：明确当作「不是同一媒体」。
+    return false;
+  }
+
   Future<void>? resetScreenRotation() {
     if (horizontalScreen) {
       return fullMode();
