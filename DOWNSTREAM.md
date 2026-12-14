@@ -301,10 +301,27 @@ WebDAV 远端备份目录沿用旧名（否则同一账号下的历史备份会�
 | 报障 | 根因（实证） | 修复 | 提交 |
 |---|---|---|---|
 | 评论区切「最新」后整块报 `min_score(1.000000) must be <= max_score(0.000000)` | gRPC `pagination.offset` **按 mode 编码**（HOT 首屏 `CAEiAggC`、TIME 另一套结构）；把 HOT 的 offset 发给 TIME，服务端 `grpc-status: 2` + 该文案（curl 直连复现）。客户端把旧模式游标带出去：`queryBySort → onReload → forceRetry → queryData` 不经过 `onRefresh`，而清游标只写在 `onRefresh` | `_resetPagination()`，`onRefresh` 与 `onReload` 共用 | `7c051ac85` |
-| 动态页每个视频卡下方一条灰白横带 | `dynamic_panel.dart` 收尾 `BorderSide(width: 8, color: dividerColor@5%)`；M3 下 `dividerColor = outline`（亮灰），当**背景**叠在页面上就是第二种灰（与 12-13 嵌套块同源，当时只换了嵌套块） | 新增 `ThemeDataExt.dynamicItemGapColor = surface`；几何不变（border 画在盒内，8 dp 带盖住 `Padding(bottom: 8)` ⇒ 条目间距 8 dp） | `abbf43f5c` `a094f51db` |
+| 动态页每个视频卡下方一条灰白横带 | `dynamic_panel.dart` 收尾 `BorderSide(width: 8, color: dividerColor@5%)`；M3 下 `dividerColor = outline`（亮灰），当**背景**叠在页面上就是第二种灰（与 12-13 嵌套块同源，当时只换了嵌套块） | 中间曾改成 `dynamicItemGapColor = surface` 消灰带，**当日回退**：分割也一起没了，用户要求「每条动态之间有颜色不同的分隔线」（见本节末尾）。现口径 `dynamicItemGapColor = dividerColor@5%`，几何不变（border 画在盒内，8 dp 带盖住 `Padding(bottom: 8)` ⇒ 条目间距 8 dp） | `abbf43f5c` `a094f51db`（已回退） |
 | UI 设置项语义重叠 | 「动态页显示」5 项在样式组；「顶/底栏收起类型」+ 两个开关把同一件事拆成三层；`Pref` 里 `dynamicBadgeType`/`dynamicBadgeMode`、`defaultPicQa`/`picQuality` 同 key 两读口 | 5 项迁入「动态设置」组；三项合成一个「顶/底栏收起」弹窗入口；删重复 getter；三组源码级不变量测试 | `cf0c329d7` |
 | 视频页 push 另一条视频后返回：全黑无 UI + 放另一条视频的音频 | 回归 `823422001`：`didPushNext` 置 `videoState=false`（整块播放器 UI 被 `SizedBox.shrink()` 顶掉），`didPopNext` 只看「控制器在 + 地址不过期 + 刚才在播」就 `play()`——既没重开本页媒体，也不经过 `playerInit`（唯一置 `videoState=true` 的地方）；播放器是进程单例，`_playerCount > 1` 时 pop 不 dispose | `PlPlayerController.isSameMedia()`（cid→bvid→aid 降级）+ 纯函数 `decidePopReturn()`（reattach/reopen/idle）+ `didPopNext` 重写；顺带 `kDebugMode` 的 `[didPopNext]` 一行取证日志 | `533d19ca0` |
 
 读数：`flutter analyze --no-pub lib` = 40 info / 0 warn / 0 error；`flutter test --no-pub` = 1140 用例全绿。
 回归测试：`test/pages/common/reply/reply_sort_pagination_reset_test.dart`、`test/pages/dynamics/dynamic_item_gap_color_test.dart`、
 `test/utils/settings_control_boundaries_test.dart`、`test/plugin/pl_player/pop_return_policy_test.dart`。
+
+### 8.1 动态分隔带回退：要看得见的分隔线（当日）
+
+`dynamicItemGapColor` 取 `colorScheme.surface` 与页面底逐位相同 ⇒ 用户反馈「动态之间没有颜色分割」。回退为
+`dividerColor.withValues(alpha: 0.05)`（M3 = `outline` 5% 叠页面底），8 dp 满宽带几何与条间距（8 dp）不变。
+
+读数（`ColorScheme.fromSeed(#FB7299)`，`flutter test` 探针取的，`alphaBlend` 后的观感值）：
+
+| 派生 | 页面底 | 分隔带 | 差（最大单通道） | 嵌套块 |
+|---|---|---|---|---|
+| 深色 | `#191113` | `#201719` | 7 | `#22191b` |
+| 浅色 | `#fff8f7` | `#f9f1f1` | 6 | `#fff0f2` |
+| 纯黑 | `#000000` | `#030202` | 3 | — |
+
+门禁 `test/pages/dynamics/dynamic_item_gap_color_test.dart` 改为反向不变量：分隔带**必须**与页面底不同、
+合成后最大单通道差 ≥ 4（可辨阈值），并保留 `RepaintBoundary.toImage` 真实像素取样；阴性对照（getter 改回 `surface`）
+实测 5 例变红。

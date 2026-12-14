@@ -18,22 +18,20 @@ extension ThemeDataExt on ThemeData {
   /// 只高一层，纯黑主题下也被 `pureBlackFrom` 一并派生，切换主题不会漂。
   Color get nestedBlockColor => colorScheme.surfaceContainerLow;
 
-  /// 动态条目之间的满宽间隙带（`DynamicPanel` 收尾那条 8 dp 底边带）。
+  /// 动态条目之间的满宽分隔带（`DynamicPanel` 收尾那条 8 dp 底边带）。
   ///
-  /// 条目本身平铺在页面底（`colorScheme.surface`，即 Scaffold/Material 的
-  /// canvas 底色），没有自己的卡片底色；因此条目间「分隔带」语义上就是页面
-  /// 底色本身，取 [ColorScheme.surface] 与 [nestedBlockColor] 同族。
+  /// **必须与页面底色可区分**：用户口径是「每条动态之间要有一条颜色不同的
+  /// 分隔线」，取页面底色（`surface`）会让分隔带彻底消失，条目糊成一整片。
+  /// 所以这里保留 `dividerColor` 的淡叠色（M3 下 `dividerColor = outline`），
+  /// 只是降到 5% 免得成一条扎眼的亮灰条。纯黑派生下它也仍与底色可辨。
   ///
-  /// 早先这里写的是 `dividerColor.withValues(alpha: 0.05)`：`dividerColor` =
-  /// `colorScheme.outline`（一个很亮的灰），叠在页面上就是一条比页面更亮的
-  /// 灰白色条带，和重构后平铺卡排版不协调。换成任何容器系 token
-  /// （`surfaceContainerLowest`/`Low`）都会重新造出一条可见色带，并让亮/暗/纯黑
-  /// 三种派生下带子颜色各不相同，所以直接取页面底色：几何全部不变，视觉上
-  /// 只剩留白。
+  /// 2026-12-14 曾把此值改成 `colorScheme.surface`（去掉灰带），当日回退：
+  /// 视觉上没了分割，用户要求恢复。
   ///
   /// 几何：`BoxDecoration` 的 border 画在**盒子内部**，8 dp 带正好盖住下面那个
   /// `Padding(bottom: 8)`，所以条目内容到下一个条目是 8 dp（不是 16 dp）。
-  Color get dynamicItemGapColor => colorScheme.surface;
+  Color get dynamicItemGapColor =>
+      dividerColor.withValues(alpha: 0.05);
 }
 
 extension ColorSchemeExt on ColorScheme {
