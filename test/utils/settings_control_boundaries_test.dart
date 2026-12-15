@@ -76,6 +76,12 @@ void main() {
           owners.putIfAbsent(m.group(1)!, () => {}).add(name);
         }
       }
+      // 2026-12-15：弹窗实现搬到 pages/style_dialogs.dart，仍属设置页控制面，纳入重叠扫描。
+      final dialogsFile = File('lib/pages/setting/pages/style_dialogs.dart');
+      expect(dialogsFile.existsSync(), isTrue, reason: '弹窗文件不存在会让本组重叠扫描漏一面');
+      for (final m in keyRefs(dialogsFile.readAsStringSync())) {
+        owners.putIfAbsent(m.group(1)!, () => {}).add('style_dialogs.dart');
+      }
       final dup = owners.entries.where((e) => e.value.length > 1).toList();
       expect(
         dup,
