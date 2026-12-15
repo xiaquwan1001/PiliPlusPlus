@@ -19,6 +19,7 @@ import 'package:piliplusplus/utils/desktop/window_controller.dart';
 import 'package:piliplusplus/utils/extension/num_ext.dart';
 import 'package:piliplusplus/utils/ios/pip_helper.dart';
 import 'package:piliplusplus/utils/platform_utils.dart';
+import 'package:piliplusplus/utils/pref_writes.dart';
 import 'package:piliplusplus/utils/storage.dart';
 import 'package:piliplusplus/utils/storage_key.dart';
 import 'package:piliplusplus/utils/storage_pref.dart';
@@ -522,7 +523,7 @@ Future<void> _showMaxVolumeDialog(
     onChanged: (rawValue) {
       final maxVolume = (rawValue / 100).toPrecision(2);
       if (Pref.desktopVolume > maxVolume) {
-        GStorage.setting.put(SettingBoxKey.desktopVolume, maxVolume);
+        PrefWrites.desktopVolume(maxVolume);
       }
       GStorage.setting
           .put(SettingBoxKey.maxVolume, maxVolume)
@@ -570,10 +571,7 @@ Future<void> _showSuperResolutionDialog(
     ),
   );
   if (res != null) {
-    await GStorage.setting.put(
-      SettingBoxKey.superResolutionType,
-      res.index,
-    );
+    await PrefWrites.superResolution(res);
     setState();
   }
 }

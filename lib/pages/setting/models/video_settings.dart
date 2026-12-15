@@ -9,6 +9,7 @@ import 'package:piliplusplus/pages/setting/widgets/select_dialog.dart';
 import 'package:piliplusplus/plugin/pl_player/models/audio_output_type.dart';
 import 'package:piliplusplus/plugin/pl_player/models/hwdec_type.dart';
 import 'package:piliplusplus/utils/filtering_text.dart';
+import 'package:piliplusplus/utils/pref_writes.dart';
 import 'package:piliplusplus/utils/storage.dart';
 import 'package:piliplusplus/utils/storage_key.dart';
 import 'package:piliplusplus/utils/storage_pref.dart';
@@ -198,7 +199,7 @@ Future<void> _showCDNDialog(BuildContext context, VoidCallback setState) async {
   );
   if (res != null) {
     VideoUtils.cdnService = res;
-    await GStorage.setting.put(SettingBoxKey.CDNService, res.name);
+    await PrefWrites.cdnService(res);
     setState();
   }
 }
@@ -260,7 +261,7 @@ Future<void> _showVideoQaDialog(
     ),
   );
   if (res != null) {
-    await GStorage.setting.put(SettingBoxKey.defaultVideoQa, res);
+    await PrefWrites.videoQuality(res);
     setState();
   }
 }
@@ -278,10 +279,7 @@ Future<void> _showVideoCellularQaDialog(
     ),
   );
   if (res != null) {
-    await GStorage.setting.put(
-      SettingBoxKey.defaultVideoQaCellular,
-      res,
-    );
+    await PrefWrites.videoQualityByNetwork(res, isWifi: false);
     setState();
   }
 }
@@ -299,7 +297,7 @@ Future<void> _showAudioQaDialog(
     ),
   );
   if (res != null) {
-    await GStorage.setting.put(SettingBoxKey.defaultAudioQa, res);
+    await PrefWrites.audioQuality(res);
     setState();
   }
 }
@@ -317,10 +315,7 @@ Future<void> _showAudioCellularQaDialog(
     ),
   );
   if (res != null) {
-    await GStorage.setting.put(
-      SettingBoxKey.defaultAudioQaCellular,
-      res,
-    );
+    await PrefWrites.audioQualityByNetwork(res, isWifi: false);
     setState();
   }
 }

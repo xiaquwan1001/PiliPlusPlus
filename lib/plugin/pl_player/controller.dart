@@ -48,13 +48,13 @@ import 'package:piliplusplus/utils/device_utils.dart';
 import 'package:piliplusplus/utils/duration_utils.dart';
 import 'package:piliplusplus/utils/extension/box_ext.dart';
 import 'package:piliplusplus/utils/extension/native_geometry_ext.dart';
-import 'package:piliplusplus/utils/extension/num_ext.dart';
 import 'package:piliplusplus/utils/feed_back.dart';
 import 'package:piliplusplus/utils/image_utils.dart';
 import 'package:piliplusplus/utils/ios/pip_helper.dart';
 import 'package:piliplusplus/utils/page_utils.dart';
 import 'package:piliplusplus/utils/path_utils.dart';
 import 'package:piliplusplus/utils/platform_utils.dart';
+import 'package:piliplusplus/utils/pref_writes.dart';
 import 'package:piliplusplus/utils/storage.dart';
 import 'package:piliplusplus/utils/storage_key.dart';
 import 'package:piliplusplus/utils/storage_pref.dart';
@@ -1026,7 +1026,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     } else {
       superResolutionType.value = type;
       if (isAnim && !tempPlayerConf) {
-        setting.put(SettingBoxKey.superResolutionType, type.index);
+        PrefWrites.superResolution(type);
       }
     }
     pp ??= _videoPlayerController!;
@@ -1997,7 +1997,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
       volumeIndicator.value = false;
       volumeInterceptEventStream = false;
       if (PlatformUtils.isDesktop) {
-        setting.put(SettingBoxKey.desktopVolume, volume.toPrecision(3));
+        PrefWrites.desktopVolume(volume);
       }
     });
   }

@@ -67,8 +67,7 @@ import 'package:piliplusplus/utils/mobile_observer.dart';
 import 'package:piliplusplus/utils/num_utils.dart';
 import 'package:piliplusplus/utils/page_utils.dart';
 import 'package:piliplusplus/utils/platform_utils.dart';
-import 'package:piliplusplus/utils/storage.dart';
-import 'package:piliplusplus/utils/storage_key.dart';
+import 'package:piliplusplus/utils/pref_writes.dart';
 import 'package:extended_nested_scroll_view/extended_nested_scroll_view.dart';
 import 'package:flutter/foundation.dart' show kDebugMode, clampDouble;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -1463,10 +1462,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                       final newVal = !enableShowDanmaku;
                       ctr.enableShowDanmaku.value = newVal;
                       if (!ctr.tempPlayerConf) {
-                        GStorage.setting.put(
-                          SettingBoxKey.enableShowDanmaku,
-                          newVal,
-                        );
+                        PrefWrites.danmakuEnabled(newVal, live: false);
                       }
                     },
                     icon: Icon(

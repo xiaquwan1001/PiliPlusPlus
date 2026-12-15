@@ -46,6 +46,7 @@ import 'package:piliplusplus/utils/image_utils.dart';
 import 'package:piliplusplus/utils/ios/pip_helper.dart';
 import 'package:piliplusplus/utils/page_utils.dart';
 import 'package:piliplusplus/utils/platform_utils.dart';
+import 'package:piliplusplus/utils/pref_writes.dart';
 import 'package:piliplusplus/utils/storage.dart';
 import 'package:piliplusplus/utils/storage_key.dart';
 import 'package:piliplusplus/utils/storage_pref.dart';
@@ -523,7 +524,7 @@ class HeaderControlState extends State<HeaderControl>
                       );
                       if (result != null) {
                         VideoUtils.cdnService = result;
-                        setting.put(SettingBoxKey.CDNService, result.name);
+                        PrefWrites.cdnService(result);
                         SmartDialog.showToast('已设置为 ${result.desc}，正在重载视频');
                         videoDetailCtr.queryVideoUrl(fromReset: true);
                       }
@@ -939,11 +940,9 @@ class HeaderControlState extends State<HeaderControl>
 
                         // update
                         if (!plPlayerController.tempPlayerConf) {
-                          setting.put(
-                            await ConnectivityUtils.isWiFi
-                                ? SettingBoxKey.defaultVideoQa
-                                : SettingBoxKey.defaultVideoQaCellular,
+                          PrefWrites.videoQualityByNetwork(
                             quality,
+                            isWifi: await ConnectivityUtils.isWiFi,
                           );
                         }
                       },
@@ -1019,11 +1018,9 @@ class HeaderControlState extends State<HeaderControl>
 
                         // update
                         if (!plPlayerController.tempPlayerConf) {
-                          setting.put(
-                            await ConnectivityUtils.isWiFi
-                                ? SettingBoxKey.defaultAudioQa
-                                : SettingBoxKey.defaultAudioQaCellular,
+                          PrefWrites.audioQualityByNetwork(
                             quality,
+                            isWifi: await ConnectivityUtils.isWiFi,
                           );
                         }
                       },
@@ -1845,10 +1842,7 @@ class HeaderControlState extends State<HeaderControl>
                             final newVal = !enableShowDanmaku;
                             plPlayerController.enableShowDanmaku.value = newVal;
                             if (!plPlayerController.tempPlayerConf) {
-                              setting.put(
-                                SettingBoxKey.enableShowDanmaku,
-                                newVal,
-                              );
+                              PrefWrites.danmakuEnabled(newVal, live: false);
                             }
                           },
                           icon: enableShowDanmaku

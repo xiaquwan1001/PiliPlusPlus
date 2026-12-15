@@ -6,8 +6,7 @@ import 'package:piliplusplus/pages/common/common_intro_controller.dart';
 import 'package:piliplusplus/pages/video/introduction/ugc/controller.dart';
 import 'package:piliplusplus/plugin/pl_player/controller.dart';
 import 'package:piliplusplus/utils/platform_utils.dart';
-import 'package:piliplusplus/utils/storage.dart';
-import 'package:piliplusplus/utils/storage_key.dart';
+import 'package:piliplusplus/utils/pref_writes.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/services.dart'
     show KeyDownEvent, KeyUpEvent, LogicalKeyboardKey, HardwareKeyboard;
@@ -210,12 +209,7 @@ class PlayerFocus extends StatelessWidget {
           final newVal = !plPlayerController.enableShowDanmakuAdaptive.value;
           plPlayerController.enableShowDanmakuAdaptive.value = newVal;
           if (!plPlayerController.tempPlayerConf) {
-            GStorage.setting.put(
-              plPlayerController.isLive
-                  ? SettingBoxKey.enableShowLiveDanmaku
-                  : SettingBoxKey.enableShowDanmaku,
-              newVal,
-            );
+            PrefWrites.danmakuEnabled(newVal, live: plPlayerController.isLive);
           }
           return true;
 

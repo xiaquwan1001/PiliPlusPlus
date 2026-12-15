@@ -46,8 +46,7 @@ import 'package:piliplusplus/utils/extension/rx_ext.dart';
 import 'package:piliplusplus/utils/global_data.dart';
 import 'package:piliplusplus/utils/num_utils.dart';
 import 'package:piliplusplus/utils/platform_utils.dart';
-import 'package:piliplusplus/utils/storage.dart';
-import 'package:piliplusplus/utils/storage_key.dart';
+import 'package:piliplusplus/utils/pref_writes.dart';
 import 'package:piliplusplus/utils/storage_pref.dart';
 import 'package:piliplusplus/utils/theme_utils.dart';
 import 'package:piliplusplus/utils/utils.dart';
@@ -547,10 +546,7 @@ class LiveRoomController extends GetxController
     final newVal = !plPlayerController.enableShowLiveDanmaku.rawValue;
     plPlayerController.enableShowLiveDanmaku.value = newVal;
     if (!plPlayerController.tempPlayerConf) {
-      GStorage.setting.put(
-        SettingBoxKey.enableShowLiveDanmaku,
-        newVal,
-      );
+      PrefWrites.danmakuEnabled(newVal, live: true);
     }
   }
 }
