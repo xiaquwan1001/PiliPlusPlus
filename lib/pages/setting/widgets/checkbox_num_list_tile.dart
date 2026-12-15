@@ -170,7 +170,7 @@ class OrderedCheckboxListTile extends StatelessWidget {
   Widget build(BuildContext context) {
     Widget control;
 
-    control = OrderedCheckbox(value: value, onChanged: null);
+    control = OrderedCheckbox(value: value);
     if (checkboxScaleFactor != 1.0) {
       control = Transform.scale(scale: checkboxScaleFactor, child: control);
     }

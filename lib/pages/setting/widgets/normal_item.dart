@@ -2,8 +2,7 @@ import 'package:piliplusplus/common/widgets/flutter/list_tile.dart';
 import 'package:material_ui/material_ui.dart' hide ListTile;
 
 class NormalItem extends StatefulWidget {
-  final String? title;
-  final ValueGetter<String>? getTitle;
+  final String title;
   final String? subtitle;
   final ValueGetter<String>? getSubtitle;
   final Widget? leading;
@@ -13,8 +12,7 @@ class NormalItem extends StatefulWidget {
   final TextStyle? titleStyle;
 
   const NormalItem({
-    this.title,
-    this.getTitle,
+    required this.title,
     this.subtitle,
     this.getSubtitle,
     this.leading,
@@ -23,7 +21,7 @@ class NormalItem extends StatefulWidget {
     this.contentPadding,
     this.titleStyle,
     super.key,
-  }) : assert(title != null || getTitle != null);
+  });
 
   @override
   State<NormalItem> createState() => _NormalItemState();
@@ -48,7 +46,7 @@ class _NormalItemState extends State<NormalItem> {
           ? null
           : () => widget.onTap!(context, refresh),
       title: Text(
-        widget.title ?? widget.getTitle!(),
+        widget.title,
         style: widget.titleStyle ?? theme.textTheme.titleMedium!,
       ),
       subtitle: subtitle,

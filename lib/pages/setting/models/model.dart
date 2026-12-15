@@ -108,8 +108,7 @@ class PopupModel<T extends EnumWithLabel> extends SettingsModel {
 
 class NormalModel extends SettingsModel {
   @override
-  final String? title;
-  final ValueGetter<String>? getTitle;
+  final String title;
   final ValueGetter<String>? getSubtitle;
   final Widget Function(ThemeData theme)? getTrailing;
   final void Function(BuildContext context, VoidCallback setState)? onTap;
@@ -119,34 +118,30 @@ class NormalModel extends SettingsModel {
     super.leading,
     super.contentPadding,
     super.titleStyle,
-    this.title,
-    this.getTitle,
+    required this.title,
     this.getSubtitle,
     this.getTrailing,
     this.onTap,
-  }) : assert(title != null || getTitle != null);
+  });
 
   const NormalModel.split({
     super.subtitle,
     super.leading,
     super.contentPadding,
     super.titleStyle,
-    this.title,
-    this.getTitle,
+    required this.title,
     this.getSubtitle,
     this.getTrailing,
-  }) : onTap = null,
-       assert(title != null || getTitle != null);
+  }) : onTap = null;
 
   @override
-  String get effectiveTitle => title ?? getTitle!();
+  String get effectiveTitle => title;
   @override
   String? get effectiveSubtitle => subtitle ?? getSubtitle?.call();
 
   @override
   Widget get widget => NormalItem(
     title: title,
-    getTitle: getTitle,
     subtitle: subtitle,
     getSubtitle: getSubtitle,
     leading: leading,

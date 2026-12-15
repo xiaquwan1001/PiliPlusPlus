@@ -4,11 +4,9 @@ class OrderedCheckbox extends StatelessWidget {
   const OrderedCheckbox({
     super.key,
     required this.value,
-    required this.onChanged,
   }) : assert(value == null || value < 100);
 
   final int? value;
-  final ValueChanged<int?>? onChanged;
   bool get selected => value != null;
 
   @override
@@ -47,12 +45,6 @@ class OrderedCheckbox extends StatelessWidget {
             )
           : const SizedBox.square(dimension: 16.5),
     );
-    if (onChanged != null) {
-      return InkWell(
-        onTap: () => onChanged!(value),
-        child: child,
-      );
-    }
     return child;
   }
 }
