@@ -1,16 +1,24 @@
+import 'dart:math' as math;
+
 import 'package:piliplusplus/common/skeleton/whisper_item.dart';
 import 'package:piliplusplus/common/sliver_single_child_delegate.dart';
 import 'package:piliplusplus/common/style/app_metrics.dart';
 import 'package:piliplusplus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:piliplusplus/common/widgets/loading_widget/http_error.dart';
 import 'package:piliplusplus/common/widgets/scaffold/simple_scaffold.dart';
-import 'package:piliplusplus/grpc/bilibili/app/im/v1.pb.dart';
+import 'package:piliplusplus/grpc/bilibili/app/im/v1.pb.dart' show Session;
 import 'package:piliplusplus/http/loading_state.dart';
 import 'package:piliplusplus/pages/whisper/controller.dart';
 import 'package:piliplusplus/pages/whisper/widgets/item.dart';
 import 'package:piliplusplus/utils/extension/theme_ext.dart';
 import 'package:piliplusplus/utils/extension/three_dot_ext.dart';
 import 'package:piliplusplus/utils/theme_utils.dart';
+import 'package:flutter/rendering.dart'
+    show
+        BoxHitTestResult,
+        ContainerRenderObjectMixin,
+        MultiChildLayoutParentData,
+        RenderBoxContainerDefaultsMixin;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -187,10 +195,14 @@ class _WhisperPageState extends State<WhisperPage> {
 
 /// 私信首页顶部入口条（UIAUDIT-B B12）。
 ///
-/// 上游是 `Row(spaceEvenly)`：4 个入口各 10 padding × 2 + max(44, 文本宽)。
+/// 上游是 `Row(spaceEvenly)`：4 个入口各 10 padding × 2 + max(44, 44/文本宽)。
 /// textScale 2.0 时 13sp 文本翻倍 ⇒ 总宽 ≈460 dp > 360 dp，最后一个入口被
-/// 推出屏幕（Row 不裁切）。改为 [Wrap]：够宽时一行均分（与原布局一致），
-/// 字号放大/窄屏时折成两行，**不缩字号**。
+/// 推出屏幕（Row 不裁切）。
+///
+/// 换行口径（2026-12-14 修正回归）：**不缩字号**，够宽时一行均分；放不下时
+/// 按「均分」折行（4 个 ⇒ 2+2），不用 `Wrap` 的贪心装箱（4 个会挤成 3+1，
+/// 最后一行只剩一个孤零零的入口）。横向间距从 10 dp 收到 [AppMetrics.spaceXs]
+/// （4 dp），让 300 dp 机开常见缩放/中等字号后仍尽量留在同一行。
 class WhisperTopItemsWrap extends StatelessWidget {
   const WhisperTopItemsWrap({super.key, required this.children});
 
@@ -198,12 +210,156 @@ class WhisperTopItemsWrap extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Wrap(
-      alignment: WrapAlignment.spaceEvenly,
-      crossAxisAlignment: WrapCrossAlignment.center,
+    return _WhisperEntryRows(
       runSpacing: AppMetrics.spaceXs(context),
       children: children,
     );
+  }
+}
+
+class _WhisperEntryRows extends MultiChildRenderObjectWidget {
+  const _WhisperEntryRows({
+    required this.runSpacing,
+    required super.children,
+  });
+
+  final double runSpacing;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderWhisperEntryRows(runSpacing);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderWhisperEntryRows renderObject,
+  ) {
+    renderObject.runSpacing = runSpacing;
+  }
+}
+
+/// 行内 `spaceEvenly` + 跨行均分折行的多子布局（[WhisperTopItemsWrap] 的实现）。
+///
+/// 行数取「能放下的最少行数」：先试 1 行；放不下就把 n 个子项**尽量均分**到
+/// R 行（n=4、R=2 ⇒ 2+2；若某个 R 行仍有行超宽则继续加行，最差 1 列/行）。
+/// 每行内部水平 `spaceEvenly`（与上游 `Row(spaceEvenly)` 视觉一致）、
+/// 垂直居中（原 `WrapCrossAlignment.center`）。
+class _RenderWhisperEntryRows extends RenderBox
+    with
+        ContainerRenderObjectMixin<RenderBox, MultiChildLayoutParentData>,
+        RenderBoxContainerDefaultsMixin<RenderBox, MultiChildLayoutParentData> {
+  _RenderWhisperEntryRows(this._runSpacing);
+
+  double _runSpacing;
+  double get runSpacing => _runSpacing;
+  set runSpacing(double value) {
+    if (_runSpacing == value) {
+      return;
+    }
+    _runSpacing = value;
+    markNeedsLayout();
+  }
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! MultiChildLayoutParentData) {
+      child.parentData = MultiChildLayoutParentData();
+    }
+  }
+
+  /// 把 [count] 个子项尽量均分到 [rowCount] 行：前 `count % rowCount` 行多 1 个。
+  static List<List<int>> _balancedRows(int count, int rowCount) {
+    final base = count ~/ rowCount;
+    final extra = count % rowCount;
+    final rows = <List<int>>[];
+    var index = 0;
+    for (var r = 0; r < rowCount; r++) {
+      final len = base + (r < extra ? 1 : 0);
+      rows.add([for (var i = 0; i < len; i++) index++]);
+    }
+    return rows;
+  }
+
+  @override
+  void performLayout() {
+    final constraints = this.constraints;
+    final children = <RenderBox>[];
+    for (
+      RenderBox? child = firstChild;
+      child != null;
+      child = childAfter(child)
+    ) {
+      child.layout(BoxConstraints(maxWidth: constraints.maxWidth),
+          parentUsesSize: true);
+      children.add(child);
+    }
+    if (children.isEmpty) {
+      size = constraints.smallest;
+      return;
+    }
+
+    final maxWidth = constraints.maxWidth;
+    late List<List<int>> rows;
+    for (var rowCount = 1; rowCount <= children.length; rowCount++) {
+      rows = _balancedRows(children.length, rowCount);
+      final fits = rows.every((row) {
+        var extent = 0.0;
+        for (final i in row) {
+          extent += children[i].size.width;
+        }
+        return extent <= maxWidth + 0.001;
+      });
+      if (fits) {
+        break;
+      }
+    }
+
+    final rowWidths = <double>[];
+    final rowHeights = <double>[];
+    for (final row in rows) {
+      var extent = 0.0;
+      var height = 0.0;
+      for (final i in row) {
+        extent += children[i].size.width;
+        height = math.max(height, children[i].size.height);
+      }
+      rowWidths.add(extent);
+      rowHeights.add(height);
+    }
+    final contentWidth = rowWidths.reduce(math.max);
+    final totalHeight =
+        rowHeights.fold<double>(0.0, (sum, h) => sum + h) +
+        _runSpacing * (rows.length - 1);
+    size = constraints.constrain(Size(contentWidth, totalHeight));
+
+    var y = 0.0;
+    for (var r = 0; r < rows.length; r++) {
+      final row = rows[r];
+      final rowHeight = rowHeights[r];
+      final free = math.max(0.0, size.width - rowWidths[r]);
+      final gap = free / (row.length + 1);
+      var x = gap;
+      for (final i in row) {
+        final child = children[i];
+        final dy = (rowHeight - child.size.height) / 2;
+        (child.parentData as MultiChildLayoutParentData).offset = Offset(
+          x,
+          y + dy,
+        );
+        x += child.size.width + gap;
+      }
+      y += rowHeight + _runSpacing;
+    }
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    defaultPaint(context, offset);
+  }
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) {
+    return defaultHitTestChildren(result, position: position);
   }
 }
 
@@ -230,7 +386,10 @@ class WhisperTopItem extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.all(10),
+        padding: EdgeInsets.symmetric(
+          horizontal: AppMetrics.spaceXs(context),
+          vertical: 10,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.center,

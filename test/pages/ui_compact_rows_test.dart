@@ -594,5 +594,86 @@ void main() {
         reason: '常规字号下 4 个入口应同行均分',
       );
     });
+
+    /// 按 top 分簇得到每行的入口数（同行的 top 相差 < 1 dp）。
+    List<int> rowSizes(List<Rect> rects) {
+      final sorted = [...rects]..sort((a, b) => a.top.compareTo(b.top));
+      final sizes = <int>[];
+      double? rowTop;
+      for (final rect in sorted) {
+        if (rowTop == null || (rect.top - rowTop).abs() > 1.0) {
+          sizes.add(1);
+          rowTop = rect.top;
+        } else {
+          sizes[sizes.length - 1]++;
+        }
+      }
+      return sizes;
+    }
+
+    testWidgets('(300, 1.15) 生效宽 ≈261 dp：4 入口仍排一行（间距回归）', (tester) async {
+      const effectiveWidth = 300 / 1.15;
+      final rects = await pumpAndRead(
+        tester,
+        hardwareWidth: 300,
+        uiScale: 1.15,
+        textScaler: TextScaler.noScaling,
+      );
+      expect(tester.takeException(), isNull);
+      expect(
+        rowSizes(rects),
+        [4],
+        reason: '横向间距收到 4 dp 后 300dp×1.15 应仍是一行，不得退成 3+1',
+      );
+      for (final rect in rects) {
+        expect(
+          rect.right,
+          lessThanOrEqualTo(effectiveWidth + 0.5),
+          reason: '入口越界: $rect',
+        );
+      }
+    });
+
+    testWidgets('放不下时必须 2+2（300 dp / textScale 1.5）', (tester) async {
+      final rects = await pumpAndRead(
+        tester,
+        hardwareWidth: 300,
+        uiScale: 1.0,
+        textScaler: const TextScaler.linear(1.5),
+      );
+      expect(tester.takeException(), isNull);
+      expect(
+        rowSizes(rects),
+        [2, 2],
+        reason: '折行必须均分 2+2，不得贪心装箱成 3+1',
+      );
+      for (final rect in rects) {
+        expect(rect.right, lessThanOrEqualTo(300 + 0.5), reason: '入口越界: $rect');
+      }
+    });
+
+    testWidgets('textScale 2.0：360 与 300 两档折行都是 2+2', (tester) async {
+      for (final width in [360.0, 300.0]) {
+        final rects = await pumpAndRead(
+          tester,
+          hardwareWidth: width,
+          uiScale: 1.0,
+          textScaler: const TextScaler.linear(2.0),
+        );
+        expect(tester.takeException(), isNull);
+        expect(
+          rowSizes(rects),
+          [2, 2],
+          reason: '$width dp 下折行应均分 2+2',
+        );
+        for (final rect in rects) {
+          expect(
+            rect.right,
+            lessThanOrEqualTo(width + 0.5),
+            reason: '入口越界: $rect',
+          );
+        }
+      }
+    });
   });
 }
