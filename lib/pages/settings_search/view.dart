@@ -2,17 +2,9 @@ import 'package:piliplusplus/common/widgets/loading_widget/http_error.dart';
 import 'package:piliplusplus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:piliplusplus/common/widgets/view_insets_safe_area.dart';
 import 'package:piliplusplus/common/widgets/view_sliver_safe_area.dart';
+import 'package:piliplusplus/models/common/setting_type.dart';
 import 'package:piliplusplus/pages/search/controller.dart' show DebounceStreamState;
-import 'package:piliplusplus/pages/setting/models/dm_settings.dart';
-import 'package:piliplusplus/pages/setting/models/dyn_settings.dart';
-import 'package:piliplusplus/pages/setting/models/extra_settings.dart';
 import 'package:piliplusplus/pages/setting/models/model.dart';
-import 'package:piliplusplus/pages/setting/models/play_settings.dart';
-import 'package:piliplusplus/pages/setting/models/privacy_settings.dart';
-import 'package:piliplusplus/pages/setting/models/recommend_settings.dart';
-import 'package:piliplusplus/pages/setting/models/reply_settings.dart';
-import 'package:piliplusplus/pages/setting/models/style_settings.dart';
-import 'package:piliplusplus/pages/setting/models/video_settings.dart';
 import 'package:piliplusplus/utils/grid.dart';
 import 'package:piliplusplus/utils/waterfall.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
@@ -30,16 +22,11 @@ class _SettingsSearchPageState
     extends DebounceStreamState<SettingsSearchPage, String> {
   final _textEditingController = TextEditingController();
   final RxList<SettingsModel> _list = <SettingsModel>[].obs;
+  // 从 SettingType.values 派生，避免新增设置组时手抄列表漏同步。
+  // webdavSetting / about 没有 SettingsModel 列表（直接访问 settings 会抛）。
   late final _settings = [
-    ...extraSettings,
-    ...dmSettings,
-    ...replySettings,
-    ...dynSettings,
-    ...privacySettings,
-    ...recommendSettings,
-    ...videoSettings,
-    ...playSettings,
-    ...styleSettings,
+    for (final type in SettingType.values)
+      if (type != .webdavSetting && type != .about) ...type.settings,
   ];
 
   @override

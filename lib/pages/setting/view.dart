@@ -81,7 +81,7 @@ class _SettingPageState extends State<SettingPage> {
     _SettingsModel(
       type: .styleSetting,
       // 本组只放「全局外观/布局」：具体页面的行为归各自的组（如动态页归「动态设置」）。
-      subtitle: '全局外观：横屏适配、侧栏与顶底栏、界面缩放/字号、列宽、主题、帧率',
+      subtitle: '全局外观与通用显示：主题、缩放、布局导航、动效、图片/消息显示',
       icon: Icon(Icons.style_outlined),
     ),
     _SettingsModel(

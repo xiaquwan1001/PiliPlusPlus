@@ -178,8 +178,8 @@ Batch13「方案 A」（缩放退出 binding、只作用于内容层）**已撤�
   ② `MyApp.contentMediaQuery`（`MediaQueryData.fromView` 读的是原始 dpr，不会跟随
   ViewConfiguration，所以 size/padding/viewInsets/viewPadding/dpr 要按同一份 scale 折算）。
 - **立刻生效、无需重启**：`scaleFactor` setter 走 `handleMetricsChanged()` 重排 +
-  通知值触发 `MyApp.buildContent` 重建 MediaQuery。设置页滑块拖动即预览，取消回滚、
-  确定落盘。
+  通知值触发 `MyApp.buildContent` 重建 MediaQuery。设置页**确定后立刻生效、无需重启**
+  （刻意不做拖动即预览：缩放会改 ViewConfiguration 重排整棵树，对话框自身会被压变形）。
 - **上限固定 1.75**：`DeviceUtils.fixedMaxUiScale = 1.75`、下限 0.5；
   `maxUiScaleFor(硬件宽)` / `minEffectiveWidth` 相对上限**删除**（300 dp 机不再被卡 1.15）。
   超过 `warnUiScaleAbove = 1.5` 只弹警告文案（不做兼容性适配，用户裁定）。
