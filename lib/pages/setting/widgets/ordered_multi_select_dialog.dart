@@ -55,11 +55,11 @@ class _OrderedMultiSelectDialogState<T>
                     onChanged: (value) {
                       if (value == null) {
                         _tempValues[i.key] = _tempValues.length + 1;
-                        (context as Element).markNeedsBuild();
+                        setState(() {});
                       } else {
                         final pos = _tempValues.remove(i.key)!;
                         if (pos == _tempValues.length + 1) {
-                          (context as Element).markNeedsBuild();
+                          setState(() {});
                         } else {
                           _tempValues.updateAll(
                             (key, value) => value > pos ? value - 1 : value,
