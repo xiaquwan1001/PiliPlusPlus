@@ -219,6 +219,14 @@ void main() {
       expect(ReplyCache.capacityOf(5), 5);
     });
 
+    test('LocalCacheKey 同样经 storage_key.dart 的 export 可见', () {
+      expect(LocalCacheKey.historyPause, 'historyPause');
+      expect(LocalCacheKey.blackMids, 'blackMids');
+      expect(LocalCacheKey.danmakuFilterRules, 'danmakuFilterRules');
+      expect(LocalCacheKey.mixinKey, 'mixinKey');
+      expect(LocalCacheKey.timeStamp, 'timeStamp');
+    });
+
     test('HistoryPauseStore / WatchProgressStore 读写语义不变', () async {
       expect(HistoryPauseStore.read(localCache, mid: 9), isFalse);
       await HistoryPauseStore.save(localCache, mid: 9, paused: true);
@@ -310,6 +318,9 @@ void main() {
 
     test('cache_keys.dart 承载四个账号维度类，storage_key.dart 只留兼容导出', () {
       final cache = File('lib/utils/cache_keys.dart').readAsStringSync();
+      final key = File('lib/utils/storage_key.dart').readAsStringSync();
+      expect(cache, isNotEmpty, reason: 'cache_keys.dart 不能为空');
+      expect(key, isNotEmpty, reason: 'storage_key.dart 不能为空');
       for (final cls in const [
         'abstract final class AccountScopedKey',
         'abstract final class WatchProgressStore',
@@ -322,7 +333,17 @@ void main() {
           reason: 'cache_keys.dart 缺少 `$cls`',
         );
       }
-      final key = File('lib/utils/storage_key.dart').readAsStringSync();
+      // LocalCacheKey 与四个账号维度类一起迁入 cache_keys.dart。
+      expect(
+        cache.contains('abstract final class LocalCacheKey'),
+        isTrue,
+        reason: 'cache_keys.dart 应承载 LocalCacheKey',
+      );
+      expect(
+        cache.contains('storage_key.dart'),
+        isFalse,
+        reason: 'cache_keys.dart 不应再 import storage_key.dart（断库环）',
+      );
       expect(
         key.contains("export 'package:piliplusplus/utils/cache_keys.dart';"),
         isTrue,
@@ -333,6 +354,7 @@ void main() {
         'class WatchProgressStore',
         'class HistoryPauseStore',
         'class ReplyCache',
+        'class LocalCacheKey',
       ]) {
         expect(
           key.contains(cls),
@@ -342,7 +364,6 @@ void main() {
       }
       // storage_key.dart 仍保留 key 常量类（非空自检）。
       expect(key.contains('abstract final class SettingBoxKey'), isTrue);
-      expect(key.contains('abstract final class LocalCacheKey'), isTrue);
       expect(key.contains('abstract final class VideoBoxKey'), isTrue);
     });
   });

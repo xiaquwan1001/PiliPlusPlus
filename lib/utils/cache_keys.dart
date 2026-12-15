@@ -1,7 +1,14 @@
 import 'dart:typed_data';
 
 import 'package:hive_ce/hive.dart';
-import 'package:piliplusplus/utils/storage_key.dart';
+
+abstract final class LocalCacheKey {
+  static const String historyPause = 'historyPause',
+      blackMids = 'blackMids',
+      danmakuFilterRules = 'danmakuFilterRules',
+      mixinKey = 'mixinKey',
+      timeStamp = 'timeStamp';
+}
 
 /// 账号维度的键。多个账号共用一个 Hive 箱，键里不带 mid 就会互相覆盖/
 /// 串数据（AUDIT 2026-12-10 §1.3 P2）。

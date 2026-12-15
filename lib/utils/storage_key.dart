@@ -263,14 +263,6 @@ abstract final class SettingBoxKey {
       foldDepth = 'foldDepth';
 }
 
-abstract final class LocalCacheKey {
-  static const String historyPause = 'historyPause',
-      blackMids = 'blackMids',
-      danmakuFilterRules = 'danmakuFilterRules',
-      mixinKey = 'mixinKey',
-      timeStamp = 'timeStamp';
-}
-
 abstract final class VideoBoxKey {
   static const String playRepeat = 'playRepeat',
       playSpeedDefault = 'playSpeedDefault',
