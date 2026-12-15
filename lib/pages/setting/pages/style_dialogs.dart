@@ -9,9 +9,11 @@ import 'package:piliplusplus/common/widgets/scroll_physics.dart'
 import 'package:piliplusplus/common/widgets/stateful_builder.dart';
 import 'package:piliplusplus/models/common/bar_hide_type.dart';
 import 'package:piliplusplus/models/common/dynamic/dynamic_badge_mode.dart';
+import 'package:piliplusplus/models/common/home_tab_type.dart';
 import 'package:piliplusplus/models/common/member/tab_type.dart';
 import 'package:piliplusplus/models/common/mine_tab_type.dart';
 import 'package:piliplusplus/models/common/msg/msg_unread_type.dart';
+import 'package:piliplusplus/models/common/nav_bar_config.dart';
 import 'package:piliplusplus/models/common/theme/theme_color_type.dart';
 import 'package:piliplusplus/models/common/theme/theme_type.dart';
 import 'package:piliplusplus/pages/main/controller.dart';
@@ -24,6 +26,7 @@ import 'package:piliplusplus/pages/setting/widgets/slider_dialog.dart';
 import 'package:piliplusplus/plugin/pl_player/utils/fullscreen.dart';
 import 'package:piliplusplus/utils/device_utils.dart';
 import 'package:piliplusplus/utils/extension/num_ext.dart';
+import 'package:piliplusplus/utils/global_data.dart';
 import 'package:piliplusplus/utils/extension/theme_ext.dart';
 import 'package:piliplusplus/utils/storage.dart';
 import 'package:piliplusplus/utils/storage_key.dart';
@@ -35,29 +38,215 @@ import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart' hide StatefulBuilder;
 
-void showQualityDialog({
-  required BuildContext context,
-  required Widget title,
-  required int initValue,
-  required ValueChanged<int> onChanged,
-}) {
-  showDialog<double>(
+/// 图片质量：一个入口同时调列表图片（`defaultPicQa`）与查看大图（`previewQuality`）。
+///
+/// 两个 key 仍分开存（读侧 `Pref.picQuality` / `Pref.previewQ` 各自独立）；
+/// 确定时只写变了的 key，列表图片变更仍要同步 `GlobalData().imgQuality`。
+Future<void> showImageQualityDialog(
+  BuildContext context,
+  VoidCallback setState,
+) async {
+  final initPicQa = Pref.picQuality;
+  final initPreviewQ = Pref.previewQ;
+  var picQa = initPicQa;
+  var previewQ = initPreviewQ;
+
+  await showDialog<void>(
     context: context,
-    builder: (context) => SliderDialog(
-      value: initValue.toDouble(),
-      title: title,
-      min: 10,
-      max: 100,
-      divisions: 9,
-      suffix: '%',
-      precise: 0,
+    builder: (context) => StatefulBuilder(
+      builder: (context, setDialogState) => AlertDialog(
+        title: const Text('图片质量'),
+        contentPadding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Expanded(child: Text('列表图片')),
+                Text('$picQa%'),
+              ],
+            ),
+            Slider(
+              value: picQa.toDouble(),
+              min: 10,
+              max: 100,
+              divisions: 9,
+              label: '$picQa%',
+              onChanged: (value) =>
+                  setDialogState(() => picQa = value.toInt()),
+            ),
+            Row(
+              children: [
+                const Expanded(child: Text('查看大图')),
+                Text('$previewQ%'),
+              ],
+            ),
+            Slider(
+              value: previewQ.toDouble(),
+              min: 10,
+              max: 100,
+              divisions: 9,
+              label: '$previewQ%',
+              onChanged: (value) =>
+                  setDialogState(() => previewQ = value.toInt()),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: Get.back,
+            child: Text(
+              '取消',
+              style: TextStyle(color: ColorScheme.of(context).outline),
+            ),
+          ),
+          TextButton(
+            onPressed: () async {
+              Navigator.pop(context);
+              final changedPic = picQa != initPicQa;
+              final changedPreview = previewQ != initPreviewQ;
+              if (!changedPic && !changedPreview) return;
+              if (changedPic) {
+                GlobalData().imgQuality = picQa;
+                await GStorage.setting.put(SettingBoxKey.defaultPicQa, picQa);
+              }
+              if (changedPreview) {
+                await GStorage.setting.put(
+                  SettingBoxKey.previewQuality,
+                  previewQ,
+                );
+              }
+              SmartDialog.showToast('设置成功');
+              setState();
+            },
+            child: const Text('确定'),
+          ),
+        ],
+      ),
     ),
-  ).then((result) {
-    if (result != null) {
-      SmartDialog.showToast('设置成功');
-      onChanged(result.toInt());
-    }
-  });
+  );
+}
+
+/// 侧边栏：改用侧边栏（`useSideBar`）与隐藏侧边栏文字（`hideSideBarLabel`）
+/// 都只在启动期读一次（`MainController` 构造），故弹窗底部统一提示重启生效。
+Future<void> showSideBarDialog(
+  BuildContext context,
+  VoidCallback setState,
+) async {
+  await showDialog<void>(
+    context: context,
+    builder: (context) => StatefulBuilder(
+      builder: (context, setDialogState) {
+        void update(Future<void> Function() write) {
+          write().whenComplete(() {
+            setDialogState(() {});
+            setState();
+          });
+        }
+
+        return AlertDialog(
+          title: const Text('侧边栏'),
+          contentPadding: const EdgeInsets.fromLTRB(0, 12, 0, 0),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SwitchListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                title: const Text('改用侧边栏'),
+                subtitle: const Text('开启后底栏与顶栏被替换，且相关设置失效'),
+                value: Pref.useSideBar,
+                onChanged: (value) => update(
+                  () => GStorage.setting.put(SettingBoxKey.useSideBar, value),
+                ),
+              ),
+              SwitchListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                title: const Text('隐藏侧边栏文字'),
+                subtitle: const Text('仅显示图标，减少侧边栏占用宽度'),
+                value: Pref.hideSideBarLabel,
+                onChanged: (value) => update(
+                  () => GStorage.setting
+                      .put(SettingBoxKey.hideSideBarLabel, value),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                child: Text(
+                  '以上两项均重启后生效',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: ColorScheme.of(context).outline,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: Get.back, child: const Text('完成')),
+          ],
+        );
+      },
+    ),
+  );
+}
+
+/// 导航栏编辑：首页标签页（`tabBarSort`）与 Navbar（`navBarSort`）共用
+/// `/barSetting` 路由，分别带各自 key/defaultBars/title 进入。
+Future<void> showNavBarEditDialog(
+  BuildContext context,
+  VoidCallback setState,
+) async {
+  await showDialog<void>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('导航栏编辑'),
+      contentPadding: const EdgeInsets.symmetric(vertical: 12),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ListTile(
+            leading: const Icon(Icons.toc_outlined),
+            title: const Text('首页标签页'),
+            subtitle: const Text('删除或调换首页标签页'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () {
+              Navigator.pop(context);
+              Get.toNamed(
+                '/barSetting',
+                arguments: {
+                  'key': SettingBoxKey.tabBarSort,
+                  'defaultBars': HomeTabType.values,
+                  'title': '首页标签页',
+                },
+              );
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.toc_outlined),
+            title: const Text('Navbar'),
+            subtitle: const Text('删除或调换Navbar'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () {
+              Navigator.pop(context);
+              Get.toNamed(
+                '/barSetting',
+                arguments: {
+                  'key': SettingBoxKey.navBarSort,
+                  'defaultBars': NavigationBarType.values,
+                  'title': 'Navbar',
+                },
+              );
+            },
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(onPressed: Get.back, child: const Text('取消')),
+      ],
+    ),
+  );
 }
 
 void showUiScaleDialog(BuildContext context, VoidCallback setState) {
@@ -523,6 +712,66 @@ void setMsgBadge(DynamicBadgeMode value, VoidCallback setState) {
   GStorage.setting
       .put(SettingBoxKey.msgBadgeMode, value.index)
       .whenComplete(setState);
+}
+
+/// 消息未读：标记样式（`setMsgBadge` 即时写 `msgBadgeMode` 并刷新/清空角标）
+/// 与未读类型（`msgUnReadTypeV2` + `MainController.msgUnReadTypes`）一个入口。
+Future<void> showMsgUnreadDialog(
+  BuildContext context,
+  VoidCallback setState,
+) async {
+  await showDialog<void>(
+    context: context,
+    builder: (context) => StatefulBuilder(
+      builder: (context, setDialogState) {
+        void refresh() {
+          setDialogState(() {});
+          setState();
+        }
+
+        return AlertDialog(
+          title: const Text('消息未读'),
+          contentPadding: const EdgeInsets.symmetric(vertical: 12),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                title: const Text('标记样式'),
+                subtitle: Text('当前：${Pref.msgBadgeMode.label}'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () async {
+                  final res = await showDialog<DynamicBadgeMode>(
+                    context: context,
+                    builder: (context) => SelectDialog<DynamicBadgeMode>(
+                      title: '标记样式',
+                      value: Pref.msgBadgeMode,
+                      values: [
+                        for (final item in DynamicBadgeMode.values)
+                          (item, item.label),
+                      ],
+                    ),
+                  );
+                  if (res == null) return;
+                  setMsgBadge(res, refresh);
+                },
+              ),
+              ListTile(
+                title: const Text('未读类型'),
+                subtitle: Text(
+                  '当前：${Pref.msgUnReadTypeV2.map((item) => item.title).join('、')}',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => showMsgUnReadDialog(context, refresh),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: Get.back, child: const Text('完成')),
+          ],
+        );
+      },
+    ),
+  );
 }
 
 Future<void> showMsgUnReadDialog(

@@ -156,7 +156,7 @@ void main() {
   });
 
   group('S4 外观页搬迁边界', () {
-    test('style_settings.dart 存在、≤420 行、仍 38 个模型构造 + _useSSDModel()', () {
+    test('style_settings.dart 存在、≤420 行、合并后 34 个模型构造 + _useSSDModel()', () {
       final file = File(_styleSettingsPath);
       expect(file.existsSync(), isTrue);
       final src = file.readAsStringSync();
@@ -173,8 +173,8 @@ void main() {
       );
       expect(
         countModelConstructors(src),
-        38,
-        reason: '外观组条目数必须保持 38 个模型构造',
+        34,
+        reason: '外观组条目经 M1-M4 合并后为 34 个模型构造',
       );
       expect(
         RegExp(r'_useSSDModel\(\)').allMatches(src).length,
@@ -193,6 +193,62 @@ void main() {
         contains('Future<void> showBarHideDialog('),
         reason: '顶/底栏/收起类型弹窗入口已迁至 pages/style_dialogs.dart',
       );
+    });
+
+    test('M1-M4 合并条目：不再并列，弹窗同时管理各自两个 key', () {
+      final settingsSrc = File(_styleSettingsPath).readAsStringSync();
+      final dialogsSrc = File(_styleDialogsPath).readAsStringSync();
+      expect(settingsSrc, isNotEmpty);
+      expect(dialogsSrc, isNotEmpty);
+      // 合并后的顶层入口标题都在，且模型数自检通过。
+      for (final title in ['图片质量', '消息未读', '侧边栏', '导航栏编辑']) {
+        expect(
+          settingsSrc.contains("title: '$title'"),
+          isTrue,
+          reason: '合并后的「$title」入口必须存在',
+        );
+      }
+      // 旧并列条目不得再以顶层 title 字符串出现。
+      for (final title in [
+        '查看大图质量',
+        '消息未读标记',
+        '消息未读类型',
+        '改用侧边栏',
+        '隐藏侧边栏文字',
+        '首页标签页',
+        'Navbar编辑',
+      ]) {
+        expect(
+          settingsSrc.contains("title: '$title'"),
+          isFalse,
+          reason: '「$title」已并入合并弹窗，不再作为并列条目出现',
+        );
+      }
+      // 每个合并弹窗都在 style_dialogs.dart 且管理两个 key。
+      expect(dialogsSrc, contains('Future<void> showImageQualityDialog('));
+      expect(dialogsSrc, contains('Future<void> showMsgUnreadDialog('));
+      expect(dialogsSrc, contains('Future<void> showSideBarDialog('));
+      expect(dialogsSrc, contains('Future<void> showNavBarEditDialog('));
+      for (final key in [
+        'defaultPicQa',
+        'previewQuality',
+        'msgBadgeMode',
+        'msgUnReadTypeV2',
+        'useSideBar',
+        'hideSideBarLabel',
+        'tabBarSort',
+        'navBarSort',
+      ]) {
+        expect(
+          containsSettingKeyRef(dialogsSrc, key),
+          isTrue,
+          reason: '合并弹窗应继续管理 $key（key 不变）',
+        );
+      }
+      // 副标题保留搜索关键词。
+      expect(settingsSrc, contains('列表图片'));
+      expect(settingsSrc, contains('查看大图'));
+      expect(settingsSrc, contains('首页标签页 · Navbar'));
     });
   });
 
@@ -327,14 +383,14 @@ void main() {
       expect(filesContainingToken(clean.path, _removedImageSaveKey), isEmpty);
     });
 
-    test('条目数：38 个构造通过，37/39/空夹具必红', () {
+    test('条目数：34 个构造通过，33/35/空夹具必红', () {
       String fixture(int n) => List.generate(
         n,
         (i) => '  SwitchModel(title: "$i"),',
       ).join('\n');
-      expect(countModelConstructors(fixture(38)), 38);
-      expect(countModelConstructors(fixture(37)), isNot(38));
-      expect(countModelConstructors(fixture(39)), isNot(38));
+      expect(countModelConstructors(fixture(34)), 34);
+      expect(countModelConstructors(fixture(33)), isNot(34));
+      expect(countModelConstructors(fixture(35)), isNot(34));
       expect(countModelConstructors(''), 0);
     });
 

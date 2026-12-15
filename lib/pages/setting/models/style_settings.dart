@@ -4,8 +4,6 @@ import 'package:piliplusplus/common/widgets/custom_toast.dart';
 import 'package:piliplusplus/common/widgets/emote_tooltip.dart'
     show enableEmoteTooltip;
 import 'package:piliplusplus/common/widgets/pendant_avatar.dart';
-import 'package:piliplusplus/models/common/dynamic/dynamic_badge_mode.dart';
-import 'package:piliplusplus/models/common/home_tab_type.dart';
 import 'package:piliplusplus/models/common/member/tab_type.dart';
 import 'package:piliplusplus/models/common/nav_bar_config.dart';
 import 'package:piliplusplus/models/common/theme/theme_type.dart';
@@ -56,22 +54,13 @@ List<SettingsModel> get styleSettings => [
     defaultVal: Pref.horizontalScreen,
     onChanged: onHorizontalScreenChanged,
   ),
-  SwitchModel(
-    title: '改用侧边栏',
-    subtitle: '开启后底栏与顶栏被替换，且相关设置失效',
+  NormalModel(
+    title: '侧边栏',
+    getSubtitle: () =>
+        '底栏/顶栏：${Pref.useSideBar ? '改用侧边栏' : '默认'} · '
+        '文字：${Pref.hideSideBarLabel ? '隐藏' : '显示'}',
     leading: const Icon(Icons.chrome_reader_mode_outlined),
-    setKey: SettingBoxKey.useSideBar,
-    // 非 const：默认值依赖运行期尺寸/DPR
-    defaultVal: DeviceUtils.isLinuxTablet,
-    needReboot: true,
-  ),
-  SwitchModel(
-    title: '隐藏侧边栏文字',
-    subtitle: '仅显示图标，减少侧边栏占用宽度',
-    leading: const Icon(Icons.label_off_outlined),
-    setKey: SettingBoxKey.hideSideBarLabel,
-    defaultVal: DeviceUtils.isLinuxTablet,
-    needReboot: true,
+    onTap: showSideBarDialog,
   ),
   NormalModel(
     title: 'App字体设置',
@@ -104,13 +93,6 @@ List<SettingsModel> get styleSettings => [
     leading: const Icon(Icons.compress_outlined),
     onTap: showCompactModeDialog,
   ),
-  const SwitchModel(
-    title: '首页切换页面动画',
-    leading: Icon(Icons.home_outlined),
-    setKey: SettingBoxKey.mainTabBarView,
-    defaultVal: false,
-    needReboot: true,
-  ),
   if (PlatformUtils.isDesktop)
     const SwitchModel(
       title: '首页显示刷新按钮',
@@ -119,11 +101,24 @@ List<SettingsModel> get styleSettings => [
       defaultVal: true,
       needReboot: true,
     ),
+  const SwitchModel(
+    title: '首页切换页面动画',
+    leading: Icon(Icons.home_outlined),
+    setKey: SettingBoxKey.mainTabBarView,
+    defaultVal: false,
+    needReboot: true,
+  ),
   NormalModel(
     title: '页面过渡动画',
     leading: const Icon(Icons.animation),
     getSubtitle: () => '当前：${Pref.pageTransition.name}',
     onTap: showTransitionDialog,
+  ),
+  const NormalModel(
+    title: '滑动动画弹簧参数',
+    subtitle: '确定后立即生效；重置需重启后生效',
+    leading: Icon(Icons.chrome_reader_mode_outlined),
+    onTap: showSpringDialog,
   ),
   const SwitchModel(
     title: '优化平板导航栏',
@@ -134,7 +129,7 @@ List<SettingsModel> get styleSettings => [
   ),
   const SwitchModel(
     title: 'MD3样式底栏',
-    subtitle: 'Material You设计规范底栏，关闭可变窄',
+    subtitle: 'Material You设计规范底栏，关闭可变窄；开启『悬浮底栏』时本项不生效',
     leading: Icon(Icons.design_services_outlined),
     setKey: SettingBoxKey.enableMYBar,
     defaultVal: true,
@@ -183,19 +178,13 @@ List<SettingsModel> get styleSettings => [
   ),
   // 动态页显示类（瀑布流 / UP 主面板位置 / 关注列表 / 未读标记）已整体迁到
   // 「动态设置」（`dyn_settings.dart`）：本组只管全局外观，不接管某个页面的行为。
-  PopupModel(
-    title: '消息未读标记',
-    leading: const Icon(MdiIcons.bellBadgeOutline),
-    value: () => Pref.msgBadgeMode,
-    items: DynamicBadgeMode.values,
-    onSelected: setMsgBadge,
-  ),
   NormalModel(
-    onTap: showMsgUnReadDialog,
-    title: '消息未读类型',
+    title: '消息未读',
     leading: const Icon(MdiIcons.bellCogOutline),
     getSubtitle: () =>
-        '当前消息类型：${Pref.msgUnReadTypeV2.map((item) => item.title).join('、')}',
+        '标记：${Pref.msgBadgeMode.label} · '
+        '类型：${Pref.msgUnReadTypeV2.map((item) => item.title).join('、')}',
+    onTap: showMsgUnreadDialog,
   ),
   NormalModel(
     title: '顶/底栏收起',
@@ -221,37 +210,15 @@ List<SettingsModel> get styleSettings => [
     onChanged: (value) => MemberTabType.showMemberShop = value,
   ),
   NormalModel(
-    onTap: (context, setState) => showQualityDialog(
-      context: context,
-      title: const Text('图片质量'),
-      initValue: Pref.picQuality,
-      onChanged: (picQuality) async {
-        GlobalData().imgQuality = picQuality;
-        await GStorage.setting.put(SettingBoxKey.defaultPicQa, picQuality);
-        setState();
-      },
-    ),
+    onTap: showImageQualityDialog,
     title: '图片质量',
-    subtitle: '选择合适的图片清晰度，上限100%',
+    getSubtitle: () =>
+        '列表图片 ${Pref.picQuality}% · 查看大图 ${Pref.previewQ}%（清晰度上限100%）',
     leading: const Icon(Icons.image_outlined),
-    getTrailing: (theme) =>
-        Text('${Pref.picQuality}%', style: theme.textTheme.titleSmall),
-  ),
-  NormalModel(
-    onTap: (context, setState) => showQualityDialog(
-      context: context,
-      title: const Text('查看大图质量'),
-      initValue: Pref.previewQ,
-      onChanged: (picQuality) async {
-        await GStorage.setting.put(SettingBoxKey.previewQuality, picQuality);
-        setState();
-      },
+    getTrailing: (theme) => Text(
+      '${Pref.picQuality}% / ${Pref.previewQ}%',
+      style: theme.textTheme.titleSmall,
     ),
-    title: '查看大图质量',
-    subtitle: '选择合适的图片清晰度，上限100%',
-    leading: const Icon(Icons.image_outlined),
-    getTrailing: (theme) =>
-        Text('${Pref.previewQ}%', style: theme.textTheme.titleSmall),
   ),
   NormalModel(
     onTap: showReduceColorDialog,
@@ -326,36 +293,10 @@ List<SettingsModel> get styleSettings => [
     },
   ),
   const NormalModel(
-    title: '滑动动画弹簧参数',
-    subtitle: '确定后立即生效；重置需重启后生效',
-    leading: Icon(Icons.chrome_reader_mode_outlined),
-    onTap: showSpringDialog,
-  ),
-  NormalModel(
-    onTap: (context, setState) => Get.toNamed(
-      '/barSetting',
-      arguments: {
-        'key': SettingBoxKey.tabBarSort,
-        'defaultBars': HomeTabType.values,
-        'title': '首页标签页',
-      },
-    ),
-    title: '首页标签页',
-    subtitle: '删除或调换首页标签页',
-    leading: const Icon(Icons.toc_outlined),
-  ),
-  NormalModel(
-    onTap: (context, setState) => Get.toNamed(
-      '/barSetting',
-      arguments: {
-        'key': SettingBoxKey.navBarSort,
-        'defaultBars': NavigationBarType.values,
-        'title': 'Navbar',
-      },
-    ),
-    title: 'Navbar编辑',
-    subtitle: '删除或调换Navbar',
-    leading: const Icon(Icons.toc_outlined),
+    onTap: showNavBarEditDialog,
+    title: '导航栏编辑',
+    subtitle: '首页标签页 · Navbar：删除或调换标签页',
+    leading: Icon(Icons.toc_outlined),
   ),
   SwitchModel(
     title: '返回时直接退出',
