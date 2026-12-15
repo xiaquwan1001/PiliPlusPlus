@@ -57,8 +57,8 @@ List<SettingsModel> get styleSettings => [
   NormalModel(
     title: '侧边栏',
     getSubtitle: () =>
-        '底栏/顶栏：${Pref.useSideBar ? '改用侧边栏' : '默认'} · '
-        '文字：${Pref.hideSideBarLabel ? '隐藏' : '显示'}',
+        '改用侧边栏：${Pref.useSideBar ? '开' : '关'} · '
+        '隐藏侧边栏文字：${Pref.hideSideBarLabel ? '开' : '关'}',
     leading: const Icon(Icons.chrome_reader_mode_outlined),
     onTap: showSideBarDialog,
   ),
@@ -182,8 +182,8 @@ List<SettingsModel> get styleSettings => [
     title: '消息未读',
     leading: const Icon(MdiIcons.bellCogOutline),
     getSubtitle: () =>
-        '标记：${Pref.msgBadgeMode.label} · '
-        '类型：${Pref.msgUnReadTypeV2.map((item) => item.title).join('、')}',
+        '标记样式：${Pref.msgBadgeMode.label} · '
+        '未读类型：${Pref.msgUnReadTypeV2.map((item) => item.title).join('、')}',
     onTap: showMsgUnreadDialog,
   ),
   NormalModel(
@@ -295,7 +295,7 @@ List<SettingsModel> get styleSettings => [
   const NormalModel(
     onTap: showNavBarEditDialog,
     title: '导航栏编辑',
-    subtitle: '首页标签页 · Navbar：删除或调换标签页',
+    subtitle: '首页标签页 · Navbar编辑：删除或调换标签页',
     leading: Icon(Icons.toc_outlined),
   ),
   SwitchModel(
