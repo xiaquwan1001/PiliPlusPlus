@@ -150,7 +150,7 @@ abstract final class ConfigArchive {
     if (archive.find(fontFileName) case final file?) {
       totalBytes += file.size;
       if (totalBytes > _maxTotalBytes) throw UnsupportedError('数据包过大');
-      final family = GStorage.setting.get(SettingBoxKey.appFont);
+      final family = Pref.appFont;
       if (family is String && family.contains('/')) {
         try {
           final bytes = file.content;

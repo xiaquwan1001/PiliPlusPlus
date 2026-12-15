@@ -300,9 +300,7 @@ void main() async {
     );
     if (Platform.isAndroid) {
       FlutterDisplayMode.supported.then((mode) {
-        final String? storageDisplay = GStorage.setting.get(
-          SettingBoxKey.displayMode,
-        );
+        final String? storageDisplay = Pref.displayMode;
         DisplayMode? displayMode;
         if (storageDisplay != null) {
           displayMode = mode.firstWhereOrNull(

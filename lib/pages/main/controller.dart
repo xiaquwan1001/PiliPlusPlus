@@ -14,10 +14,7 @@ import 'package:piliplusplus/pages/home/controller.dart';
 import 'package:piliplusplus/pages/mine/view.dart';
 import 'package:piliplusplus/services/account_service.dart';
 import 'package:piliplusplus/utils/extension/get_ext.dart';
-import 'package:piliplusplus/utils/extension/iterable_ext.dart';
 import 'package:piliplusplus/utils/feed_back.dart';
-import 'package:piliplusplus/utils/storage.dart';
-import 'package:piliplusplus/utils/storage_key.dart';
 import 'package:piliplusplus/utils/storage_pref.dart';
 import 'package:piliplusplus/utils/update.dart';
 import 'package:collection/collection.dart';
@@ -225,18 +222,9 @@ class MainController extends GetxController
   }
 
   void setNavBarConfig() {
-    List<int>? navBarSort =
-        (GStorage.setting.get(SettingBoxKey.navBarSort) as List?)?.fromCast();
-    // 越界 index（旧版本/手改/跨 fork 导入）不能直接 elementAt 抛 RangeError；
-    // 启动期 storage_pref 清洗只是第一道，这里再兜底一次。
-    var navigationBars = <NavigationBarType>[
-      if (navBarSort != null)
-        for (final i in navBarSort)
-          if (i >= 0 && i < NavigationBarType.values.length)
-            NavigationBarType.values[i],
+    navigationBars = [
+      for (final i in Pref.navBarSort) NavigationBarType.values[i],
     ];
-    if (navigationBars.isEmpty) navigationBars = NavigationBarType.values;
-    this.navigationBars = navigationBars;
     final defPage = Pref.defaultHomePage;
     selectedIndex.value = math.max(0, navigationBars.indexOf(defPage));
   }

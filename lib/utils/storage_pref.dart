@@ -9,6 +9,7 @@ import 'package:piliplusplus/models/common/dynamic/dynamic_badge_mode.dart';
 import 'package:piliplusplus/models/common/dynamic/dynamics_type.dart';
 import 'package:piliplusplus/models/common/dynamic/up_panel_position.dart';
 import 'package:piliplusplus/models/common/follow_order_type.dart';
+import 'package:piliplusplus/models/common/home_tab_type.dart';
 import 'package:piliplusplus/models/common/member/tab_type.dart';
 import 'package:piliplusplus/models/common/mine_tab_type.dart';
 import 'package:piliplusplus/models/common/msg/msg_unread_type.dart';
@@ -119,15 +120,28 @@ abstract final class Pref {
     SettingBoxKey.msgUnReadTypeV2: MsgUnReadType.values.length,
     SettingBoxKey.mineTabs: MineTabType.values.length,
     SettingBoxKey.navBarSort: NavigationBarType.values.length,
+    SettingBoxKey.tabBarSort: HomeTabType.values.length,
     SettingBoxKey.blockSettings: SkipType.values.length,
   };
+
+  /// 下标 List 的统一读出口：非 List / 逐元素丢弃越界与非 int；一项不剩时
+  /// 回落全量默认下标（旧消费方缺省时的兜底行为）。
+  static List<int> _indexList(dynamic raw, int length) {
+    final all = List<int>.generate(length, (i) => i, growable: false);
+    if (raw is! List) return all;
+    final kept = <int>[
+      for (final index in raw)
+        if (index is int && index >= 0 && index < length) index,
+    ];
+    return kept.isEmpty ? all : kept;
+  }
 
   /// 把 `setting`/`video` 箱里已知「按枚举下标解码」的键清洗成合法值：标量越界
   /// 或类型不符就删键（getter 随即回落默认值），List 键逐元素过滤。
   ///
   /// 导入归档（[GStorage.importAllJsonSettings]）与启动（[GStorage.init]）各跑一
-  /// 次。`navBarSort` 这类键由消费方直接读箱（`pages/main/controller.dart`），只靠
-  /// getter 兜不住，必须在落盘处就洗掉。
+  /// 次。`navBarSort`/`tabBarSort` 这类下标 List 键读侧有 getter 兜底，落盘处仍
+  /// 先洗掉，避免脏数据留在箱里被再次导出。
   static void sanitizeEnumIndexPrefs() {
     _sanitizeBox(_setting, _indexBounds);
     _sanitizeBox(_video, _videoIndexBounds);
@@ -229,6 +243,12 @@ abstract final class Pref {
     _ => ThemeMode.system,
   };
 
+  /// 屏幕帧率模式（`DisplayMode.toString()`）。非字符串/缺失回落 null。
+  static String? get displayMode {
+    final value = _setting.get(SettingBoxKey.displayMode);
+    return value is String ? value : null;
+  }
+
   static List<double> get springDescription => List<double>.from(
     _setting.get(SettingBoxKey.springDescription) ??
         // duration: 0.3, bounce: 0.0
@@ -304,6 +324,18 @@ abstract final class Pref {
 
   static int get previewQ =>
       _setting.get(SettingBoxKey.previewQuality, defaultValue: 100);
+
+  /// 首页标签页排序（枚举下标列表，按 `HomeTabType` 清洗）。
+  static List<int> get tabBarSort => _indexList(
+    _setting.get(SettingBoxKey.tabBarSort),
+    HomeTabType.values.length,
+  );
+
+  /// 底栏排序（枚举下标列表，按 `NavigationBarType` 清洗）。
+  static List<int> get navBarSort => _indexList(
+    _setting.get(SettingBoxKey.navBarSort),
+    NavigationBarType.values.length,
+  );
 
   /// 小卡片宽度（主页推荐流与其他列表页共用）。
   ///
@@ -722,6 +754,12 @@ abstract final class Pref {
     SettingBoxKey.liveQualityCellular,
     defaultValue: LiveQuality.superHD.code,
   );
+
+  /// 字体族名：系统字体名或自定义字体的内部路径（真正校验/删除在 [FontUtils]）。
+  static String? get appFont {
+    final value = _setting.get(SettingBoxKey.appFont);
+    return value is String ? value : null;
+  }
 
   static FontWeight get appFontWeight {
     // TODO: remove next 2 version

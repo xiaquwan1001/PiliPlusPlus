@@ -7,8 +7,6 @@ import 'package:piliplusplus/models/common/home_tab_type.dart';
 import 'package:piliplusplus/pages/common/common_controller.dart';
 import 'package:piliplusplus/pages/main/controller.dart';
 import 'package:piliplusplus/services/account_service.dart';
-import 'package:piliplusplus/utils/storage.dart';
-import 'package:piliplusplus/utils/storage_key.dart';
 import 'package:piliplusplus/utils/storage_pref.dart';
 import 'package:piliplusplus/utils/wbi_sign.dart';
 import 'package:get/get.dart';
@@ -67,17 +65,12 @@ class HomeController extends GetxController
   Future<void> showRefresh() => controller.showRefresh();
 
   void setTabConfig() {
-    final tabs = GStorage.setting.get(SettingBoxKey.tabBarSort) as List?;
-    if (tabs != null) {
-      this.tabs = tabs.map((i) => HomeTabType.values[i]).toList();
-    } else {
-      this.tabs = HomeTabType.values;
-    }
+    tabs = Pref.tabBarSort.map((i) => HomeTabType.values[i]).toList();
 
     _tabController?.dispose();
     _tabController = TabController(
-      initialIndex: max(0, this.tabs.indexOf(HomeTabType.rcmd)),
-      length: this.tabs.length,
+      initialIndex: max(0, tabs.indexOf(HomeTabType.rcmd)),
+      length: tabs.length,
       vsync: this,
     );
   }

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:piliplusplus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:piliplusplus/utils/storage.dart';
 import 'package:piliplusplus/utils/storage_key.dart';
+import 'package:piliplusplus/utils/storage_pref.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/services.dart' show PlatformException;
@@ -48,7 +49,7 @@ class _SetDisplayModeState extends State<SetDisplayMode> {
       if (kDebugMode) debugPrint(e.toString());
     }
 
-    final value = setting.get(SettingBoxKey.displayMode);
+    final value = Pref.displayMode;
     if (value != null) {
       preferred = modes.firstWhereOrNull((e) => e.toString() == value);
     }

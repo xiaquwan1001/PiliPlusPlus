@@ -8,6 +8,7 @@ import 'package:piliplusplus/utils/fontconfig.g.dart';
 import 'package:piliplusplus/utils/path_utils.dart';
 import 'package:piliplusplus/utils/storage.dart';
 import 'package:piliplusplus/utils/storage_key.dart';
+import 'package:piliplusplus/utils/storage_pref.dart';
 import 'package:ffi/ffi.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart'
@@ -38,7 +39,7 @@ abstract final class FontUtils {
   }
 
   static AppFont _initAppFont() {
-    final String? appFont = GStorage.setting.get(SettingBoxKey.appFont);
+    final String? appFont = Pref.appFont;
     if (_isCutsomFont(appFont)) {
       if (fontFile.existsSync()) {
         return (fontFamily: appFont, isCustom: true);
