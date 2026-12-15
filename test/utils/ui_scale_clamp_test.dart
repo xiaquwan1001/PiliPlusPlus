@@ -128,8 +128,11 @@ void main() {
         reason: '按屏宽收紧的相对上限已退役',
       );
       // 缩放必须走「一个数」的出口，不能在设置页直接写 Pref/binding。
+      // 2026-12-15：界面缩放弹窗搬到 pages/style_dialogs.dart（S4 纯搬迁）。
+      final dialogs = File('lib/pages/setting/pages/style_dialogs.dart')
+          .readAsStringSync();
       expect(
-        src.contains('applyUiScale'),
+        dialogs.contains('applyUiScale'),
         isTrue,
         reason: '设置页必须经 lib/utils/ui_scale.dart 的 applyUiScale 生效',
       );

@@ -88,27 +88,33 @@ void main() {
     });
 
     test('顶/底栏三个 key 由同一个弹窗入口管理', () {
+      // 2026-12-15：弹窗实现搬到 pages/style_dialogs.dart（S4 纯搬迁），
+      // 条目表仍在 models/style_settings.dart；源码断言需同时覆盖两处。
       final src = read('style_settings.dart');
+      final dialogs = File('lib/pages/setting/pages/style_dialogs.dart')
+          .readAsStringSync();
       for (final key in ['hideTopBar', 'hideBottomBar', 'barHideType']) {
         expect(
-          src.contains('SettingBoxKey.$key'),
+          dialogs.contains('SettingBoxKey.$key'),
           isTrue,
           reason: '$key 必须仍在设置页可控（只是换成一个入口）',
         );
       }
       expect(
-        src.contains('Future<void> _showBarHideDialog('),
+        dialogs.contains('Future<void> showBarHideDialog('),
         isTrue,
         reason: '三项必须共用一个入口函数',
       );
       // 并列条目形式（PopupModel / SwitchModel 的裸字符串 title）不得回流；
       // 弹窗里的 SwitchListTile 用的是 `title: const Text(...)`，不在本例判定范围内。
       for (final title in ['顶/底栏收起类型', '首页顶栏收起', '首页底栏收起']) {
-        expect(
-          src.contains("title: '$title'"),
-          isFalse,
-          reason: '$title 已并入「顶/底栏收起」弹窗，不再作为并列条目出现',
-        );
+        for (final file in [src, dialogs]) {
+          expect(
+            file.contains("title: '$title'"),
+            isFalse,
+            reason: '$title 已并入「顶/底栏收起」弹窗，不再作为并列条目出现',
+          );
+        }
       }
     });
   });
