@@ -39,6 +39,7 @@ import 'package:piliplusplus/utils/device_utils.dart';
 import 'package:piliplusplus/utils/global_data.dart';
 import 'package:piliplusplus/utils/login_utils.dart';
 import 'package:piliplusplus/utils/platform_utils.dart';
+import 'package:piliplusplus/utils/pref_decode.dart';
 import 'package:piliplusplus/utils/storage.dart';
 import 'package:piliplusplus/utils/storage_key.dart';
 import 'package:piliplusplus/utils/utils.dart';
@@ -54,142 +55,9 @@ abstract final class Pref {
   static final Box _video = GStorage.video;
   static final Box _localCache = GStorage.localCache;
 
-  /// 按下标解码枚举的统一入口：非 int 或越界都回落 [def]。
-  ///
-  /// 坏值来源有三：导入归档（`config_archive`/`importAllSettings` 整箱导入别的
-  /// 安装）、跨版本枚举增删导致的历史 index 漂移、手改 hive。这类键已写进箱里，
-  /// 于是每次启动都在 [Pref] 的 getter 里复现 `RangeError`，而设置页在主壳内，
-  /// 用户无法从 UI 自愈（Batch4 B3-01/F3-04）。
-  static T _atIndex<T>(dynamic raw, List<T> values, T def) =>
-      raw is int && raw >= 0 && raw < values.length ? values[raw] : def;
-
-  /// 按 `enum.name` 解码：未知名字回落 [def]（`values.byName` 会直接抛）。
-  static T _byName<T extends Enum>(dynamic name, List<T> values, T def) =>
-      _byNameOrNull(name, values) ?? def;
-
-  static T? _byNameOrNull<T extends Enum>(dynamic name, List<T> values) {
-    for (final value in values) {
-      if (value.name == name) return value;
-    }
-    return null;
-  }
-
-  /// 集合类下标键：逐元素丢掉越界/非 int 项；一项不剩（原值非空）时回落 [def]。
-  static Set<T> _atIndexSet<T>(dynamic raw, List<T> values, Set<T> def) {
-    if (raw is! List) return def;
-    final result = <T>{
-      for (final index in raw)
-        if (index is int && index >= 0 && index < values.length) values[index],
-    };
-    return result.isEmpty && raw.isNotEmpty ? def : result;
-  }
-
-  /// 「按枚举下标解码」的标量键 → 枚举长度。
-  static final Map<String, int> _indexBounds = {
-    SettingBoxKey.memberTab: MemberTabType.values.length,
-    SettingBoxKey.themeMode: ThemeType.values.length,
-    SettingBoxKey.dynamicBadgeMode: DynamicBadgeMode.values.length,
-    SettingBoxKey.msgBadgeMode: DynamicBadgeMode.values.length,
-    SettingBoxKey.defaultHomePage: NavigationBarType.values.length,
-    SettingBoxKey.upPanelPosition: UpPanelPosition.values.length,
-    SettingBoxKey.fullScreenMode: FullScreenMode.values.length,
-    SettingBoxKey.btmProgressBehavior: BtmProgressBehavior.values.length,
-    SettingBoxKey.subtitlePreferenceV2: SubtitlePrefType.values.length,
-    SettingBoxKey.rcmdSource: RcmdSource.values.length,
-    SettingBoxKey.defaultDynamicType: DynamicsTabType.values.length,
-    SettingBoxKey.schemeVariant: FlexSchemeVariant.values.length,
-    SettingBoxKey.superResolutionType: SuperResolutionType.values.length,
-    SettingBoxKey.barHideType: BarHideType.values.length,
-    SettingBoxKey.replySortType: ReplySortType.values.length,
-    SettingBoxKey.reply2SortType: ReplySortType.values.length,
-    SettingBoxKey.pageTransition: Transition.values.length,
-    SettingBoxKey.superChatType: SuperChatType.values.length,
-    SettingBoxKey.pgcSkipType: SkipType.values.length,
-    SettingBoxKey.audioPlayMode: PlayRepeat.values.length,
-    SettingBoxKey.followOrderType: FollowOrderType.values.length,
-    SettingBoxKey.appFontWeightV2: FontWeight.values.length,
-  };
-
-  /// `video` 箱里同类键 → 枚举长度。
-  static final Map<String, int> _videoIndexBounds = {
-    VideoBoxKey.playRepeat: PlayRepeat.values.length,
-  };
-
-  /// 「元素是枚举下标」的 List 键 → 枚举长度（逐元素校验）。
-  static final Map<String, int> _indexListBounds = {
-    SettingBoxKey.msgUnReadTypeV2: MsgUnReadType.values.length,
-    SettingBoxKey.mineTabs: MineTabType.values.length,
-    SettingBoxKey.navBarSort: NavigationBarType.values.length,
-    SettingBoxKey.tabBarSort: HomeTabType.values.length,
-    SettingBoxKey.blockSettings: SkipType.values.length,
-  };
-
-  /// 下标 List 的统一读出口：非 List / 逐元素丢弃越界与非 int；一项不剩时
-  /// 回落全量默认下标（旧消费方缺省时的兜底行为）。
-  static List<int> _indexList(dynamic raw, int length) {
-    final all = List<int>.generate(length, (i) => i, growable: false);
-    if (raw is! List) return all;
-    final kept = <int>[
-      for (final index in raw)
-        if (index is int && index >= 0 && index < length) index,
-    ];
-    return kept.isEmpty ? all : kept;
-  }
-
-  /// 把 `setting`/`video` 箱里已知「按枚举下标解码」的键清洗成合法值：标量越界
-  /// 或类型不符就删键（getter 随即回落默认值），List 键逐元素过滤。
-  ///
-  /// 导入归档（[GStorage.importAllJsonSettings]）与启动（[GStorage.init]）各跑一
-  /// 次。`navBarSort`/`tabBarSort` 这类下标 List 键读侧有 getter 兜底，落盘处仍
-  /// 先洗掉，避免脏数据留在箱里被再次导出。
-  static void sanitizeEnumIndexPrefs() {
-    _sanitizeBox(_setting, _indexBounds);
-    _sanitizeBox(_video, _videoIndexBounds);
-    for (final MapEntry(key: key, value: length) in _indexListBounds.entries) {
-      if (!_setting.containsKey(key)) continue;
-      final raw = _setting.get(key);
-      if (raw is! List) {
-        _setting.delete(key);
-        continue;
-      }
-      if (key == SettingBoxKey.blockSettings) {
-        // 位置编码：第 i 项对应第 i 个 SegmentType（消费方 `list[item.index]`）。
-        // 过滤会压缩下标 ⇒ 后面的甲段配置整体前移。这里保持位置，只把坏值
-        // 换成默认值；超出枚举长度的尾部直接截掉（getter 也会回默认）。
-        var changed = raw.length > length;
-        final fixed = <int>[];
-        for (final index in raw.take(length)) {
-          if (index is int && index >= 0 && index < length) {
-            fixed.add(index);
-          } else {
-            fixed.add(SkipType.skipOnce.index);
-            changed = true;
-          }
-        }
-        if (changed) _setting.put(key, fixed);
-        continue;
-      }
-      final kept = [
-        for (final index in raw)
-          if (index is int && index >= 0 && index < length) index,
-      ];
-      if (kept.length == raw.length) continue;
-      if (kept.isEmpty) {
-        _setting.delete(key);
-      } else {
-        _setting.put(key, kept);
-      }
-    }
-  }
-
-  static void _sanitizeBox(Box box, Map<String, int> bounds) {
-    for (final MapEntry(key: key, value: length) in bounds.entries) {
-      if (!box.containsKey(key)) continue;
-      final value = box.get(key);
-      if (value is int && value >= 0 && value < length) continue;
-      box.delete(key);
-    }
-  }
+  /// 把 `setting`/`video` 箱里的枚举下标坏值清洗回合法值（实现见 [PrefDecode]）。
+  static void sanitizeEnumIndexPrefs() =>
+      PrefDecode.sanitizeEnumIndexPrefs(_setting, _video);
 
   static UserInfoData? get userInfoCache =>
       GStorage.userInfo.get('userInfoCache');
@@ -222,7 +90,7 @@ abstract final class Pref {
     GlobalData().blackMids..remove(mid),
   );
 
-  static MemberTabType get memberTab => _atIndex(
+  static MemberTabType get memberTab => PrefDecode.atIndex(
     _setting.get(SettingBoxKey.memberTab),
     MemberTabType.values,
     MemberTabType.def,
@@ -275,7 +143,11 @@ abstract final class Pref {
           (item) => Pair<SegmentType, SkipType>(
             first: item,
             second: item.index < list.length
-                ? _atIndex(list[item.index], SkipType.values, .skipOnce)
+                ? PrefDecode.atIndex(
+                    list[item.index],
+                    SkipType.values,
+                    .skipOnce,
+                  )
                 : .skipOnce,
           ),
         )
@@ -300,13 +172,13 @@ abstract final class Pref {
   static int get picQuality =>
       _setting.get(SettingBoxKey.defaultPicQa, defaultValue: 10);
 
-  static DynamicBadgeMode get msgBadgeMode => _atIndex(
+  static DynamicBadgeMode get msgBadgeMode => PrefDecode.atIndex(
     _setting.get(SettingBoxKey.msgBadgeMode),
     DynamicBadgeMode.values,
     DynamicBadgeMode.number,
   );
 
-  static Set<MsgUnReadType> get msgUnReadTypeV2 => _atIndexSet(
+  static Set<MsgUnReadType> get msgUnReadTypeV2 => PrefDecode.atIndexSet(
     _setting.get(SettingBoxKey.msgUnReadTypeV2),
     MsgUnReadType.values,
     MsgUnReadType.values.toSet(),
@@ -326,13 +198,13 @@ abstract final class Pref {
       _setting.get(SettingBoxKey.previewQuality, defaultValue: 100);
 
   /// 首页标签页排序（枚举下标列表，按 `HomeTabType` 清洗）。
-  static List<int> get tabBarSort => _indexList(
+  static List<int> get tabBarSort => PrefDecode.indexList(
     _setting.get(SettingBoxKey.tabBarSort),
     HomeTabType.values.length,
   );
 
   /// 底栏排序（枚举下标列表，按 `NavigationBarType` 清洗）。
-  static List<int> get navBarSort => _indexList(
+  static List<int> get navBarSort => PrefDecode.indexList(
     _setting.get(SettingBoxKey.navBarSort),
     NavigationBarType.values.length,
   );
@@ -362,7 +234,7 @@ abstract final class Pref {
   /// false=强制常规。箱内无该 key 时返回 null，不得当作 false。
   static bool? get compactMode => _setting.get(SettingBoxKey.compactMode);
 
-  static UpPanelPosition get upPanelPosition => _atIndex(
+  static UpPanelPosition get upPanelPosition => PrefDecode.atIndex(
     _setting.get(SettingBoxKey.upPanelPosition),
     UpPanelPosition.values,
     UpPanelPosition.leftFixed,
@@ -377,16 +249,16 @@ abstract final class Pref {
       _setting.put(SettingBoxKey.fullScreenMode, mode.index);
       return mode;
     }
-    return _atIndex(index, FullScreenMode.values, .auto);
+    return PrefDecode.atIndex(index, FullScreenMode.values, .auto);
   }
 
-  static BtmProgressBehavior get btmProgressBehavior => _atIndex(
+  static BtmProgressBehavior get btmProgressBehavior => PrefDecode.atIndex(
     _setting.get(SettingBoxKey.btmProgressBehavior),
     BtmProgressBehavior.values,
     BtmProgressBehavior.alwaysShow,
   );
 
-  static SubtitlePrefType get subtitlePreferenceV2 => _atIndex(
+  static SubtitlePrefType get subtitlePreferenceV2 => PrefDecode.atIndex(
     _setting.get(SettingBoxKey.subtitlePreferenceV2),
     SubtitlePrefType.values,
     SubtitlePrefType.off,
@@ -423,7 +295,7 @@ abstract final class Pref {
     if (codecs is List) {
       final parsed = [
         for (final name in codecs)
-          ?_byNameOrNull(name, VideoDecodeFormatType.values),
+          ?PrefDecode.byNameOrNull(name, VideoDecodeFormatType.values),
       ];
       if (parsed.isNotEmpty) return parsed;
     }
@@ -435,7 +307,7 @@ abstract final class Pref {
     if (codecs is List) {
       final parsed = [
         for (final name in codecs)
-          ?_byNameOrNull(name, VideoDecodeFormatType.values),
+          ?PrefDecode.byNameOrNull(name, VideoDecodeFormatType.values),
       ];
       if (parsed.isNotEmpty) return parsed;
     }
@@ -457,7 +329,11 @@ abstract final class Pref {
 
   static CDNService get defaultCDNService {
     if (_setting.get(SettingBoxKey.CDNService) case final String cdnName) {
-      return _byName(cdnName, CDNService.values, CDNService.backupUrl);
+      return PrefDecode.byName(
+        cdnName,
+        CDNService.values,
+        CDNService.backupUrl,
+      );
     }
     return CDNService.backupUrl;
   }
@@ -537,7 +413,7 @@ abstract final class Pref {
   static int get dynamicPeriod =>
       _setting.get(SettingBoxKey.dynamicPeriod, defaultValue: 5);
 
-  static FlexSchemeVariant get schemeVariant => _atIndex(
+  static FlexSchemeVariant get schemeVariant => PrefDecode.atIndex(
     _setting.get(SettingBoxKey.schemeVariant),
     FlexSchemeVariant.values,
     FlexSchemeVariant.material3Legacy,
@@ -659,7 +535,7 @@ abstract final class Pref {
   static String get fallbackNormalization =>
       _setting.get(SettingBoxKey.fallbackNormalization, defaultValue: '0');
 
-  static SuperResolutionType get superResolutionType => _atIndex(
+  static SuperResolutionType get superResolutionType => PrefDecode.atIndex(
     _setting.get(SettingBoxKey.superResolutionType),
     SuperResolutionType.values,
     SuperResolutionType.disable,
@@ -771,10 +647,10 @@ abstract final class Pref {
         return .normal;
       }
       if (valV1 is int) _setting.put(SettingBoxKey.appFontWeightV2, valV1);
-      return _atIndex(valV1, FontWeight.values, .normal);
+      return PrefDecode.atIndex(valV1, FontWeight.values, .normal);
     }
 
-    return _atIndex(
+    return PrefDecode.atIndex(
       _setting.get(SettingBoxKey.appFontWeightV2),
       FontWeight.values,
       .normal,
@@ -895,7 +771,7 @@ abstract final class Pref {
     defaultValue: PlatformUtils.isMobile,
   );
 
-  static BarHideType get barHideType => _atIndex(
+  static BarHideType get barHideType => PrefDecode.atIndex(
     _setting.get(SettingBoxKey.barHideType),
     BarHideType.values,
     BarHideType.sync,
@@ -944,13 +820,13 @@ abstract final class Pref {
   static bool get enableHttp2 =>
       _setting.get(SettingBoxKey.enableHttp2, defaultValue: false);
 
-  static ReplySortType get replySortType => _atIndex(
+  static ReplySortType get replySortType => PrefDecode.atIndex(
     _setting.get(SettingBoxKey.replySortType),
     ReplySortType.values,
     ReplySortType.hot,
   );
 
-  static ReplySortType get reply2SortType => _atIndex(
+  static ReplySortType get reply2SortType => PrefDecode.atIndex(
     _setting.get(SettingBoxKey.reply2SortType),
     ReplySortType.values,
     ReplySortType.time,
@@ -958,7 +834,7 @@ abstract final class Pref {
 
   /// 动态未读标记样式/是否显示（唯一读出口；旧名 `dynamicBadgeType` 是同一 key
   /// 的第二条读路径，2026-12-14 删除，避免「一个概念两个名字」）。
-  static DynamicBadgeMode get dynamicBadgeMode => _atIndex(
+  static DynamicBadgeMode get dynamicBadgeMode => PrefDecode.atIndex(
     _setting.get(SettingBoxKey.dynamicBadgeMode),
     DynamicBadgeMode.values,
     DynamicBadgeMode.number,
@@ -967,7 +843,7 @@ abstract final class Pref {
   static bool get enableMYBar =>
       _setting.get(SettingBoxKey.enableMYBar, defaultValue: true);
 
-  static Transition get pageTransition => _atIndex(
+  static Transition get pageTransition => PrefDecode.atIndex(
     _setting.get(SettingBoxKey.pageTransition),
     Transition.values,
     Transition.native,
@@ -1105,7 +981,7 @@ abstract final class Pref {
   static double get defaultToastOp =>
       _setting.get(SettingBoxKey.defaultToastOp, defaultValue: 1.0);
 
-  static PlayRepeat get playRepeat => _atIndex(
+  static PlayRepeat get playRepeat => PrefDecode.atIndex(
     _video.get(VideoBoxKey.playRepeat),
     PlayRepeat.values,
     PlayRepeat.pause,
@@ -1166,7 +1042,7 @@ abstract final class Pref {
   static bool get showMemberShop =>
       _setting.get(SettingBoxKey.showMemberShop, defaultValue: false);
 
-  static SuperChatType get superChatType => _atIndex(
+  static SuperChatType get superChatType => PrefDecode.atIndex(
     _setting.get(SettingBoxKey.superChatType),
     SuperChatType.values,
     SuperChatType.valid,
@@ -1245,13 +1121,13 @@ abstract final class Pref {
   static double get desktopVolume =>
       _setting.get(SettingBoxKey.desktopVolume, defaultValue: 1.0);
 
-  static SkipType get pgcSkipType => _atIndex(
+  static SkipType get pgcSkipType => PrefDecode.atIndex(
     _setting.get(SettingBoxKey.pgcSkipType),
     SkipType.values,
     SkipType.skipOnce,
   );
 
-  static PlayRepeat get audioPlayMode => _atIndex(
+  static PlayRepeat get audioPlayMode => PrefDecode.atIndex(
     _setting.get(SettingBoxKey.audioPlayMode),
     PlayRepeat.values,
     PlayRepeat.listOrder,
@@ -1278,7 +1154,7 @@ abstract final class Pref {
     defaultValue: PlatformUtils.isMobile,
   );
 
-  static FollowOrderType get followOrderType => _atIndex(
+  static FollowOrderType get followOrderType => PrefDecode.atIndex(
     _setting.get(SettingBoxKey.followOrderType),
     FollowOrderType.values,
     FollowOrderType.def,
@@ -1321,7 +1197,7 @@ abstract final class Pref {
   static bool get enableEmoteTooltip =>
       _setting.get(SettingBoxKey.enableEmoteTooltip, defaultValue: false);
 
-  static Set<MineTabType> get mineTabs => _atIndexSet(
+  static Set<MineTabType> get mineTabs => PrefDecode.atIndexSet(
     _setting.get(SettingBoxKey.mineTabs),
     MineTabType.values,
     MineTabType.kDefault,

@@ -20,7 +20,7 @@ import 'package:material_ui/material_ui.dart' show Size;
 /// 内 ⇒ 用户无法从 UI 自愈。因此断言「回默认值而不是抛」。
 ///
 /// 阴性对照（改回旧实现 → 本文件变红）：
-/// - `Pref._atIndex` 去掉范围判断（恢复 `values[raw]`）：第一~三组红；
+/// - `PrefDecode.atIndex`（行为经 `Pref.*` getter 透出）去掉范围判断（恢复 `values[raw]`）：第一~三组红；
 /// - `Pref.sanitizeEnumIndexPrefs` 不再过滤 List 元素：第四组 `navBarSort` 红；
 /// - `Pref.windowSize` 恢复 `fromCast<double>()` + `size[0]/size[1]`：第五组红；
 /// - `GStorage.importAllJsonSettings` 去掉 `is Map` 判断与清洗：第六组红。
