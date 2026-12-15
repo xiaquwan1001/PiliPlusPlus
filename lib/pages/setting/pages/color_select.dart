@@ -17,10 +17,10 @@ import 'package:piliplusplus/pages/setting/widgets/popup_item.dart';
 import 'package:piliplusplus/pages/setting/widgets/select_dialog.dart';
 import 'package:piliplusplus/utils/extension/get_ext.dart';
 import 'package:piliplusplus/utils/extension/theme_ext.dart';
+import 'package:piliplusplus/utils/pref_writes.dart';
 import 'package:piliplusplus/utils/storage.dart';
 import 'package:piliplusplus/utils/storage_key.dart';
 import 'package:piliplusplus/utils/storage_pref.dart';
-import 'package:piliplusplus/utils/theme_utils.dart';
 import 'package:collection/collection.dart';
 import 'package:flex_seed_scheme/flex_seed_scheme.dart';
 import 'package:flutter/foundation.dart' show kReleaseMode;
@@ -62,7 +62,7 @@ class _ColorSelectPageState extends State<ColorSelectPage> {
       }
     }
     ctr.dynamicColor.value = val;
-    await GStorage.setting.put(SettingBoxKey.dynamicColor, val);
+    await PrefWrites.dynamicColor(val);
     Get.updateMyAppTheme();
   }
 
@@ -105,8 +105,7 @@ class _ColorSelectPageState extends State<ColorSelectPage> {
                   Get.find<MineController>().themeType.value = result;
                 } catch (_) {}
                 ctr.themeType.value = result;
-                GStorage.setting.put(SettingBoxKey.themeMode, result.index);
-                Get.changeThemeMode(ThemeUtils.themeMode = result.toThemeMode);
+                PrefWrites.themeMode(result);
               }
             },
             leading: const Icon(Icons.flashlight_on_outlined),

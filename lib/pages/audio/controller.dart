@@ -42,9 +42,8 @@ import 'package:piliplusplus/utils/global_data.dart';
 import 'package:piliplusplus/utils/id_utils.dart';
 import 'package:piliplusplus/utils/page_utils.dart';
 import 'package:piliplusplus/utils/platform_utils.dart';
+import 'package:piliplusplus/utils/pref_writes.dart';
 import 'package:piliplusplus/utils/share_utils.dart';
-import 'package:piliplusplus/utils/storage.dart';
-import 'package:piliplusplus/utils/storage_key.dart';
 import 'package:piliplusplus/utils/storage_pref.dart';
 import 'package:piliplusplus/utils/utils.dart';
 import 'package:piliplusplus/utils/video_utils.dart';
@@ -185,7 +184,7 @@ class AudioController extends GetxController
     PlPlayerController.instance
       ?..volume.value = volume
       ..setVolumeCapped(player, volume);
-    GStorage.setting.put(SettingBoxKey.desktopVolume, volume.toPrecision(3));
+    PrefWrites.desktopVolume(volume);
   }
 
   @override

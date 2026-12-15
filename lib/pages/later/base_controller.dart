@@ -1,6 +1,5 @@
 import 'package:piliplusplus/models/common/later_view_type.dart';
-import 'package:piliplusplus/utils/storage.dart';
-import 'package:piliplusplus/utils/storage_key.dart';
+import 'package:piliplusplus/utils/pref_writes.dart';
 import 'package:piliplusplus/utils/storage_pref.dart';
 import 'package:get/get.dart';
 
@@ -16,6 +15,6 @@ class LaterBaseController extends GetxController {
   void setIsPlayAll(bool isPlayAll) {
     if (this.isPlayAll.value == isPlayAll) return;
     this.isPlayAll.value = isPlayAll;
-    GStorage.setting.put(SettingBoxKey.enablePlayAll, isPlayAll);
+    PrefWrites.playAll(isPlayAll);
   }
 }

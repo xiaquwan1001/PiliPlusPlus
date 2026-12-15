@@ -17,12 +17,12 @@ import 'package:piliplusplus/pages/setting/widgets/slider_dialog.dart';
 import 'package:piliplusplus/plugin/pl_player/utils/fullscreen.dart';
 import 'package:piliplusplus/utils/device_utils.dart';
 import 'package:piliplusplus/utils/extension/num_ext.dart';
-import 'package:piliplusplus/utils/global_data.dart';
 import 'package:piliplusplus/utils/extension/theme_ext.dart';
+import 'package:piliplusplus/utils/global_data.dart';
+import 'package:piliplusplus/utils/pref_writes.dart';
 import 'package:piliplusplus/utils/storage.dart';
 import 'package:piliplusplus/utils/storage_key.dart';
 import 'package:piliplusplus/utils/storage_pref.dart';
-import 'package:piliplusplus/utils/theme_utils.dart';
 import 'package:piliplusplus/utils/ui_scale.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -710,8 +710,7 @@ void setThemeType(ThemeType value, VoidCallback setState) {
   try {
     Get.find<MineController>().themeType.value = value;
   } catch (_) {}
-  GStorage.setting.put(SettingBoxKey.themeMode, value.index);
-  Get.changeThemeMode(ThemeUtils.themeMode = value.toThemeMode);
+  PrefWrites.themeMode(value);
   setState();
 }
 

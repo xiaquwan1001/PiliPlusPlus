@@ -19,8 +19,7 @@ import 'package:piliplusplus/utils/accounts.dart';
 import 'package:piliplusplus/utils/accounts/account.dart';
 import 'package:piliplusplus/utils/extension/scroll_controller_ext.dart';
 import 'package:piliplusplus/utils/page_utils.dart';
-import 'package:piliplusplus/utils/storage.dart';
-import 'package:piliplusplus/utils/storage_key.dart';
+import 'package:piliplusplus/utils/pref_writes.dart';
 import 'package:piliplusplus/utils/storage_pref.dart';
 import 'package:flutter/widgets.dart' show Text, ValueChanged;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -105,7 +104,7 @@ class FavDetailController
   void setIsPlayAll(bool isPlayAll) {
     if (this.isPlayAll.value == isPlayAll) return;
     this.isPlayAll.value = isPlayAll;
-    GStorage.setting.put(SettingBoxKey.enablePlayAll, isPlayAll);
+    PrefWrites.playAll(isPlayAll);
   }
 
   @override

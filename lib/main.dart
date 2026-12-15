@@ -29,6 +29,7 @@ import 'package:piliplusplus/utils/ios/pip_helper.dart';
 import 'package:piliplusplus/utils/json_file_handler.dart';
 import 'package:piliplusplus/utils/max_screen_size.dart';
 import 'package:piliplusplus/utils/path_utils.dart';
+import 'package:piliplusplus/utils/pref_writes.dart';
 import 'package:piliplusplus/utils/platform_utils.dart';
 import 'package:piliplusplus/utils/request_utils.dart';
 import 'package:piliplusplus/utils/storage.dart';
@@ -663,7 +664,7 @@ class MyApp extends StatelessWidget {
     if (kDebugMode) {
       debugPrint('dynamic_color: Dynamic color not detected on this device.');
     }
-    GStorage.setting.put(SettingBoxKey.dynamicColor, false);
+    PrefWrites.dynamicColor(false);
     return false;
   }
 }

@@ -21,10 +21,9 @@ import 'package:piliplusplus/services/account_service.dart';
 import 'package:piliplusplus/utils/accounts.dart';
 import 'package:piliplusplus/utils/accounts/account.dart';
 import 'package:piliplusplus/utils/extension/scroll_controller_ext.dart';
+import 'package:piliplusplus/utils/pref_writes.dart';
 import 'package:piliplusplus/utils/storage.dart';
-import 'package:piliplusplus/utils/storage_key.dart';
 import 'package:piliplusplus/utils/storage_pref.dart';
-import 'package:piliplusplus/utils/theme_utils.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
@@ -279,8 +278,7 @@ class MineController extends GetxController with AccountMixin {
   void onChangeTheme() {
     final newVal = nextThemeType;
     themeType.value = newVal;
-    GStorage.setting.put(SettingBoxKey.themeMode, newVal.index);
-    Get.changeThemeMode(ThemeUtils.themeMode = newVal.toThemeMode);
+    PrefWrites.themeMode(newVal);
   }
 
   void push(String name) {
