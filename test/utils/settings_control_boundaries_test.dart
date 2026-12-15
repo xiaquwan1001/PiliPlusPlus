@@ -77,10 +77,21 @@ void main() {
         }
       }
       // 2026-12-15：弹窗实现搬到 pages/style_dialogs.dart，仍属设置页控制面，纳入重叠扫描。
-      final dialogsFile = File('lib/pages/setting/pages/style_dialogs.dart');
-      expect(dialogsFile.existsSync(), isTrue, reason: '弹窗文件不存在会让本组重叠扫描漏一面');
-      for (final m in keyRefs(dialogsFile.readAsStringSync())) {
-        owners.putIfAbsent(m.group(1)!, () => {}).add('style_dialogs.dart');
+      // W7 职责归组后，页面行为弹窗另拆 pages/extra_dialogs.dart，同样纳入。
+      for (final dialogPath in [
+        'lib/pages/setting/pages/style_dialogs.dart',
+        'lib/pages/setting/pages/extra_dialogs.dart',
+      ]) {
+        final dialogsFile = File(dialogPath);
+        expect(
+          dialogsFile.existsSync(),
+          isTrue,
+          reason: '弹窗文件不存在会让本组重叠扫描漏一面: $dialogPath',
+        );
+        final dialogName = dialogPath.split('/').last;
+        for (final m in keyRefs(dialogsFile.readAsStringSync())) {
+          owners.putIfAbsent(m.group(1)!, () => {}).add(dialogName);
+        }
       }
       final dup = owners.entries.where((e) => e.value.length > 1).toList();
       expect(

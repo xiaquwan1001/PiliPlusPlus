@@ -15,6 +15,9 @@ const _dualSliderDialogPath =
 const _dualSliderTypeName = 'DualSliderDialog';
 const _styleSettingsPath = 'lib/pages/setting/models/style_settings.dart';
 const _styleDialogsPath = 'lib/pages/setting/pages/style_dialogs.dart';
+const _extraDialogsPath = 'lib/pages/setting/pages/extra_dialogs.dart';
+const _extraSettingsPath = 'lib/pages/setting/models/extra_settings.dart';
+const _playSettingsPath = 'lib/pages/setting/models/play_settings.dart';
 const _modelPath = 'lib/pages/setting/models/model.dart';
 const _normalItemPath = 'lib/pages/setting/widgets/normal_item.dart';
 const _orderedCheckboxPath = 'lib/pages/setting/widgets/checkbox_num.dart';
@@ -156,14 +159,14 @@ void main() {
   });
 
   group('S4 外观页搬迁边界', () {
-    test('style_settings.dart 存在、≤420 行、合并后 34 个模型构造 + _useSSDModel()', () {
+    test('style_settings.dart 存在、≤420 行、职责归组后 24 个模型构造 + _useSSDModel()', () {
       final file = File(_styleSettingsPath);
       expect(file.existsSync(), isTrue);
       final src = file.readAsStringSync();
       final lineCount = countSourceLines(src);
       expect(
         lineCount,
-        greaterThan(300),
+        greaterThan(200),
         reason: '夹具自检：必须读到真实非空条目表',
       );
       expect(
@@ -173,8 +176,8 @@ void main() {
       );
       expect(
         countModelConstructors(src),
-        34,
-        reason: '外观组条目经 M1-M4 合并后为 34 个模型构造',
+        24,
+        reason: '外观组条目经 M1-M4 合并 + 10 项职责归组后为 24 个模型构造',
       );
       expect(
         RegExp(r'_useSSDModel\(\)').allMatches(src).length,
@@ -197,18 +200,29 @@ void main() {
 
     test('M1-M4 合并条目：不再并列，弹窗同时管理各自两个 key', () {
       final settingsSrc = File(_styleSettingsPath).readAsStringSync();
+      final extraSrc = File(_extraSettingsPath).readAsStringSync();
       final dialogsSrc = File(_styleDialogsPath).readAsStringSync();
+      final extraDialogsSrc = File(_extraDialogsPath).readAsStringSync();
       expect(settingsSrc, isNotEmpty);
+      expect(extraSrc, isNotEmpty);
       expect(dialogsSrc, isNotEmpty);
-      // 合并后的顶层入口标题都在，且模型数自检通过。
-      for (final title in ['图片质量', '消息未读', '侧边栏', '导航栏编辑']) {
+      expect(extraDialogsSrc, isNotEmpty);
+      // 合并后的顶层入口标题都在各自职责组（图片质量/侧边栏留外观，消息未读/导航栏编辑归其它）。
+      for (final title in ['图片质量', '侧边栏']) {
         expect(
           settingsSrc.contains("title: '$title'"),
           isTrue,
-          reason: '合并后的「$title」入口必须存在',
+          reason: '合并后的「$title」入口必须留在 style_settings.dart',
         );
       }
-      // 旧并列条目不得再以顶层 title 字符串出现。
+      for (final title in ['消息未读', '导航栏编辑']) {
+        expect(
+          extraSrc.contains("title: '$title'"),
+          isTrue,
+          reason: '合并后的「$title」入口必须迁到 extra_settings.dart',
+        );
+      }
+      // 旧并列条目不得再以顶层 title 字符串出现在 style_settings.dart。
       for (final title in [
         '查看大图质量',
         '消息未读标记',
@@ -224,31 +238,128 @@ void main() {
           reason: '「$title」已并入合并弹窗，不再作为并列条目出现',
         );
       }
-      // 每个合并弹窗都在 style_dialogs.dart 且管理两个 key。
+      // 外观组弹窗留在 style_dialogs.dart。
       expect(dialogsSrc, contains('Future<void> showImageQualityDialog('));
-      expect(dialogsSrc, contains('Future<void> showMsgUnreadDialog('));
       expect(dialogsSrc, contains('Future<void> showSideBarDialog('));
-      expect(dialogsSrc, contains('Future<void> showNavBarEditDialog('));
       for (final key in [
         'defaultPicQa',
         'previewQuality',
-        'msgBadgeMode',
-        'msgUnReadTypeV2',
         'useSideBar',
         'hideSideBarLabel',
-        'tabBarSort',
-        'navBarSort',
       ]) {
         expect(
           containsSettingKeyRef(dialogsSrc, key),
           isTrue,
-          reason: '合并弹窗应继续管理 $key（key 不变）',
+          reason: '外观组弹窗应继续管理 $key（key 不变）',
         );
       }
+      // 页面行为弹窗迁到 extra_dialogs.dart。
+      expect(extraDialogsSrc, contains('Future<void> showMsgUnreadDialog('));
+      expect(extraDialogsSrc, contains('Future<void> showNavBarEditDialog('));
+      for (final key in [
+        'msgBadgeMode',
+        'msgUnReadTypeV2',
+        'tabBarSort',
+        'navBarSort',
+      ]) {
+        expect(
+          containsSettingKeyRef(extraDialogsSrc, key),
+          isTrue,
+          reason: '其它组弹窗应继续管理 $key（key 不变）',
+        );
+      }
+      expect(
+        containsSettingKeyRef(dialogsSrc, 'msgBadgeMode'),
+        isFalse,
+        reason: '消息未读弹窗已迁出 style_dialogs.dart',
+      );
       // 副标题保留搜索关键词。
       expect(settingsSrc, contains('列表图片'));
       expect(settingsSrc, contains('查看大图'));
-      expect(settingsSrc, contains('首页标签页 · Navbar'));
+      expect(settingsSrc, contains('改用侧边栏'));
+      expect(settingsSrc, contains('隐藏侧边栏文字'));
+      expect(extraSrc, contains('标记样式'));
+      expect(extraSrc, contains('未读类型'));
+      expect(extraSrc, contains('首页标签页 · Navbar'));
+    });
+
+    test('职责归组：10 项迁出 style_settings.dart，落在 play/extra 模型或 extra_dialogs', () {
+      final styleSrc = File(_styleSettingsPath).readAsStringSync();
+      final playSrc = File(_playSettingsPath).readAsStringSync();
+      final extraSrc = File(_extraSettingsPath).readAsStringSync();
+      final extraDialogsSrc = File(_extraDialogsPath).readAsStringSync();
+      expect(styleSrc, isNotEmpty);
+      expect(playSrc, isNotEmpty);
+      expect(extraSrc, isNotEmpty);
+      expect(extraDialogsSrc, isNotEmpty);
+
+      const movedTitles = [
+        '播放页移除安全边距',
+        '消息未读',
+        '用户页默认展示TAB',
+        '显示UP主页小店TAB',
+        '我的页卡片',
+        '首页显示刷新按钮',
+        '首页切换页面动画',
+        '默认启动页',
+        '导航栏编辑',
+        '返回时直接退出',
+      ];
+      for (final title in movedTitles) {
+        expect(
+          styleSrc.contains("title: '$title'"),
+          isFalse,
+          reason: '「$title」已迁出 style_settings.dart',
+        );
+      }
+      expect(playSrc, contains("title: '播放页移除安全边距'"));
+      for (final title in movedTitles.skip(1)) {
+        expect(
+          extraSrc.contains("title: '$title'"),
+          isTrue,
+          reason: '「$title」应落在 extra_settings.dart',
+        );
+      }
+
+      // key 归位：play 模型 / extra 模型 / extra_dialogs。
+      expect(containsSettingKeyRef(playSrc, 'removeSafeArea'), isTrue);
+      expect(containsSettingKeyRef(styleSrc, 'removeSafeArea'), isFalse);
+      for (final key in ['showMemberShop', 'showRefreshFAB', 'mainTabBarView']) {
+        expect(
+          containsSettingKeyRef(extraSrc, key),
+          isTrue,
+          reason: '$key 应随条目落在 extra_settings.dart',
+        );
+        expect(
+          containsSettingKeyRef(styleSrc, key),
+          isFalse,
+          reason: '$key 不得留在 style_settings.dart',
+        );
+      }
+      for (final key in ['defaultHomePage', 'directExitOnBack']) {
+        expect(
+          containsSettingKeyRef(extraSrc, key),
+          isTrue,
+          reason: '$key 应随条目落在 extra_settings.dart',
+        );
+        expect(
+          containsSettingKeyRef(styleSrc, key),
+          isFalse,
+          reason: '$key 不得留在 style_settings.dart',
+        );
+      }
+      for (final key in ['memberTab', 'mineTabs', 'msgBadgeMode', 'msgUnReadTypeV2']) {
+        expect(
+          containsSettingKeyRef(extraDialogsSrc, key),
+          isTrue,
+          reason: '$key 应随弹窗落在 extra_dialogs.dart',
+        );
+        expect(
+          containsSettingKeyRef(styleSrc, key),
+          isFalse,
+          reason: '$key 不得留在 style_settings.dart',
+        );
+      }
     });
   });
 
@@ -326,8 +437,8 @@ void main() {
       expect(src, isNotEmpty);
       expect(
         _settingKeyRefPattern.allMatches(src).length,
-        greaterThan(15),
-        reason: '夹具自检：真读到 key 引用，避免空集假绿',
+        greaterThan(5),
+        reason: '夹具自检：真读到 key 引用，避免空集假绿（24 项中 10 项直接带 setKey）',
       );
       for (final key in dynKeys) {
         expect(
@@ -383,14 +494,14 @@ void main() {
       expect(filesContainingToken(clean.path, _removedImageSaveKey), isEmpty);
     });
 
-    test('条目数：34 个构造通过，33/35/空夹具必红', () {
+    test('条目数：24 个构造通过，23/25/空夹具必红', () {
       String fixture(int n) => List.generate(
         n,
         (i) => '  SwitchModel(title: "$i"),',
       ).join('\n');
-      expect(countModelConstructors(fixture(34)), 34);
-      expect(countModelConstructors(fixture(33)), isNot(34));
-      expect(countModelConstructors(fixture(35)), isNot(34));
+      expect(countModelConstructors(fixture(24)), 24);
+      expect(countModelConstructors(fixture(23)), isNot(24));
+      expect(countModelConstructors(fixture(25)), isNot(24));
       expect(countModelConstructors(''), 0);
     });
 

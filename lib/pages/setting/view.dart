@@ -80,13 +80,13 @@ class _SettingPageState extends State<SettingPage> {
     ),
     _SettingsModel(
       type: .styleSetting,
-      // 本组只放「全局外观/布局」：具体页面的行为归各自的组（如动态页归「动态设置」）。
-      subtitle: '全局外观与通用显示：主题、缩放、布局导航、动效、图片/消息显示',
+      // 本组只放「全局外观/布局」：具体页面的行为归各自的组（动态页归「动态设置」，首页/导航/用户页/消息未读归「其它设置」）。
+      subtitle: '全局外观与布局：主题、缩放、侧栏与顶/底栏、列宽、动效、图片显示',
       icon: Icon(Icons.style_outlined),
     ),
     _SettingsModel(
       type: .extraSetting,
-      subtitle: '杂项与外部通道：震动、搜索、收藏、AI、代理、重试与更新检查',
+      subtitle: '杂项与页面行为：首页、导航栏、用户页、消息未读、震动、搜索、收藏、AI、代理、重试与更新检查',
       icon: Icon(Icons.extension_outlined),
     ),
     _SettingsModel(

@@ -4,10 +4,7 @@ import 'package:piliplusplus/common/widgets/custom_toast.dart';
 import 'package:piliplusplus/common/widgets/emote_tooltip.dart'
     show enableEmoteTooltip;
 import 'package:piliplusplus/common/widgets/pendant_avatar.dart';
-import 'package:piliplusplus/models/common/member/tab_type.dart';
-import 'package:piliplusplus/models/common/nav_bar_config.dart';
 import 'package:piliplusplus/models/common/theme/theme_type.dart';
-import 'package:piliplusplus/pages/main/controller.dart';
 import 'package:piliplusplus/pages/setting/models/model.dart';
 import 'package:piliplusplus/pages/setting/pages/style_dialogs.dart';
 import 'package:piliplusplus/utils/device_utils.dart';
@@ -17,7 +14,6 @@ import 'package:piliplusplus/utils/extension/num_ext.dart';
 import 'package:piliplusplus/utils/global_data.dart';
 import 'package:piliplusplus/utils/path_utils.dart';
 import 'package:piliplusplus/utils/platform_utils.dart';
-import 'package:piliplusplus/utils/storage.dart';
 import 'package:piliplusplus/utils/storage_key.dart';
 import 'package:piliplusplus/utils/storage_pref.dart';
 import 'package:piliplusplus/utils/theme_utils.dart';
@@ -93,21 +89,6 @@ List<SettingsModel> get styleSettings => [
     leading: const Icon(Icons.compress_outlined),
     onTap: showCompactModeDialog,
   ),
-  if (PlatformUtils.isDesktop)
-    const SwitchModel(
-      title: '首页显示刷新按钮',
-      leading: Icon(Icons.refresh),
-      setKey: SettingBoxKey.showRefreshFAB,
-      defaultVal: true,
-      needReboot: true,
-    ),
-  const SwitchModel(
-    title: '首页切换页面动画',
-    leading: Icon(Icons.home_outlined),
-    setKey: SettingBoxKey.mainTabBarView,
-    defaultVal: false,
-    needReboot: true,
-  ),
   NormalModel(
     title: '页面过渡动画',
     leading: const Icon(Icons.animation),
@@ -170,22 +151,8 @@ List<SettingsModel> get styleSettings => [
         '当前: ${Pref.smallCardWidth.toInt()}dp（主页推荐流与其他列表页共用），屏幕宽度:${MediaQuery.widthOf(Get.context!).toPrecision(2)}dp。宽度越小列数越多。',
     onTap: showCardWidthDialog,
   ),
-  const SwitchModel(
-    title: '播放页移除安全边距',
-    leading: Icon(Icons.fit_screen_outlined),
-    setKey: SettingBoxKey.removeSafeArea,
-    defaultVal: false,
-  ),
   // 动态页显示类（瀑布流 / UP 主面板位置 / 关注列表 / 未读标记）已整体迁到
   // 「动态设置」（`dyn_settings.dart`）：本组只管全局外观，不接管某个页面的行为。
-  NormalModel(
-    title: '消息未读',
-    leading: const Icon(MdiIcons.bellCogOutline),
-    getSubtitle: () =>
-        '标记样式：${Pref.msgBadgeMode.label} · '
-        '未读类型：${Pref.msgUnReadTypeV2.map((item) => item.title).join('、')}',
-    onTap: showMsgUnreadDialog,
-  ),
   NormalModel(
     title: '顶/底栏收起',
     leading: const Icon(MdiIcons.arrowExpandVertical),
@@ -196,24 +163,9 @@ List<SettingsModel> get styleSettings => [
     onTap: showBarHideDialog,
   ),
   NormalModel(
-    title: '用户页默认展示TAB',
-    leading: const Icon(Icons.tab),
-    getSubtitle: () => '当前优先展示「${Pref.memberTab.title}」（下次进入用户页生效）',
-    onTap: showMemberTabDialog,
-  ),
-  SwitchModel(
-    title: '显示UP主页小店TAB',
-    subtitle: '下次进入用户页生效',
-    leading: const Icon(Icons.shop_outlined),
-    setKey: SettingBoxKey.showMemberShop,
-    defaultVal: false,
-    onChanged: (value) => MemberTabType.showMemberShop = value,
-  ),
-  NormalModel(
     onTap: showImageQualityDialog,
     title: '图片质量',
-    getSubtitle: () =>
-        '列表图片 ${Pref.picQuality}% · 查看大图 ${Pref.previewQ}%（清晰度上限100%）',
+    getSubtitle: () => '列表图片与查看大图质量（清晰度上限100%）',
     leading: const Icon(Icons.image_outlined),
     getTrailing: (theme) => Text(
       '${Pref.picQuality}% / ${Pref.previewQ}%',
@@ -272,39 +224,6 @@ List<SettingsModel> get styleSettings => [
     title: '应用主题',
     getSubtitle: () => '当前主题：${Pref.dynamicColor ? '动态取色' : '指定颜色'}',
     getTrailing: themeTrailing,
-  ),
-  NormalModel(
-    onTap: showMineTabsDialog,
-    title: '我的页卡片',
-    leading: const Icon(Icons.person_outline),
-    getSubtitle: () =>
-        '当前显示：${Pref.mineTabs.map((item) => item.label).join('、')}',
-  ),
-  PopupModel(
-    leading: const Icon(Icons.home_outlined),
-    title: '默认启动页',
-    value: () => Pref.defaultHomePage,
-    items: NavigationBarType.values,
-    onSelected: (value, setState) {
-      GStorage.setting
-          .put(SettingBoxKey.defaultHomePage, value.index)
-          .whenComplete(setState);
-      SmartDialog.showToast('重启生效');
-    },
-  ),
-  const NormalModel(
-    onTap: showNavBarEditDialog,
-    title: '导航栏编辑',
-    subtitle: '首页标签页 · Navbar编辑：删除或调换标签页',
-    leading: Icon(Icons.toc_outlined),
-  ),
-  SwitchModel(
-    title: '返回时直接退出',
-    subtitle: '开启后在主页任意tab按返回键都直接退出，关闭则先回到Navbar的第一个tab',
-    leading: const Icon(Icons.exit_to_app_outlined),
-    setKey: SettingBoxKey.directExitOnBack,
-    defaultVal: false,
-    onChanged: (value) => Get.find<MainController>().directExitOnBack = value,
   ),
   if (Platform.isAndroid)
     NormalModel(

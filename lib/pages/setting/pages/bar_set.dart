@@ -27,10 +27,18 @@ class _BarSetPageState extends State<BarSetPage> with ReorderMixin {
     key = args['key'];
     title = args['title'];
     final List? cache = GStorage.setting.get(key);
+    // 空 List 与缺省同义：读侧 `Pref.tabBarSort`/`navBarSort` 对空列表回落全量，
+    // 编辑页必须同样按「全选 + 默认顺序」展示，否则会出现首页有而编辑页全不选。
+    final isEmpty = cache == null || cache.isEmpty;
     list = (args['defaultBars'] as List<EnumWithLabel>)
-        .map((e) => Pair(first: e, second: cache?.contains(e.index) ?? true))
+        .map(
+          (e) => Pair(
+            first: e,
+            second: isEmpty ? true : cache.contains(e.index),
+          ),
+        )
         .toList();
-    if (cache != null && cache.isNotEmpty) {
+    if (!isEmpty) {
       final cacheIndex = {for (int i = 0; i < cache.length; i++) cache[i]: i};
       list.sort((a, b) {
         final indexA = cacheIndex[a.first.index] ?? cacheIndex.length;

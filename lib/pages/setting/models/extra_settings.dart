@@ -11,6 +11,10 @@ import 'package:piliplusplus/common/widgets/image_grid/image_grid_view.dart'
 import 'package:piliplusplus/http/fav.dart';
 import 'package:piliplusplus/http/loading_state.dart';
 import 'package:piliplusplus/models/common/sponsor_block/skip_type.dart';
+import 'package:piliplusplus/models/common/member/tab_type.dart';
+import 'package:piliplusplus/models/common/nav_bar_config.dart';
+import 'package:piliplusplus/pages/main/controller.dart';
+import 'package:piliplusplus/pages/setting/pages/extra_dialogs.dart';
 import 'package:piliplusplus/pages/common/slide/common_slide_page.dart';
 import 'package:piliplusplus/pages/home/controller.dart';
 import 'package:piliplusplus/pages/setting/models/model.dart';
@@ -278,6 +282,76 @@ List<SettingsModel> get extraSettings => [
         Update.checkUpdate(false);
       }
     },
+  ),
+  if (PlatformUtils.isDesktop)
+    const SwitchModel(
+      title: '首页显示刷新按钮',
+      leading: Icon(Icons.refresh),
+      setKey: SettingBoxKey.showRefreshFAB,
+      defaultVal: true,
+      needReboot: true,
+    ),
+  const SwitchModel(
+    title: '首页切换页面动画',
+    leading: Icon(Icons.home_outlined),
+    setKey: SettingBoxKey.mainTabBarView,
+    defaultVal: false,
+    needReboot: true,
+  ),
+  NormalModel(
+    title: '消息未读',
+    leading: const Icon(MdiIcons.bellCogOutline),
+    getSubtitle: () =>
+        '标记样式：${Pref.msgBadgeMode.label} · '
+        '未读类型：${Pref.msgUnReadTypeV2.map((item) => item.title).join('、')}',
+    onTap: showMsgUnreadDialog,
+  ),
+  NormalModel(
+    title: '用户页默认展示TAB',
+    leading: const Icon(Icons.tab),
+    getSubtitle: () => '当前优先展示「${Pref.memberTab.title}」（下次进入用户页生效）',
+    onTap: showMemberTabDialog,
+  ),
+  SwitchModel(
+    title: '显示UP主页小店TAB',
+    subtitle: '下次进入用户页生效',
+    leading: const Icon(Icons.shop_outlined),
+    setKey: SettingBoxKey.showMemberShop,
+    defaultVal: false,
+    onChanged: (value) => MemberTabType.showMemberShop = value,
+  ),
+  NormalModel(
+    onTap: showMineTabsDialog,
+    title: '我的页卡片',
+    leading: const Icon(Icons.person_outline),
+    getSubtitle: () =>
+        '当前显示：${Pref.mineTabs.map((item) => item.label).join('、')}',
+  ),
+  PopupModel(
+    leading: const Icon(Icons.home_outlined),
+    title: '默认启动页',
+    value: () => Pref.defaultHomePage,
+    items: NavigationBarType.values,
+    onSelected: (value, setState) {
+      GStorage.setting
+          .put(SettingBoxKey.defaultHomePage, value.index)
+          .whenComplete(setState);
+      SmartDialog.showToast('重启生效');
+    },
+  ),
+  const NormalModel(
+    onTap: showNavBarEditDialog,
+    title: '导航栏编辑',
+    subtitle: '首页标签页 · Navbar编辑：删除或调换标签页',
+    leading: Icon(Icons.toc_outlined),
+  ),
+  SwitchModel(
+    title: '返回时直接退出',
+    subtitle: '开启后在主页任意tab按返回键都直接退出，关闭则先回到Navbar的第一个tab',
+    leading: const Icon(Icons.exit_to_app_outlined),
+    setKey: SettingBoxKey.directExitOnBack,
+    defaultVal: false,
+    onChanged: (value) => Get.find<MainController>().directExitOnBack = value,
   ),
 ];
 
