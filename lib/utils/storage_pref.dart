@@ -1223,4 +1223,15 @@ abstract final class Pref {
 
   static bool get autoWearMedal =>
       _setting.get(SettingBoxKey.autoWearMedal, defaultValue: false);
+
+  /// 唯一设置写出口：后续新代码/控件走此通道；不强制存量直写迁移。
+  static Future<void> write(String key, Object? value) =>
+      _setting.put(key, value);
+
+  /// 唯一设置删键出口（同 [write] 的范围约定）。
+  static Future<void> remove(String key) => _setting.delete(key);
+
+  /// 布尔设置读出口：缺省返回 [defaultValue]，与 `Box.get` 同义。
+  static bool readBool(String key, {bool defaultValue = false}) =>
+      _setting.get(key, defaultValue: defaultValue) as bool;
 }
