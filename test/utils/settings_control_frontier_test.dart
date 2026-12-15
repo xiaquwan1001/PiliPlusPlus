@@ -437,7 +437,7 @@ void main() {
       expect(src, isNotEmpty);
       expect(
         _settingKeyRefPattern.allMatches(src).length,
-        greaterThan(5),
+        greaterThanOrEqualTo(8),
         reason: '夹具自检：真读到 key 引用，避免空集假绿（24 项中 10 项直接带 setKey）',
       );
       for (final key in dynKeys) {

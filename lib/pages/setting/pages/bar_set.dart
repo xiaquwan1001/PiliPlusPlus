@@ -2,6 +2,7 @@ import 'package:piliplusplus/common/widgets/pair.dart';
 import 'package:piliplusplus/common/widgets/reorder_mixin.dart';
 import 'package:piliplusplus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:piliplusplus/models/common/enum_with_label.dart';
+import 'package:piliplusplus/utils/pref_decode.dart';
 import 'package:piliplusplus/utils/storage.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
@@ -26,26 +27,39 @@ class _BarSetPageState extends State<BarSetPage> with ReorderMixin {
     final Map<String, dynamic> args = Get.arguments;
     key = args['key'];
     title = args['title'];
-    final List? cache = GStorage.setting.get(key);
-    // 空 List 与缺省同义：读侧 `Pref.tabBarSort`/`navBarSort` 对空列表回落全量，
-    // 编辑页必须同样按「全选 + 默认顺序」展示，否则会出现首页有而编辑页全不选。
-    final isEmpty = cache == null || cache.isEmpty;
-    list = (args['defaultBars'] as List<EnumWithLabel>)
+    final List<EnumWithLabel> defaultBars =
+        (args['defaultBars'] as List<EnumWithLabel>).toList();
+    // 与读侧 `Pref.tabBarSort`/`navBarSort` 同口径：null / 非 List / 空 List /
+    // 全非法项都会回落为全量默认下标；合法非空 List 只保留合法项。
+    final order = PrefDecode.indexList(
+      GStorage.setting.get(key),
+      defaultBars.length,
+    );
+    final selected = order.toSet();
+    final cacheIndex = <int, int>{};
+    for (int i = 0; i < order.length; i++) {
+      cacheIndex[order[i]] = i;
+    }
+    final defaultIndex = {
+      for (int i = 0; i < defaultBars.length; i++) defaultBars[i].index: i,
+    };
+    list = defaultBars
         .map(
           (e) => Pair(
             first: e,
-            second: isEmpty ? true : cache.contains(e.index),
+            second: selected.contains(e.index),
           ),
         )
-        .toList();
-    if (!isEmpty) {
-      final cacheIndex = {for (int i = 0; i < cache.length; i++) cache[i]: i};
-      list.sort((a, b) {
-        final indexA = cacheIndex[a.first.index] ?? cacheIndex.length;
-        final indexB = cacheIndex[b.first.index] ?? cacheIndex.length;
-        return indexA.compareTo(indexB);
+        .toList()
+      ..sort((a, b) {
+        final indexA = cacheIndex[a.first.index] ?? order.length;
+        final indexB = cacheIndex[b.first.index] ?? order.length;
+        final cmp = indexA.compareTo(indexB);
+        if (cmp != 0) return cmp;
+        return defaultIndex[a.first.index]!.compareTo(
+          defaultIndex[b.first.index]!,
+        );
       });
-    }
   }
 
   @override
