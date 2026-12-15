@@ -1,7 +1,7 @@
 import 'package:piliplusplus/common/widgets/dialog/dialog.dart';
 import 'package:piliplusplus/common/widgets/flutter/list_tile.dart';
-import 'package:piliplusplus/utils/storage.dart';
 import 'package:piliplusplus/utils/storage_key.dart';
+import 'package:piliplusplus/utils/storage_pref.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:material_ui/material_ui.dart' hide ListTile;
 
@@ -41,7 +41,7 @@ class _SetSwitchItemState extends State<SetSwitchItem> {
   late bool val;
 
   void _setVal() {
-    val = GStorage.setting.get(widget.setKey, defaultValue: widget.defaultVal);
+    val = Pref.readBool(widget.setKey, defaultValue: widget.defaultVal);
   }
 
   @override
@@ -70,7 +70,7 @@ class _SetSwitchItemState extends State<SetSwitchItem> {
       if (!val) return;
     }
 
-    await GStorage.setting.put(widget.setKey, val);
+    await Pref.write(widget.setKey, val);
 
     widget.onChanged?.call(val);
     if (widget.needReboot) SmartDialog.showToast('重启生效');
