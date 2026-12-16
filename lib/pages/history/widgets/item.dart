@@ -262,7 +262,8 @@ Future<void> onPushHistory(HistoryItemModel item) async {
       }
     }
     if (cid != null) {
-      // TODO: dimension
+      // 历史接口只给 cid 不给 dimension；dimension 仅在 cid 缺失走 ab2c 时顺带得到，
+      // 已有 cid 时不再额外请求。
       PageUtils.toVideoPage(
         aid: aid,
         bvid: bvid,

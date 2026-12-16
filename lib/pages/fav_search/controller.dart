@@ -57,7 +57,7 @@ class FavSearchController
   }
 
   @override
-  // TODO: dimension
+  // 收藏详情接口不返回 dimension（Ugc 只有 firstCid），不额外请求，isVertical 取默认 false。
   void onViewFav(FavDetailItemModel item, int? index) => PageUtils.toVideoPage(
     bvid: item.bvid,
     cid: item.ugc!.firstCid!,

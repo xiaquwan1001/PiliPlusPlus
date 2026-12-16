@@ -5,8 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 /// A1-F1 双通道归口表门禁 + A1-F5 `Api` 常量去重门禁（2026-12-16 R5）。
 ///
 /// 背景：评论/动态/空间/弹幕/私信/音频六类业务同时存在 HTTP 与 gRPC 实现，
-/// 没有运行期开关；本文件把「通道归口表」钉成机器可读的源码断言（文档副本见
-/// `.pi/plans/2026-12-15-refactor-audit/A1-CHANNEL-TABLE.md`）：
+/// 没有运行期开关；本文件把「通道归口表」钉成机器可读的源码断言（文档见
+/// `docs/channel-table.md`）：
 /// 1. `lib/grpc/*.dart`（除 `grpc_req.dart`/`url.dart`）里的每个 public
 ///    `static Future` 方法都必须在归口表登记（新增 RPC 不登记 ⇒ 变红）；
 /// 2. 归口表里列出的 HTTP/gRPC 符号都必须真实存在（删/改名不留陈旧条目）；
@@ -231,7 +231,7 @@ void main() {
         isEmpty,
         reason:
             'lib/grpc 新增 public static Future 方法须登记到 channelTable '
-            '（并同步 A1-CHANNEL-TABLE.md）；新业务默认单通道，双通道必须登记',
+            '（并同步 docs/channel-table.md）；新业务默认单通道，双通道必须登记',
       );
     });
 

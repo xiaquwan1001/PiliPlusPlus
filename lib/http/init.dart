@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:piliplusplus/http/api.dart';
 import 'package:piliplusplus/http/constants.dart';
@@ -582,6 +583,83 @@ class Request {
       send: send,
       extra: options?.extra,
     );
+  }
+
+  /// 二进制 GET（字幕等）：固定 [ResponseType.bytes] 并带 `allowNonMap`，
+  /// 保证 [normalizeResponse] 不改写字节 body；失败仍按 [dioErrorResponse]
+  /// 折成伪 Response（与 [get] 同一口径），调用方按 statusCode 判定即可。
+  static Future<Response> getBytes(
+    String url, {
+    Options? options,
+    CancelToken? cancelToken,
+  }) async {
+    final merged = (options ?? Options()).copyWith(
+      responseType: ResponseType.bytes,
+      extra: {...?options?.extra, 'allowNonMap': true},
+    );
+    try {
+      return normalizeResponse(
+        await dio.get<Uint8List>(
+          url,
+          options: merged,
+          cancelToken: cancelToken,
+        ),
+      );
+    } on DioException catch (e) {
+      return dioErrorResponse(e);
+    }
+  }
+
+  /// 流式下载请求（`ResponseType.stream`）：固定走 [http11Dio]（下载流的
+  /// Range / 取消语义沿用既有 HTTP/1.1 路径），不经过 [normalizeResponse]
+  /// 改写二进制流；原始 [DioException] 保留给调用方（[DownloadManager] 的
+  /// 续传策略需要响应码/长度判断是否删分片）。
+  static Future<Response<ResponseBody>> getStream(
+    String url, {
+    Options? options,
+    CancelToken? cancelToken,
+  }) => http11Dio.get<ResponseBody>(
+    url,
+    options: options,
+    cancelToken: cancelToken,
+  );
+
+  /// HEAD 请求（重定向路由解析等）：HEAD 没有 body，不做 [normalizeResponse]
+  /// （空 body 会被改写成错误 Map）；失败折成伪 Response，headers 尽量保留。
+  static Future<Response> head(
+    String url, {
+    Options? options,
+    CancelToken? cancelToken,
+  }) async {
+    try {
+      return await dio.head<dynamic>(
+        url,
+        options: options,
+        cancelToken: cancelToken,
+      );
+    } on DioException catch (e) {
+      return dioErrorResponse(e);
+    }
+  }
+
+  /// 下载到本地文件（封面等二进制资源）：成功返回 2xx Response，失败折成
+  /// 伪 Response（不抛 DioException），base/代理/重试与其它请求同一出口。
+  static Future<Response> downloadTo(
+    String url,
+    String savePath, {
+    Options? options,
+    CancelToken? cancelToken,
+  }) async {
+    try {
+      return await dio.download(
+        url,
+        savePath,
+        options: options,
+        cancelToken: cancelToken,
+      );
+    } on DioException catch (e) {
+      return dioErrorResponse(e);
+    }
   }
 
   /*

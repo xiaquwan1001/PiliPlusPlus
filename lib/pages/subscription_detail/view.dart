@@ -1,14 +1,12 @@
-import 'package:piliplusplus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:piliplusplus/common/widgets/image/network_img_layer.dart';
-import 'package:piliplusplus/common/widgets/loading_widget/http_error.dart';
 import 'package:piliplusplus/http/loading_state.dart';
 import 'package:piliplusplus/models_new/sub/sub/list.dart';
 import 'package:piliplusplus/models_new/sub/sub_detail/data.dart';
 import 'package:piliplusplus/models_new/sub/sub_detail/media.dart';
 import 'package:piliplusplus/pages/common/page_order/page_order_btn_mixin.dart';
+import 'package:piliplusplus/pages/common/paged_grid_page.dart';
 import 'package:piliplusplus/pages/subscription_detail/controller.dart';
 import 'package:piliplusplus/pages/subscription_detail/widget/sub_video_card.dart';
-import 'package:piliplusplus/utils/grid.dart';
 import 'package:piliplusplus/utils/num_utils.dart';
 import 'package:piliplusplus/utils/utils.dart';
 import 'package:get/get.dart';
@@ -37,9 +35,7 @@ class SubDetailPage extends StatefulWidget {
 }
 
 class _SubDetailPageState extends State<SubDetailPage>
-    with
-        GridMixin,
-        PageOrderBtnMixin<SubDetailPage, SubDetailData, SubDetailItemModel> {
+    with PageOrderBtnMixin<SubDetailPage, SubDetailData, SubDetailItemModel> {
   @override
   late final SubDetailController controller;
 
@@ -58,53 +54,22 @@ class _SubDetailPageState extends State<SubDetailPage>
     final padding = MediaQuery.viewPaddingOf(context);
     return Material(
       color: theme.colorScheme.surface,
-      child: refreshIndicator(
-        onRefresh: controller.onRefresh,
-        child: CustomScrollView(
-          controller: controller.scrollController,
-          physics: const AlwaysScrollableScrollPhysics(),
-          slivers: [
-            _appBar(theme, padding),
-            SliverPadding(
-              padding: EdgeInsets.only(
-                top: 7,
-                left: padding.left,
-                right: padding.right,
-                bottom: padding.bottom + 100,
-              ),
-              sliver: Obx(
-                () => _buildBody(controller.loadingState.value),
-              ),
-            ),
-          ],
+      child: PagedGridPage<SubDetailItemModel>(
+        controller: controller,
+        leading: _appBar(theme, padding),
+        padding: EdgeInsets.only(
+          top: 7,
+          left: padding.left,
+          right: padding.right,
+          bottom: padding.bottom + 100,
+        ),
+        scrollController: controller.scrollController,
+        wantKeepAlive: false,
+        itemBuilder: (context, item, index) => SubVideoCardH(
+          videoItem: item,
         ),
       ),
     );
-  }
-
-  Widget _buildBody(LoadingState<List<SubDetailItemModel>?> loadingState) {
-    return switch (loadingState) {
-      Loading() => gridSkeleton,
-      Success(:final response) =>
-        response != null && response.isNotEmpty
-            ? SliverGrid.builder(
-                gridDelegate: gridDelegate,
-                itemBuilder: (context, index) {
-                  if (index == response.length - 1) {
-                    controller.onLoadMore();
-                  }
-                  return SubVideoCardH(
-                    videoItem: response[index],
-                  );
-                },
-                itemCount: response.length,
-              )
-            : HttpError(onReload: controller.onReload),
-      Error(:final errMsg) => HttpError(
-        errMsg: errMsg,
-        onReload: controller.onReload,
-      ),
-    };
   }
 
   Widget _appBar(ThemeData theme, EdgeInsets padding) {

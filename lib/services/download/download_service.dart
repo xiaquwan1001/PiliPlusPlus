@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert' show jsonDecode, jsonEncode;
 import 'dart:io' show Directory, File;
 
+import 'package:piliplusplus/grpc/bilibili/community/service/dm/v1.pb.dart'
+    show DmSegMobileReply;
 import 'package:piliplusplus/grpc/dm.dart';
 import 'package:piliplusplus/http/download.dart';
 import 'package:piliplusplus/http/init.dart';
@@ -87,7 +89,6 @@ Future<void> deletePageDir({
 
 class DownloadService extends GetxService {
   static const _entryFile = 'entry.json';
-  static const _indexFile = 'index.json';
   static const _maxDanmakuConcurrency = 4;
 
   /// 音频失败后对同一条目自动重新发起请求的上限（用户裁定：不跳下一条，
@@ -116,6 +117,10 @@ class DownloadService extends GetxService {
   /// 下载代际：每次开始 / 暂停 / 取消 / 删除都 +1。取弹幕、取播放地址这些
   /// await 阶段的旧调用用它判断自己是否已经被暂停 / 取消 / 替换。
   int _generation = 0;
+
+  /// 下载列表扫描代际：`initDownloadList()` 每次调用 +1；旧扫描完成时若代际
+  /// 已变就直接丢弃，不再把旧目录的结果写回队列（F9）。
+  int _downloadListGeneration = 0;
 
   /// 队列连续失败次数：成功一次清零，一轮全失败就停下队列。
   int _consecutiveFailures = 0;
@@ -159,32 +164,50 @@ class DownloadService extends GetxService {
   }
 
   void initDownloadList() {
-    waitForInitialization = _readDownloadList();
-  }
-
-  Future<void> _readDownloadList() async {
+    final generation = ++_downloadListGeneration;
     // 重建前必须清空队列：设置里改 / 重置下载目录会再调一次
     // `initDownloadList()`，不清就会把同一批未完成条目再加一遍（队列翻倍，
     // 完成时按 == 移除的可能是另一个副本，最后同一视频进库两次）。
+    // 清空放在同步入口：旧扫描还没回来时，调用方立刻看到的是空队列而不是
+    // 半边旧数据。
     waitDownloadQueue.clear();
     downloadList.clear();
+    waitForInitialization = _readDownloadList(generation);
+  }
+
+  Future<void> _readDownloadList(int generation) async {
     final downloadDir = Directory(await _getDownloadPath());
+    // 先攒在局部列表，扫描完且代际仍是自己的才一次性写回：旧扫描不会把
+    // 结果直接 add 进共享队列（F9）。
+    final completed = <BiliDownloadEntryInfo>[];
+    final pending = <BiliDownloadEntryInfo>[];
     await for (final dir in downloadDir.list()) {
       if (dir is Directory) {
-        downloadList.addAll(await _readDownloadDirectory(dir));
+        final result = await _readDownloadDirectory(dir);
+        completed.addAll(result.completed);
+        pending.addAll(result.pending);
       }
     }
+    await beforeCommitDownloadListForTest?.call();
+    if (generation != _downloadListGeneration) return;
+    waitDownloadQueue.addAll(pending);
+    downloadList.addAll(completed);
     downloadList.sort((a, b) => b.timeUpdateStamp.compareTo(a.timeUpdateStamp));
   }
 
   @pragma('vm:notify-debugger-on-exception')
-  Future<List<BiliDownloadEntryInfo>> _readDownloadDirectory(
-    Directory pageDir,
-  ) async {
-    final result = <BiliDownloadEntryInfo>[];
+  Future<
+    ({
+      List<BiliDownloadEntryInfo> completed,
+      List<BiliDownloadEntryInfo> pending,
+    })
+  >
+  _readDownloadDirectory(Directory pageDir) async {
+    final completed = <BiliDownloadEntryInfo>[];
+    final pending = <BiliDownloadEntryInfo>[];
 
     if (!pageDir.existsSync()) {
-      return result;
+      return (completed: completed, pending: pending);
     }
 
     await for (final entryDir in pageDir.list()) {
@@ -203,9 +226,9 @@ class DownloadService extends GetxService {
                   ..entryDirPath = entryDirPath;
             _ensureEntryIdentity(entry);
             if (entry.isCompleted) {
-              result.add(entry);
+              completed.add(entry);
             } else {
-              waitDownloadQueue.add(entry..status = DownloadStatus.wait);
+              pending.add(entry..status = DownloadStatus.wait);
             }
           } catch (e) {
             await _quarantineEntryFile(entryFile, e);
@@ -214,7 +237,7 @@ class DownloadService extends GetxService {
       }
     }
 
-    return result;
+    return (completed: completed, pending: pending);
   }
 
   /// 宽容解析之后必须补回「身份字段拿不到 = 文件已坏」的判定。
@@ -344,7 +367,7 @@ class DownloadService extends GetxService {
       avId: source.avId,
       page: index,
       danmaku: source.cid,
-      cover: episode.cover!,
+      cover: episode.cover!.http2https,
       episodeId: episode.id!,
       index: episode.title!,
       indexTitle: episode.longTitle ?? '',
@@ -366,7 +389,7 @@ class DownloadService extends GetxService {
       downloadedBytes: 0,
       title: pgcItem.seasonTitle ?? pgcItem.title ?? '',
       typeTag: quality.code.toString(),
-      cover: episode.cover!,
+      cover: episode.cover!.http2https,
       preferedVideoQuality: quality.code,
       preferedAudioQuality: audioQuality?.code,
       qualityPithyDescription: quality.desc,
@@ -472,18 +495,37 @@ class DownloadService extends GetxService {
     await _startDownload(entry, generation);
   }
 
+  /// 弹幕下载是否已被取消。
+  ///
+  /// 下载路径（`!isUpdate`）经过 `curDownload`：代际变了（暂停 / 取消 / 换条目）、
+  /// 当前条目不再是它、或条目已被移出队列 / 列表，都不得继续打后续分片请求。
+  /// 更新路径（`isUpdate`）不经过 `curDownload`，用条目目录是否还在作独立判据。
+  bool _danmakuCancelled(
+    BiliDownloadEntryInfo entry,
+    int generation,
+    bool isUpdate,
+  ) {
+    if (isUpdate) return !Directory(entry.entryDirPath).existsSync();
+    return generation != _generation ||
+        curDownload.value?.cid != entry.cid ||
+        entry.status == DownloadStatus.pause ||
+        (!waitDownloadQueue.contains(entry) && !downloadList.contains(entry));
+  }
+
   Future<bool> downloadDanmaku({
     required BiliDownloadEntryInfo entry,
     bool isUpdate = false,
   }) async {
     final cid = entry.pageData?.cid ?? entry.source?.cid;
     if (cid == null) return false;
+    final generation = _generation;
     final danmakuFile = File(
       path.join(entry.entryDirPath, PathUtils.danmakuName),
     );
     if (isUpdate ||
         !danmakuFile.existsSync() ||
         !isDanmakuCacheUsable(danmakuFile.lengthSync())) {
+      if (_danmakuCancelled(entry, generation, isUpdate)) return false;
       try {
         if (!isUpdate) {
           _updateCurStatus(DownloadStatus.getDanmaku);
@@ -493,20 +535,21 @@ class DownloadService extends GetxService {
           throw StateError('Invalid danmaku segment count: $seg');
         }
 
-        final danmaku = (await DmGrpc.dmSegMobile(
-          cid: cid,
-          segmentIndex: 1,
-        )).data;
+        final fetch = dmSegMobileForTest ?? DmGrpc.dmSegMobile;
+        final danmaku = (await fetch(cid: cid, segmentIndex: 1)).data;
+        if (_danmakuCancelled(entry, generation, isUpdate)) return false;
         for (var start = 2; start <= seg; start += _maxDanmakuConcurrency) {
           final end = start + _maxDanmakuConcurrency - 1;
           final responses = await Future.wait([
             for (var index = start; index <= seg && index <= end; index++)
-              DmGrpc.dmSegMobile(cid: cid, segmentIndex: index),
+              fetch(cid: cid, segmentIndex: index),
           ]);
           for (final response in responses) {
             danmaku.elems.addAll(response.data.elems);
           }
           responses.clear();
+          // 每批之后重查归属：暂停 / 删除 / 换条目后不再拉剩余分片（F8）。
+          if (_danmakuCancelled(entry, generation, isUpdate)) return false;
         }
         // 先写临时文件再 rename，避免进程被杀/断电留下半截 danmaku.pb。
         final tempFile = File('${danmakuFile.path}.tmp');
@@ -533,15 +576,22 @@ class DownloadService extends GetxService {
       if (File(filePath).existsSync()) {
         return true;
       }
-      final file = (await CacheManager.manager.getFileFromCache(
-        entry.cover,
-      ))?.file;
-      if (file != null) {
-        await file.copy(filePath);
-      } else {
-        await Request.dio.download(entry.cover, filePath);
+      // 封面 URL 统一 https（老条目可能存的是 http）：缓存键与下载地址同一份。
+      final coverUrl = entry.cover.http2https;
+      if (coverUrl.isEmpty) return false;
+      File? cached;
+      try {
+        cached = (await CacheManager.manager.getFileFromCache(coverUrl))?.file;
+      } catch (_) {
+        // 图片缓存未初始化/查询失败：不影响封面直下。
       }
-      return true;
+      if (cached != null) {
+        await cached.copy(filePath);
+        return true;
+      }
+      final res = await Request.downloadTo(coverUrl, filePath);
+      final status = res.statusCode ?? 0;
+      return status >= 200 && status < 300;
     } catch (_) {
       return false;
     }
@@ -810,9 +860,10 @@ class DownloadService extends GetxService {
         await videoDir.create(recursive: true);
       }
 
-      final mediaJsonFile = File(path.join(videoDir.path, _indexFile));
+      // `index.json` 全仓无读取点（A3-07）：停写这份只写不读的媒体信息快照，
+      // 旧版本已落盘的文件留在用户目录不动（无害）。媒体信息就在当前
+      // `mediaFileInfo` 里，下载完成/重试不依赖任何本地索引文件。
       await Future.wait([
-        mediaJsonFile.writeAsString(jsonEncode(mediaFileInfo.toJson())),
         _downloadCover(entry: entry),
         if (cachePlayInfo) updatePlayInfo(entry),
       ]);
@@ -1028,6 +1079,25 @@ class DownloadService extends GetxService {
   @visibleForTesting
   Future<BiliDownloadMediaInfo> Function(BiliDownloadEntryInfo entry)?
   mediaFileInfoForTest;
+
+  /// 单测接缝：弹幕分片取数（gRPC 要联网），替换掉才能构造「每批之后被
+  /// 暂停 / 删除」的时序；不设置时走 [DmGrpc.dmSegMobile]。
+  @visibleForTesting
+  Future<LoadingState<DmSegMobileReply>> Function({
+    required int cid,
+    required int segmentIndex,
+  })?
+  dmSegMobileForTest;
+
+  /// 单测接缝：扫描完成后、写回共享队列前等待的时刻，用来构造旧扫描与新
+  /// `initDownloadList()` 重叠的时序（F9）；不设置时直接写回。
+  @visibleForTesting
+  Future<void> Function()? beforeCommitDownloadListForTest;
+
+  /// 单测入口：走一次封面下载（验证 URL 归一与 Request 薄包装接线）。
+  @visibleForTesting
+  Future<bool> downloadCoverForTest(BiliDownloadEntryInfo entry) =>
+      _downloadCover(entry: entry);
 
   /// 原子写 `entry.json`：先写 `entry.json.tmp`（flush 落盘）再 rename。
   ///

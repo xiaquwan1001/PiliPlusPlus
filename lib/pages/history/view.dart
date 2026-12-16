@@ -1,19 +1,17 @@
 import 'package:piliplusplus/common/widgets/appbar/appbar.dart';
 import 'package:piliplusplus/common/widgets/flutter/pop_scope.dart';
-import 'package:piliplusplus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:piliplusplus/common/widgets/gesture/horizontal_drag_gesture_recognizer.dart';
 import 'package:piliplusplus/common/widgets/keep_alive_wrapper.dart';
-import 'package:piliplusplus/common/widgets/loading_widget/http_error.dart';
 import 'package:piliplusplus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:piliplusplus/common/widgets/scroll_physics.dart'
     show tabBarScrollPhysics;
 import 'package:piliplusplus/http/loading_state.dart';
 import 'package:piliplusplus/models_new/history/list.dart';
+import 'package:piliplusplus/pages/common/paged_grid_page.dart';
 import 'package:piliplusplus/pages/history/base_controller.dart';
 import 'package:piliplusplus/pages/history/controller.dart';
 import 'package:piliplusplus/pages/history/widgets/item.dart';
 import 'package:piliplusplus/utils/extension/scroll_controller_ext.dart';
-import 'package:piliplusplus/utils/grid.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -27,7 +25,7 @@ class HistoryPage extends StatefulWidget {
 }
 
 class _HistoryPageState extends State<HistoryPage>
-    with AutomaticKeepAliveClientMixin, GridMixin {
+    with AutomaticKeepAliveClientMixin {
   late final HistoryController _historyController;
 
   @override
@@ -61,22 +59,18 @@ class _HistoryPageState extends State<HistoryPage>
   Widget build(BuildContext context) {
     super.build(context);
     final padding = MediaQuery.viewPaddingOf(context);
-    Widget child = refreshIndicator(
-      onRefresh: _historyController.onRefresh,
-      child: CustomScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        controller: _historyController.scrollController,
-        slivers: [
-          SliverPadding(
-            padding: EdgeInsets.only(
-              top: 7,
-              bottom: padding.bottom + 100,
-            ),
-            sliver: Obx(
-              () => _buildBody(_historyController.loadingState.value),
-            ),
-          ),
-        ],
+    Widget child = PagedGridPage<HistoryItemModel>(
+      controller: _historyController,
+      padding: EdgeInsets.only(
+        top: 7,
+        bottom: padding.bottom + 100,
+      ),
+      scrollController: _historyController.scrollController,
+      wantKeepAlive: false,
+      itemBuilder: (context, item, index) => HistoryItem(
+        item: item,
+        ctr: _historyController,
+        onDelete: (kid, business) => _historyController.delHistory(item),
       ),
     );
     if (widget.type != null) {
@@ -203,35 +197,6 @@ class _HistoryPageState extends State<HistoryPage>
       const SizedBox(width: 6),
     ],
   );
-
-  Widget _buildBody(LoadingState<List<HistoryItemModel>?> loadingState) {
-    return switch (loadingState) {
-      Loading() => gridSkeleton,
-      Success(:final response) =>
-        response != null && response.isNotEmpty
-            ? SliverGrid.builder(
-                gridDelegate: gridDelegate,
-                itemBuilder: (context, index) {
-                  if (index == response.length - 1) {
-                    _historyController.onLoadMore();
-                  }
-                  final item = response[index];
-                  return HistoryItem(
-                    item: item,
-                    ctr: _historyController,
-                    onDelete: (kid, business) =>
-                        _historyController.delHistory(item),
-                  );
-                },
-                itemCount: response.length,
-              )
-            : HttpError(onReload: _historyController.onReload),
-      Error(:final errMsg) => HttpError(
-        errMsg: errMsg,
-        onReload: _historyController.onReload,
-      ),
-    };
-  }
 
   PreferredSizeWidget? get _buildPauseTip {
     if (_historyController.baseCtr.pauseStatus.value) {

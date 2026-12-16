@@ -26,7 +26,7 @@ class LaterPage extends StatefulWidget {
 
 class _LaterPageState extends State<LaterPage>
     with SingleTickerProviderStateMixin {
-  final LaterBaseController _baseCtr = Get.put(LaterBaseController());
+  final LaterBaseController _baseCtr = Get.putOrFind(LaterBaseController.new);
   late final TabController _tabController;
 
   LaterController currCtr([int? index]) {

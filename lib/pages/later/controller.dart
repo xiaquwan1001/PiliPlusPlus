@@ -13,6 +13,7 @@ import 'package:piliplusplus/pages/common/multi_select/base.dart';
 import 'package:piliplusplus/pages/common/multi_select/multi_select_controller.dart';
 import 'package:piliplusplus/pages/later/base_controller.dart';
 import 'package:piliplusplus/utils/accounts.dart';
+import 'package:piliplusplus/utils/extension/get_ext.dart';
 import 'package:piliplusplus/utils/extension/scroll_controller_ext.dart';
 import 'package:piliplusplus/utils/page_utils.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -95,7 +96,8 @@ class LaterController extends MultiSelectController<LaterData, LaterItemModel>
 
   final RxBool asc = false.obs;
 
-  final LaterBaseController baseCtr = Get.put(LaterBaseController());
+  /// view 与所有标签控制器共享同一个无 tag 实例（A2-04）。
+  final LaterBaseController baseCtr = Get.putOrFind(LaterBaseController.new);
 
   @override
   RxBool get enableMultiSelect => baseCtr.enableMultiSelect;

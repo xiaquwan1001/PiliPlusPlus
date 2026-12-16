@@ -1,7 +1,7 @@
 import 'package:piliplusplus/http/api.dart';
-import 'package:piliplusplus/http/error_msg.dart';
 import 'package:piliplusplus/http/init.dart';
 import 'package:piliplusplus/http/loading_state.dart';
+import 'package:piliplusplus/http/response_wrap.dart';
 import 'package:piliplusplus/models/common/pgc_review_type.dart';
 import 'package:piliplusplus/models_new/pgc/pgc_index_condition/data.dart';
 import 'package:piliplusplus/models_new/pgc/pgc_index_result/data.dart';
@@ -31,11 +31,10 @@ abstract final class PgcHttp {
         'pagesize': 21,
       },
     );
-    if (res.data['code'] == 0) {
-      return Success(PgcIndexResult.fromJson(res.data['data']));
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse(
+      res,
+      (body) => PgcIndexResult.fromJson(body['data']),
+    );
   }
 
   static Future<LoadingState<PgcIndexConditionData>> pgcIndexCondition({
@@ -51,11 +50,10 @@ abstract final class PgcHttp {
         'index_type': ?indexType,
       },
     );
-    if (res.data['code'] == 0) {
-      return Success(PgcIndexConditionData.fromJson(res.data['data']));
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse(
+      res,
+      (body) => PgcIndexConditionData.fromJson(body['data']),
+    );
   }
 
   static Future<LoadingState<List<PgcIndexItem>?>> pgcIndex({
@@ -85,11 +83,10 @@ abstract final class PgcHttp {
         'index_type': ?indexType,
       },
     );
-    if (res.data['code'] == 0) {
-      return Success(PgcIndexResult.fromJson(res.data['data']).list);
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse(
+      res,
+      (body) => PgcIndexResult.fromJson(body['data']).list,
+    );
   }
 
   static Future<LoadingState<List<TimelineResult>?>> pgcTimeline({
@@ -101,11 +98,10 @@ abstract final class PgcHttp {
       Api.pgcTimeline,
       queryParameters: {'types': types, 'before': before, 'after': after},
     );
-    if (res.data['code'] == 0) {
-      return Success(PgcTimeline.fromJson(res.data).result);
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse(
+      res,
+      (body) => PgcTimeline.fromJson(body).result,
+    );
   }
 
   static Future<LoadingState<PgcReviewData>> pgcReview({
@@ -124,11 +120,10 @@ abstract final class PgcHttp {
         'web_location': 666.19,
       },
     );
-    if (res.data['code'] == 0) {
-      return Success(PgcReviewData.fromJson(res.data['data']));
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse(
+      res,
+      (body) => PgcReviewData.fromJson(body['data']),
+    );
   }
 
   static Future<LoadingState<void>> pgcReviewLike({
@@ -145,11 +140,7 @@ abstract final class PgcHttp {
       },
       options: Options(contentType: Headers.formUrlEncodedContentType),
     );
-    if (res.data['code'] == 0) {
-      return const Success(null);
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse<void>(res, (_) {});
   }
 
   static Future<LoadingState<void>> pgcReviewDislike({
@@ -166,11 +157,7 @@ abstract final class PgcHttp {
       },
       options: Options(contentType: Headers.formUrlEncodedContentType),
     );
-    if (res.data['code'] == 0) {
-      return const Success(null);
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse<void>(res, (_) {});
   }
 
   static Future<LoadingState<void>> pgcReviewPost({
@@ -190,11 +177,7 @@ abstract final class PgcHttp {
       },
       options: Options(contentType: Headers.formUrlEncodedContentType),
     );
-    if (res.data['code'] == 0) {
-      return const Success(null);
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse<void>(res, (_) {});
   }
 
   static Future<LoadingState<void>> pgcReviewMod({
@@ -214,11 +197,7 @@ abstract final class PgcHttp {
       },
       options: Options(contentType: Headers.formUrlEncodedContentType),
     );
-    if (res.data['code'] == 0) {
-      return const Success(null);
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse<void>(res, (_) {});
   }
 
   static Future<LoadingState<void>> pgcReviewDel({
@@ -234,11 +213,7 @@ abstract final class PgcHttp {
       },
       options: Options(contentType: Headers.formUrlEncodedContentType),
     );
-    if (res.data['code'] == 0) {
-      return const Success(null);
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse<void>(res, (_) {});
   }
 
   static Future<LoadingState<Map>> seasonStatus(Object seasonId) async {
@@ -246,10 +221,6 @@ abstract final class PgcHttp {
       Api.seasonStatus,
       queryParameters: {'season_id': seasonId},
     );
-    if (res.data['code'] == 0) {
-      return Success(res.data['result']);
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse(res, (body) => body['result'] as Map);
   }
 }

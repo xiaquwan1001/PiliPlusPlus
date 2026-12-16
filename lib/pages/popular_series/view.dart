@@ -1,19 +1,15 @@
 import 'dart:math';
 
-import 'package:piliplusplus/common/widgets/flutter/refresh_indicator.dart';
-import 'package:piliplusplus/common/widgets/loading_widget/http_error.dart';
 import 'package:piliplusplus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:piliplusplus/common/widgets/scroll_physics.dart'
     show ReloadScrollPhysics;
 import 'package:piliplusplus/common/widgets/sliver/sliver_floating_header.dart';
 import 'package:piliplusplus/common/widgets/video_card/video_card_h.dart';
-import 'package:piliplusplus/common/widgets/view_sliver_safe_area.dart';
-import 'package:piliplusplus/http/loading_state.dart';
 import 'package:piliplusplus/models/common/video/source_type.dart';
 import 'package:piliplusplus/models/model_hot_video_item.dart';
 import 'package:piliplusplus/models_new/popular/popular_series_one/config.dart';
+import 'package:piliplusplus/pages/common/paged_grid_page.dart';
 import 'package:piliplusplus/pages/popular_series/controller.dart';
-import 'package:piliplusplus/utils/grid.dart';
 import 'package:piliplusplus/utils/page_utils.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -25,11 +21,12 @@ class PopularSeriesPage extends StatefulWidget {
   State<PopularSeriesPage> createState() => _PopularSeriesPageState();
 }
 
-class _PopularSeriesPageState extends State<PopularSeriesPage> with GridMixin {
+class _PopularSeriesPageState extends State<PopularSeriesPage> {
   final _controller = Get.put(PopularSeriesController());
 
   @override
   Widget build(BuildContext context) {
+    final padding = MediaQuery.viewPaddingOf(context);
     return SimpleScaffold(
       appBar: AppBar(
         title: Obx(() {
@@ -40,71 +37,44 @@ class _PopularSeriesPageState extends State<PopularSeriesPage> with GridMixin {
           return const Text('每周必看');
         }),
       ),
-      body: refreshIndicator(
-        onRefresh: _controller.onRefresh,
-        child: CustomScrollView(
-          physics: ReloadScrollPhysics(controller: _controller),
-          slivers: [
-            ViewSliverSafeArea(
-              sliver: Obx(() => _buildBody(_controller.loadingState.value)),
-            ),
-          ],
+      body: PagedGridPage<HotVideoItemModel>(
+        controller: _controller,
+        padding: EdgeInsets.only(
+          left: padding.left,
+          right: padding.right,
+          bottom: padding.bottom + 100,
+        ),
+        physics: ReloadScrollPhysics(controller: _controller),
+        header: () {
+          if (_controller.config.value case final config?) {
+            return _buildSeriesList(config);
+          }
+          return const SliverToBoxAdapter();
+        },
+        headerOnEmpty: true,
+        loadMoreOnLastItem: false,
+        wantKeepAlive: false,
+        itemBuilder: (context, item, index) => VideoCardH(
+          videoItem: item,
+          onTap: () {
+            final config = _controller.config.value;
+            PageUtils.toVideoPage(
+              bvid: item.bvid,
+              cid: item.cid!,
+              dimension: item.dimension,
+              extraArguments: {
+                'sourceType': SourceType.playlist,
+                'favTitle': '每周必看 ${config?.label ?? ''}',
+                'mediaId': config?.mediaId,
+                'desc': true,
+                'oid': item.aid,
+                'isContinuePlaying': index != 0,
+              },
+            );
+          },
         ),
       ),
     );
-  }
-
-  Widget _buildBody(LoadingState<List<HotVideoItemModel>?> value) {
-    switch (value) {
-      case Loading():
-        return gridSkeleton;
-      case Success<List<HotVideoItemModel>?>(:final response):
-        Widget sliver;
-        if (response != null && response.isNotEmpty) {
-          sliver = SliverGrid.builder(
-            gridDelegate: gridDelegate,
-            itemCount: response.length,
-            itemBuilder: (context, index) {
-              final item = response[index];
-              return VideoCardH(
-                videoItem: item,
-                onTap: () {
-                  final config = _controller.config.value;
-                  PageUtils.toVideoPage(
-                    bvid: item.bvid,
-                    cid: item.cid!,
-                    dimension: item.dimension,
-                    extraArguments: {
-                      'sourceType': SourceType.playlist,
-                      'favTitle': '每周必看 ${config?.label ?? ''}',
-                      'mediaId': config?.mediaId,
-                      'desc': true,
-                      'oid': item.aid,
-                      'isContinuePlaying': index != 0,
-                    },
-                  );
-                },
-              );
-            },
-          );
-        } else {
-          sliver = HttpError(onReload: _controller.onReload);
-        }
-        if (_controller.config.value case final config?) {
-          sliver = SliverMainAxisGroup(
-            slivers: [
-              _buildSeriesList(config),
-              sliver,
-            ],
-          );
-        }
-        return sliver;
-      case Error(:final errMsg):
-        return HttpError(
-          errMsg: errMsg,
-          onReload: _controller.onReload,
-        );
-    }
   }
 
   Widget _buildSeriesList(PopularSeriesConfig config) {

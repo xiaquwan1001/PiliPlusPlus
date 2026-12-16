@@ -238,7 +238,7 @@ class FavDetailController
   @override
   void onViewFav(FavDetailItemModel item, int? index) {
     final folder = folderInfo.value;
-    // TODO: dimension
+    // 收藏详情接口不返回 dimension（Ugc 只有 firstCid），不额外请求，isVertical 取默认 false。
     PageUtils.toVideoPage(
       bvid: item.bvid,
       cid: item.ugc!.firstCid!,

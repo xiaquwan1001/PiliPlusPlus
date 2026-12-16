@@ -4,7 +4,7 @@ import 'package:piliplusplus/http/loading_state.dart';
 import 'package:piliplusplus/pages/common/common_list_controller.dart';
 import 'package:piliplusplus/utils/grid.dart';
 import 'package:get/get.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide RefreshIndicatorState;
 
 typedef PagedGridItemBuilder<T> = Widget Function(
   BuildContext context,
@@ -12,7 +12,7 @@ typedef PagedGridItemBuilder<T> = Widget Function(
   int index,
 );
 
-/// member 从属列表页 / fav 列表页共用的三态网格页骨架。
+/// member 从属列表页 / fav 列表页 / history / later / 榜单等共用的三态网格页骨架。
 ///
 /// 只收口模板：refreshIndicator + CustomScrollView + SliverPadding + Obx 三态
 /// （Loading → [skeleton] / Success 非空 → SliverGrid.builder /
@@ -31,6 +31,12 @@ class PagedGridPage<T> extends StatefulWidget {
     this.physics,
     this.refreshable = true,
     this.isClampingScrollPhysics = false,
+    this.refreshKey,
+    this.leading,
+    this.loadMoreOnLastItem = true,
+    this.emptyAsError = true,
+    this.headerOnEmpty = false,
+    this.wantKeepAlive = true,
   });
 
   final CommonListController<dynamic, T> controller;
@@ -46,13 +52,32 @@ class PagedGridPage<T> extends StatefulWidget {
   /// 传入自定义 [gridDelegate] 时应同时传入 skeleton，否则默认骨架会用默认 delegate。
   final Widget? skeleton;
 
-  /// Success 非空时网格之前的额外 sliver（如 audio 的浮动头）。
+  /// 网格之前的额外 sliver（如 audio 的浮动头）；默认只在 Success 非空时
+  /// 渲染，传 `headerOnEmpty: true` 时空 Success 也保留。
   final Widget Function()? header;
 
   final ScrollController? scrollController;
   final ScrollPhysics? physics;
   final bool refreshable;
   final bool isClampingScrollPhysics;
+
+  /// 可选：RefreshIndicator 的 key（榜单页用 controller.refreshKey 支持外部触发刷新）。
+  final GlobalKey<RefreshIndicatorState>? refreshKey;
+
+  /// 可选：SliverPadding 之前的常驻 sliver（如订阅详情 / 收藏夹详情页的 SliverAppBar）。
+  final Widget? leading;
+
+  /// 末项是否触发 `onLoadMore`（不翻页的榜单/必刷页传 false）。
+  final bool loadMoreOnLastItem;
+
+  /// Success 为空列表时是否按空态 HttpError 处理；false 时渲染 0 项网格。
+  final bool emptyAsError;
+
+  /// 空 Success 渲染 HttpError 时是否也保留 [header]（每周必看页）。
+  final bool headerOnEmpty;
+
+  /// 是否申请 keep-alive；原页面未用 AutomaticKeepAliveClientMixin 时传 false。
+  final bool wantKeepAlive;
 
   @override
   State<PagedGridPage<T>> createState() => _PagedGridPageState<T>();
@@ -61,7 +86,15 @@ class PagedGridPage<T> extends StatefulWidget {
 class _PagedGridPageState<T> extends State<PagedGridPage<T>>
     with AutomaticKeepAliveClientMixin, GridMixin {
   @override
-  bool get wantKeepAlive => true;
+  bool get wantKeepAlive => widget.wantKeepAlive;
+
+  @override
+  void didUpdateWidget(covariant PagedGridPage<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.wantKeepAlive != widget.wantKeepAlive) {
+      updateKeepAlive();
+    }
+  }
 
   CommonListController<dynamic, T> get _controller => widget.controller;
 
@@ -72,6 +105,7 @@ class _PagedGridPageState<T> extends State<PagedGridPage<T>>
       controller: widget.scrollController,
       physics: widget.physics ?? const AlwaysScrollableScrollPhysics(),
       slivers: [
+        ?widget.leading,
         SliverPadding(
           padding: widget.padding,
           sliver: Obx(() => _buildBody(_controller.loadingState.value)),
@@ -80,6 +114,7 @@ class _PagedGridPageState<T> extends State<PagedGridPage<T>>
     );
     if (!widget.refreshable) return scrollView;
     return refreshIndicator(
+      key: widget.refreshKey,
       isClampingScrollPhysics: widget.isClampingScrollPhysics,
       onRefresh: _controller.onRefresh,
       child: scrollView,
@@ -89,10 +124,7 @@ class _PagedGridPageState<T> extends State<PagedGridPage<T>>
   Widget _buildBody(LoadingState<List<T>?> loadingState) {
     return switch (loadingState) {
       Loading() => widget.skeleton ?? gridSkeleton,
-      Success(:final response) =>
-        response != null && response.isNotEmpty
-            ? _buildSuccess(response)
-            : HttpError(onReload: _controller.onReload),
+      Success(:final response) => _buildSuccessState(response),
       Error(:final errMsg) => HttpError(
         errMsg: errMsg,
         onReload: _controller.onReload,
@@ -100,11 +132,27 @@ class _PagedGridPageState<T> extends State<PagedGridPage<T>>
     };
   }
 
+  Widget _buildSuccessState(List<T>? response) {
+    if (response != null && response.isNotEmpty) {
+      return _buildSuccess(response);
+    }
+    if (!widget.emptyAsError) {
+      return _buildSuccess(response ?? <T>[]);
+    }
+    final error = HttpError(onReload: _controller.onReload);
+    if (widget.headerOnEmpty) {
+      if (widget.header case final header?) {
+        return SliverMainAxisGroup(slivers: [header(), error]);
+      }
+    }
+    return error;
+  }
+
   Widget _buildSuccess(List<T> response) {
     final grid = SliverGrid.builder(
       gridDelegate: widget.gridDelegate ?? gridDelegate,
       itemBuilder: (context, index) {
-        if (index == response.length - 1) {
+        if (widget.loadMoreOnLastItem && index == response.length - 1) {
           _controller.onLoadMore();
         }
         return widget.itemBuilder(context, response[index], index);

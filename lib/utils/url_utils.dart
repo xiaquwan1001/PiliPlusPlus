@@ -12,11 +12,12 @@ abstract final class UrlUtils {
   static Future<String?> parseRedirectUrl(String url) async {
     String? redirectUrl;
     try {
-      final response = await Request.dio.head(
+      final response = await Request.head(
         url.endsWith('/') ? url : '$url/',
         options: Options(
           followRedirects: false,
-          validateStatus: (status) => 200 <= status! && status < 400,
+          validateStatus: (status) =>
+              status != null && 200 <= status && status < 400,
           extra: {'account': AnonymousAccount()},
         ),
       );

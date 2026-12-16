@@ -1,3 +1,4 @@
+import 'dart:async' show unawaited;
 import 'dart:typed_data';
 
 import 'package:piliplusplus/models/user/danmaku_rule.dart';
@@ -12,7 +13,9 @@ abstract final class LocalCacheKey {
       timeStamp = 'timeStamp',
       replyCacheCapacity = 'replyCacheCapacity',
       replyCacheRecency = 'replyCacheRecency',
-      replyLegacyOwner = 'replyLegacyOwner';
+      replyLegacyOwner = 'replyLegacyOwner',
+      watchProgressCapacity = 'watchProgressCapacity',
+      watchProgressRecency = 'watchProgressRecency';
 }
 
 /// 其它箱的单键常量（A3-08 收拢，纯常量替换、不改键值）。
@@ -151,22 +154,80 @@ abstract final class AccountScopedKey {
       mid > 0 && key.startsWith('${mid}_');
 }
 
-/// `GStorage.watchProgress` 的账号维度读写。
+/// `GStorage.watchProgress` 的账号维度读写 + 每账号容量上限。
 /// 播放页与下载页都必须走这里，任一处用裸 cid 就会覆盖别人的进度。
+///
+/// 容量与淘汰顺序仿 [ReplyCache]：顺序表记在 `GStorage.localCache` 的
+/// [recencyCacheKey]（尾部最近写入），上限按账号算（默认 [defaultCapacity]）。
+/// 单测可显式传 [meta] 注入元数据箱；不传时使用已打开的 `localCache` 箱，
+/// 箱未打开则退化为进程内内存记账（仍按上限淘汰，只是不跨重启持久化）。
 abstract final class WatchProgressStore {
+  /// 每个账号各自的条数上限。
+  static const int defaultCapacity = 500;
+
+  /// `GStorage.localCache` 里记录淘汰顺序的键。
+  static const String recencyCacheKey = LocalCacheKey.watchProgressRecency;
+
+  /// `GStorage.localCache` 里覆盖 [defaultCapacity] 的键（正整数才生效）。
+  static const String capacityCacheKey = LocalCacheKey.watchProgressCapacity;
+
+  static final Map<String, List<String>> _memoryRecency = {};
+
+  static int capacityOf(Object? raw) =>
+      raw is int && raw > 0 ? raw : defaultCapacity;
+
+  static Box<dynamic>? _resolveMeta(Box<int> box, Box<dynamic>? meta) {
+    if (meta != null) return meta;
+    if (Hive.isBoxOpen('localCache')) return Hive.box<dynamic>('localCache');
+    return null;
+  }
+
+  static List<String> _readRecency(Box<int> box, Box<dynamic>? meta) {
+    final raw = meta != null
+        ? meta.get(LocalCacheKey.watchProgressRecency)
+        : _memoryRecency[box.name];
+    return raw is List ? raw.whereType<String>().toList() : <String>[];
+  }
+
+  static Future<void> _saveRecency(
+    Box<int> box,
+    Box<dynamic>? meta,
+    List<String> recency,
+  ) {
+    if (meta != null) {
+      return meta.put(LocalCacheKey.watchProgressRecency, recency);
+    }
+    _memoryRecency[box.name] = recency;
+    return Future.value();
+  }
+
+  static bool _visible(String key, int mid) => mid > 0
+      ? AccountScopedKey.ownedBy(key, mid)
+      : AccountScopedKey.isLegacy(key);
+
   /// 读 [mid] 名下 [cid] 的进度。
   ///
   /// 升级前的键只有 cid（全账号共用），登录态下摊上一个 mid 就没有记录
   /// ⇒ 离线下载视频的续播位置与「已看」标记会整体归零。所以 scoped 键命中
   /// 失败时把旧键的值搬到当前 mid 名下（每对 `<mid>_<cid>` 只搬一次）；
   /// **不删旧键**，匿名态（`mid <= 0` 直接读旧键）照旧可读。
-  static int? read(Box<int> box, {required int mid, required int cid}) {
+  static int? read(
+    Box<int> box, {
+    required int mid,
+    required int cid,
+    Box<dynamic>? meta,
+  }) {
     final key = AccountScopedKey.watchProgress(mid: mid, cid: cid);
     final scoped = box.get(key);
     if (scoped != null || mid <= 0) return scoped;
     final legacy = box.get('$cid');
     if (legacy == null) return null;
     box.put(key, legacy);
+    final resolvedMeta = _resolveMeta(box, meta);
+    final recency = _readRecency(box, resolvedMeta)
+      ..remove(key)
+      ..add(key);
+    unawaited(_evict(box, resolvedMeta, mid, recency, touched: key));
     return legacy;
   }
 
@@ -175,15 +236,67 @@ abstract final class WatchProgressStore {
     required int mid,
     required int cid,
     required int progress,
-  }) => box.put(AccountScopedKey.watchProgress(mid: mid, cid: cid), progress);
+    Box<dynamic>? meta,
+  }) async {
+    final key = AccountScopedKey.watchProgress(mid: mid, cid: cid);
+    await box.put(key, progress);
+    final resolvedMeta = _resolveMeta(box, meta);
+    final recency = _readRecency(box, resolvedMeta)
+      ..remove(key)
+      ..add(key);
+    await _evict(box, resolvedMeta, mid, recency, touched: key);
+  }
 
   static Future<void> delete(
     Box<int> box, {
     required int mid,
     required Iterable<int> cids,
-  }) => box.deleteAll(
-    cids.map((cid) => AccountScopedKey.watchProgress(mid: mid, cid: cid)),
-  );
+    Box<dynamic>? meta,
+  }) async {
+    final keys = [
+      for (final cid in cids)
+        AccountScopedKey.watchProgress(mid: mid, cid: cid),
+    ];
+    await box.deleteAll(keys);
+    final resolvedMeta = _resolveMeta(box, meta);
+    final recency = _readRecency(box, resolvedMeta)
+      ..removeWhere(keys.contains);
+    await _saveRecency(box, resolvedMeta, recency);
+  }
+
+  static Future<void> _evict(
+    Box<int> box,
+    Box<dynamic>? meta,
+    int mid,
+    List<String> recency, {
+    String? touched,
+  }) async {
+    final existing = box.keys.whereType<String>().toSet();
+    recency.removeWhere((key) => !existing.contains(key));
+    // 顺序表里没有的键（旧版本写入、迁移遗留）插到本次 touch 的 key 之前：
+    // 宁可晚一轮淘汰，也不把用户既有数据当「最旧」优先删掉；同时不能把
+    // 本次刚写的进度排到它们前面（否则存量超上限时首个被删的就是新进度）。
+    final insertAt = touched == null ? recency.length : recency.indexOf(touched);
+    var cursor = insertAt < 0 ? recency.length : insertAt;
+    for (final key in existing) {
+      if (!recency.contains(key)) {
+        recency.insert(cursor, key);
+        cursor++;
+      }
+    }
+    // 上限按账号算：只淘汰本账号自己的最旧条目，别的账号与旧键不陪葬。
+    final mine = [
+      for (final key in recency)
+        if (_visible(key, mid)) key,
+    ];
+    final capacity = capacityOf(meta?.get(LocalCacheKey.watchProgressCapacity));
+    while (mine.length > capacity) {
+      final key = mine.removeAt(0);
+      recency.remove(key);
+      await box.delete(key);
+    }
+    await _saveRecency(box, meta, recency);
+  }
 }
 
 /// 「观看历史已暂停」的服务端快照（`GStorage.localCache`），一条 `bool`。

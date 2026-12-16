@@ -73,17 +73,18 @@ abstract final class SubtitleUtils {
   }
 
   static Future<Uint8List?> getSubtitle(String url) async {
-    final res = await Request.dio.get<Uint8List>(
+    final res = await Request.getBytes(
       url.http2https,
       options: Options(
-        responseType: .bytes,
         headers: Constants.baseHeaders,
         extra: {'account': const NoAccount()},
       ),
     );
     if (res.statusCode != 200) return null;
+    final data = res.data;
+    if (data is! List<int>) return null;
     return Uint8List.fromList(
-      Request.responseBytesDecoder(res.data!, res.headers.map),
+      Request.responseBytesDecoder(data, res.headers.map),
     );
   }
 }

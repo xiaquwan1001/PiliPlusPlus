@@ -90,6 +90,19 @@ bool shouldApplySuggest({
   required String currentText,
 }) => responseGen == currentGen && query == currentText;
 
+/// 搜索历史条数上限（A3-06）：只保留最新的前 [maxSearchHistoryLength] 条。
+const int maxSearchHistoryLength = 100;
+
+/// 搜索历史唯一写入口：统一截断到 [maxSearchHistoryLength] 条后落盘，
+/// 返回实际写入的列表（调用方据此同步内存列表）。
+List<String> saveSearchHistory(Iterable<String> list) {
+  final trimmed = list.length > maxSearchHistoryLength
+      ? list.take(maxSearchHistoryLength).toList()
+      : List<String>.from(list);
+  GStorage.historyWord.put(BoxKey.searchHistory, trimmed);
+  return trimmed;
+}
+
 class SSearchController extends GetxController
     with DebounceStreamMixin<String> {
   SSearchController(this.tag);
@@ -195,7 +208,7 @@ class SSearchController extends GetxController
       if (index != 0) {
         if (index != -1) historyList.removeAt(index);
         historyList.insert(0, text);
-        GStorage.historyWord.put(BoxKey.searchHistory, historyList);
+        historyList.assignAll(saveSearchHistory(historyList));
       }
     }
 
@@ -246,7 +259,7 @@ class SSearchController extends GetxController
 
   void onLongSelect(String word) {
     historyList.remove(word);
-    GStorage.historyWord.put(BoxKey.searchHistory, historyList);
+    historyList.assignAll(saveSearchHistory(historyList));
   }
 
   void onClearHistory() {

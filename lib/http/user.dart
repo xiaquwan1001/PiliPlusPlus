@@ -24,18 +24,6 @@ import 'package:dio/dio.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 
 abstract final class UserHttp {
-  // static Future<dynamic> userStat({required int mid}) async {
-  //   final res = await Request().get(
-  //     Api.userStat,
-  //     queryParameters: {'vmid': mid},
-  //   );
-  //   if (res.data['code'] == 0) {
-  //     return {'status': true, 'data': res.data['data']};
-  //   } else {
-  //     return {'status': false};
-  //   }
-  // }
-
   static Future<LoadingState<UserInfoData>> userInfo() async {
     final res = await Request().get(Api.userInfo);
     if (res.data['code'] == 0) {
@@ -215,25 +203,6 @@ abstract final class UserHttp {
       return err.markedToasted();
     }
   }
-
-  // 获取用户凭证 失效
-  // static Future thirdLogin() async {
-  //   final res = await Request().get(
-  //     'https://passport.bilibili.com/login/app/third',
-  //     queryParameters: {
-  //       'appkey': Constants.appKey,
-  //       'api': Constants.thirdApi,
-  //       'sign': Constants.thirdSign,
-  //     },
-  //   );
-  //   try {
-  //     if (res.data['code'] == 0 && res.data['data']['has_login'] == 1) {
-  //       Request().get(res.data['data']['confirm_uri']);
-  //     }
-  //   } catch (err) {
-  //     SmartDialog.showNotify(msg: '获取用户凭证: $err', notifyType: NotifyType.error);
-  //   }
-  // }
 
   // 清空稍后再看 // clean_type: null->all, 1->invalid, 2->viewed
   static Future<LoadingState<void>> toViewClear([int? cleanType]) async {

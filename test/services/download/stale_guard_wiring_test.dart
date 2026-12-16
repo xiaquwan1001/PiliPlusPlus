@@ -21,6 +21,9 @@ class _StageService extends DownloadService {
   /// 落盘阶段（`Future.wait`）里触发暂停，模拟用户在这一段点暂停。
   Future<void> Function()? onWritePhase;
 
+  /// 落盘阶段确实走到了 `updatePlayInfo`（`index.json` 停写后用它观测）。
+  bool writePhaseRan = false;
+
   int mediaFileInfoCalls = 0;
 
   @override
@@ -31,6 +34,7 @@ class _StageService extends DownloadService {
 
   @override
   Future<bool> updatePlayInfo(BiliDownloadEntryInfo entry) async {
+    writePhaseRan = true;
     final hook = onWritePhase;
     if (hook != null) await hook();
     return true;
@@ -172,7 +176,7 @@ void main() {
       );
     });
 
-    test('落盘期间被暂停：index.json 已写但不再建 DownloadManager', () async {
+    test('落盘期间被暂停：落盘阶段已走但不再建 DownloadManager', () async {
       final service = _StageService();
       final dir = Directory('${tmp.path}/c_1')..createSync();
       File('${dir.path}/entry.json').writeAsStringSync('{}');
@@ -187,9 +191,14 @@ void main() {
       await service.startDownloadForTest(e, 0);
 
       expect(
-        indexFile(e.entryDirPath).existsSync(),
+        service.writePhaseRan,
         isTrue,
         reason: '落盘已经发生，说明确实走到了第 4 处守卫',
+      );
+      expect(
+        indexFile(e.entryDirPath).existsSync(),
+        isFalse,
+        reason: 'A3-07：index.json 已停写',
       );
       expect(
         videoFile(e.entryDirPath).existsSync(),

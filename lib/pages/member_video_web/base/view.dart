@@ -100,7 +100,8 @@ abstract class BaseVideoWebState<
                       if (index == response.length - 1) {
                         controller.onLoadMore();
                       }
-                      // TODO: dimension
+                      // 空间投稿列表不返回 dimension；点卡片时由 VideoCardH 的
+                      // pushVideoH 在 cid 缺失时经 ab2cWithDimension 获取。
                       return VideoCardH(videoItem: response[index]);
                     },
                   ),

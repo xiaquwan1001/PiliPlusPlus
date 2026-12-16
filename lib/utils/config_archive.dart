@@ -379,8 +379,7 @@ abstract final class ConfigArchive {
   }
 
   static void _importSearch(List<dynamic> list) {
-    final history = List<String>.from(list);
-    GStorage.historyWord.put(BoxKey.searchHistory, history);
+    final history = saveSearchHistory(List<String>.from(list));
     // 同步刷新内存单例，避免被旧列表覆盖
     if (Get.isRegistered<BaseSearchController>()) {
       Get.find<BaseSearchController>().historyList.assignAll(history);
