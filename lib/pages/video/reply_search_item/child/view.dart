@@ -1,13 +1,9 @@
-import 'package:piliplusplus/common/widgets/flutter/refresh_indicator.dart';
-import 'package:piliplusplus/common/widgets/loading_widget/http_error.dart';
 import 'package:piliplusplus/grpc/bilibili/main/community/reply/v1.pb.dart'
     show SearchItem;
-import 'package:piliplusplus/http/loading_state.dart';
 import 'package:piliplusplus/models/common/reply/reply_search_type.dart';
+import 'package:piliplusplus/pages/common/paged_grid_page.dart';
 import 'package:piliplusplus/pages/video/reply_search_item/child/controller.dart';
 import 'package:piliplusplus/pages/video/reply_search_item/child/widgets/item.dart';
-import 'package:piliplusplus/utils/grid.dart';
-import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
 class ReplySearchChildPage extends StatefulWidget {
@@ -25,54 +21,25 @@ class ReplySearchChildPage extends StatefulWidget {
 }
 
 class _ReplySearchChildPageState extends State<ReplySearchChildPage>
-    with AutomaticKeepAliveClientMixin, GridMixin {
+    with AutomaticKeepAliveClientMixin {
   ReplySearchChildController get _controller => widget.controller;
 
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    return refreshIndicator(
-      onRefresh: _controller.onRefresh,
-      child: CustomScrollView(
-        controller: _controller.scrollController,
-        physics: const AlwaysScrollableScrollPhysics(),
-        slivers: [
-          SliverPadding(
-            padding: EdgeInsets.only(
-              top: 7,
-              bottom: MediaQuery.viewPaddingOf(context).bottom + 100,
-            ),
-            sliver: Obx(() => _buildBody(_controller.loadingState.value)),
-          ),
-        ],
+    return PagedGridPage<SearchItem>(
+      controller: _controller,
+      padding: EdgeInsets.only(
+        top: 7,
+        bottom: MediaQuery.viewPaddingOf(context).bottom + 100,
+      ),
+      scrollController: _controller.scrollController,
+      wantKeepAlive: false,
+      itemBuilder: (context, item, index) => ReplySearchItem(
+        item: item,
+        type: widget.searchType,
       ),
     );
-  }
-
-  Widget _buildBody(LoadingState<List<SearchItem>?> loadingState) {
-    return switch (loadingState) {
-      Loading() => gridSkeleton,
-      Success(:final response) =>
-        response != null && response.isNotEmpty
-            ? SliverGrid.builder(
-                gridDelegate: gridDelegate,
-                itemBuilder: (context, index) {
-                  if (index == response.length - 1) {
-                    _controller.onLoadMore();
-                  }
-                  return ReplySearchItem(
-                    item: response[index],
-                    type: widget.searchType,
-                  );
-                },
-                itemCount: response.length,
-              )
-            : HttpError(onReload: _controller.onReload),
-      Error(:final errMsg) => HttpError(
-        errMsg: errMsg,
-        onReload: _controller.onReload,
-      ),
-    };
   }
 
   @override

@@ -1,7 +1,7 @@
 import 'package:piliplusplus/http/api.dart';
-import 'package:piliplusplus/http/error_msg.dart';
 import 'package:piliplusplus/http/init.dart';
 import 'package:piliplusplus/http/loading_state.dart';
+import 'package:piliplusplus/http/response_wrap.dart';
 import 'package:piliplusplus/models_new/music/bgm_detail.dart';
 import 'package:piliplusplus/models_new/music/bgm_recommend_list.dart';
 import 'package:piliplusplus/utils/accounts.dart';
@@ -17,11 +17,7 @@ abstract final class MusicHttp {
         'relation_from': 'bgm_page',
       }),
     );
-    if (res.data['code'] == 0) {
-      return Success(MusicDetail.fromJson(res.data['data']));
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse(res, (body) => MusicDetail.fromJson(body['data']));
   }
 
   static Future<LoadingState<void>> wishUpdate(
@@ -37,11 +33,7 @@ abstract final class MusicHttp {
       },
       options: Options(contentType: Headers.formUrlEncodedContentType),
     );
-    if (res.data['code'] == 0) {
-      return const Success(null);
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse<void>(res, (_) {});
   }
 
   static Future<LoadingState<List<BgmRecommend>?>> bgmRecommend(
@@ -51,14 +43,11 @@ abstract final class MusicHttp {
       Api.bgmRecommend,
       queryParameters: {'music_id': musicId},
     );
-    if (res.data['code'] == 0) {
-      return Success(
-        (res.data['data']?['list'] as List?)
-            ?.map((i) => BgmRecommend.fromJson(i))
-            .toList(),
-      );
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse(
+      res,
+      (body) => (body['data']?['list'] as List?)
+          ?.map((i) => BgmRecommend.fromJson(i))
+          .toList(),
+    );
   }
 }

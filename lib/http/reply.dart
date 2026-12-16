@@ -3,6 +3,7 @@ import 'package:piliplusplus/http/api.dart';
 import 'package:piliplusplus/http/error_msg.dart';
 import 'package:piliplusplus/http/init.dart';
 import 'package:piliplusplus/http/loading_state.dart';
+import 'package:piliplusplus/http/response_wrap.dart';
 import 'package:piliplusplus/models_new/emote/data.dart';
 import 'package:piliplusplus/models_new/emote/package.dart';
 import 'package:piliplusplus/models_new/reply/data.dart';
@@ -50,11 +51,7 @@ abstract final class ReplyHttp {
             },
             options: null,
           );
-    if (res.data['code'] == 0) {
-      return Success(ReplyData.fromJson(res.data['data']));
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse(res, (body) => ReplyData.fromJson(body['data']));
   }
 
   static Future<LoadingState<ReplyReplyData>> replyReplyList({
@@ -76,6 +73,7 @@ abstract final class ReplyHttp {
       },
       options: !isLogin ? options : null,
     );
+    // 不迁 wrapResponse：isCheck 特例需要手写 code+message 拼接文案（见下）。
     if (res.data['code'] == 0) {
       ReplyReplyData replyData = ReplyReplyData.fromJson(res.data['data']);
       return Success(replyData);
@@ -108,11 +106,7 @@ abstract final class ReplyHttp {
       },
       options: Options(contentType: Headers.formUrlEncodedContentType),
     );
-    if (res.data['code'] == 0) {
-      return const Success(null);
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse<void>(res, (_) {});
   }
 
   // 评论点赞
@@ -133,11 +127,7 @@ abstract final class ReplyHttp {
       },
       options: Options(contentType: Headers.formUrlEncodedContentType),
     );
-    if (res.data['code'] == 0) {
-      return const Success(null);
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse<void>(res, (_) {});
   }
 
   static Future<LoadingState<List<Package>?>> getEmoteList({
@@ -150,11 +140,10 @@ abstract final class ReplyHttp {
         'web_location': '333.1245',
       },
     );
-    if (res.data['code'] == 0) {
-      return Success(EmoteModelData.fromJson(res.data['data']).packages);
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse(
+      res,
+      (body) => EmoteModelData.fromJson(body['data']).packages,
+    );
   }
 
   static Future<LoadingState<void>> replyTop({
@@ -174,11 +163,7 @@ abstract final class ReplyHttp {
       },
       options: Options(contentType: Headers.formUrlEncodedContentType),
     );
-    if (res.data['code'] == 0) {
-      return const Success(null);
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse<void>(res, (_) {});
   }
 
   static Future<LoadingState<void>> report({
@@ -205,11 +190,7 @@ abstract final class ReplyHttp {
       options: Options(contentType: Headers.formUrlEncodedContentType),
     );
 
-    if (res.data['code'] == 0) {
-      return const Success(null);
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse<void>(res, (_) {});
   }
 
   static Future<LoadingState<ReplyInteractData>> replyInteraction({
@@ -220,6 +201,7 @@ abstract final class ReplyHttp {
       Api.replyInteraction,
       queryParameters: {'oid': oid, 'type': type, 'web_location': 333.1369},
     );
+    // 不迁 wrapResponse：成功分支有 try/catch 解析降级（Error(e.toString())）。
     if (res.data['code'] == 0) {
       try {
         return Success(ReplyInteractData.fromJson(res.data['data']));
@@ -247,6 +229,7 @@ abstract final class ReplyHttp {
       },
       options: Options(contentType: Headers.formUrlEncodedContentType),
     );
+    // 不迁 wrapResponse：成功弹 action_toast、失败弹 toast 并 markedToasted()。
     if (res.data['code'] == 0) {
       if (res.data['data']?['action_toast'] case final String toast) {
         SmartDialog.showToast(toast);

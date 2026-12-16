@@ -7,6 +7,7 @@ import 'package:piliplusplus/http/constants.dart';
 import 'package:piliplusplus/http/error_msg.dart';
 import 'package:piliplusplus/http/init.dart';
 import 'package:piliplusplus/http/loading_state.dart';
+import 'package:piliplusplus/http/response_wrap.dart';
 import 'package:piliplusplus/http/reply.dart';
 import 'package:piliplusplus/models/common/dynamic/dynamics_type.dart';
 import 'package:piliplusplus/models/common/reply/reply_option_type.dart';
@@ -101,9 +102,7 @@ abstract final class DynamicsHttp {
     } else {
       final err = apiError(res.data);
       // 白名单（特例）：4101132 是「没有数据」，文案固定但保留 code。
-      return code == 4101132
-          ? Error('没有数据', code: err.code ?? code)
-          : err;
+      return code == 4101132 ? Error('没有数据', code: err.code ?? code) : err;
     }
   }
 
@@ -112,11 +111,7 @@ abstract final class DynamicsHttp {
       Api.followUp,
       queryParameters: {'up_list_more': 1, 'web_location': 333.1365},
     );
-    if (res.data['code'] == 0) {
-      return Success(FollowUpModel.fromJson(res.data['data']));
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse(res, (body) => FollowUpModel.fromJson(body['data']));
   }
 
   static Future<LoadingState<FollowUpModel>> dynUpList(String? offset) async {
@@ -128,11 +123,10 @@ abstract final class DynamicsHttp {
         'web_location': 333.1365,
       },
     );
-    if (res.data['code'] == 0) {
-      return Success(FollowUpModel.fromUpList(res.data['data']));
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse(
+      res,
+      (body) => FollowUpModel.fromUpList(body['data']),
+    );
   }
 
   static Future<LoadingState<FollowUpModel>> followings({
@@ -151,11 +145,10 @@ abstract final class DynamicsHttp {
         'order_type': orderType,
       },
     );
-    if (res.data['code'] == 0) {
-      return Success(FollowUpModel.fromFollowList(res.data['data']));
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse(
+      res,
+      (body) => FollowUpModel.fromFollowList(body['data']),
+    );
   }
 
   // 动态点赞
@@ -169,11 +162,7 @@ abstract final class DynamicsHttp {
       data: {'dyn_id_str': dynamicId, 'up': up, 'spmid': '333.1365.0.0'},
       options: Options(headers: {'referer': HttpString.dynamicShareBaseUrl}),
     );
-    if (res.data['code'] == 0) {
-      return const Success(null);
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse<void>(res, (_) {});
   }
 
   static Future<LoadingState<Map?>> createDynamic({
@@ -253,11 +242,7 @@ abstract final class DynamicsHttp {
       // 只保证「嵌套 Map 的 post 必须声明 JSON」这一源码约束。
       options: Options(contentType: Headers.jsonContentType),
     );
-    if (res.data['code'] == 0) {
-      return Success(res.data['data']);
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse<Map?>(res, (body) => body['data']);
   }
 
   //
@@ -283,6 +268,7 @@ abstract final class DynamicsHttp {
       },
       options: clearCookie ? ReplyHttp.options : null,
     );
+    // 不迁 wrapResponse：成功分支有 try/catch 解析降级与「动态详情为空」Error。
     if (res.data['code'] == 0) {
       try {
         // `data`/`item` 缺一个都不能抛 TypeError（B4-13）。
@@ -305,11 +291,7 @@ abstract final class DynamicsHttp {
       queryParameters: {'csrf': Accounts.main.csrf},
       data: {'dyn_str': dynamicId},
     );
-    if (res.data['code'] == 0) {
-      return const Success(null);
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse<void>(res, (_) {});
   }
 
   static Future<LoadingState<void>> rmTop({required Object dynamicId}) async {
@@ -318,11 +300,7 @@ abstract final class DynamicsHttp {
       queryParameters: {'csrf': Accounts.main.csrf},
       data: {'dyn_str': dynamicId},
     );
-    if (res.data['code'] == 0) {
-      return const Success(null);
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse<void>(res, (_) {});
   }
 
   static Future<LoadingState<ArticleInfoData>> articleInfo({
@@ -337,11 +315,10 @@ abstract final class DynamicsHttp {
         'gaia_source': 'main_web',
       }),
     );
-    if (res.data['code'] == 0) {
-      return Success(ArticleInfoData.fromJson(res.data['data']));
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse(
+      res,
+      (body) => ArticleInfoData.fromJson(body['data']),
+    );
   }
 
   static Future<LoadingState<ArticleViewData>> articleView({
@@ -355,11 +332,10 @@ abstract final class DynamicsHttp {
         'web_location': '333.976',
       }),
     );
-    if (res.data['code'] == 0) {
-      return Success(ArticleViewData.fromJson(res.data['data']));
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse(
+      res,
+      (body) => ArticleViewData.fromJson(body['data']),
+    );
   }
 
   static Future<LoadingState<DynamicItemModel>> opusDetail({
@@ -373,11 +349,10 @@ abstract final class DynamicsHttp {
         'id': opusId,
       }),
     );
-    if (res.data['code'] == 0) {
-      return Success(DynamicItemModel.fromOpusJson(res.data['data']));
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse(
+      res,
+      (body) => DynamicItemModel.fromOpusJson(body['data']),
+    );
   }
 
   static Future<LoadingState<VoteInfo>> voteInfo(dynamic voteId) async {
@@ -385,6 +360,7 @@ abstract final class DynamicsHttp {
       Api.voteInfo,
       queryParameters: {'vote_id': voteId},
     );
+    // 不迁 wrapResponse：成功分支还要校验 voteId 非空，否则本地 Error('无效的投票id')。
     if (res.data['code'] == 0) {
       final voteInfo = VoteInfo.fromSeparatedJson(res.data['data']);
       return voteInfo.voteId == null
@@ -418,16 +394,13 @@ abstract final class DynamicsHttp {
       data: data,
       options: Options(contentType: Headers.jsonContentType),
     );
-    if (res.data['code'] == 0) {
-      return Success(
-        VoteInfo.fromJson(
-          // 链式解包补 null-aware：投票信息缺失时给空模型，不抛 TypeError（B4-13）。
-          res.data['data']?['vote_info'] ?? const <String, dynamic>{},
-        ),
-      );
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse(
+      res,
+      (body) => VoteInfo.fromJson(
+        // 链式解包补 null-aware：投票信息缺失时给空模型，不抛 TypeError（B4-13）。
+        body['data']?['vote_info'] ?? const <String, dynamic>{},
+      ),
+    );
   }
 
   static Future<LoadingState<TopDetails?>> topicTop({
@@ -437,14 +410,10 @@ abstract final class DynamicsHttp {
       Api.topicTop,
       queryParameters: {'topic_id': topicId, 'source': 'Web'},
     );
-    if (res.data['code'] == 0) {
-      TopDetails? data = res.data['data']?['top_details'] == null
-          ? null
-          : TopDetails.fromJson(res.data['data']['top_details']);
-      return Success(data);
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse<TopDetails?>(res, (body) {
+      final data = body['data']?['top_details'];
+      return data == null ? null : TopDetails.fromJson(data);
+    });
   }
 
   static Future<LoadingState<TopicCardList?>> topicFeed({
@@ -463,16 +432,10 @@ abstract final class DynamicsHttp {
         'features': Constants.dynFeatures,
       },
     );
-    if (res.data['code'] == 0) {
-      final list = res.data['data']?['topic_card_list'];
-      if (list == null) {
-        return const Success(null);
-      } else {
-        return Success(TopicCardList.fromJson(list));
-      }
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse<TopicCardList?>(res, (body) {
+      final list = body['data']?['topic_card_list'];
+      return list == null ? null : TopicCardList.fromJson(list);
+    });
   }
 
   static Future<LoadingState<TopicCardList?>> topicFold({
@@ -483,16 +446,10 @@ abstract final class DynamicsHttp {
       Api.topicFold,
       queryParameters: {'topic_id': topicId, 'sort_by': sortBy},
     );
-    if (res.data['code'] == 0) {
-      final list = res.data['data']?['topic_card_list'];
-      if (list == null) {
-        return const Success(null);
-      } else {
-        return Success(TopicCardList.fromJson(list));
-      }
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse<TopicCardList?>(res, (body) {
+      final list = body['data']?['topic_card_list'];
+      return list == null ? null : TopicCardList.fromJson(list);
+    });
   }
 
   static Future<LoadingState<ArticleListData>> articleList({
@@ -502,11 +459,10 @@ abstract final class DynamicsHttp {
       Api.articleList,
       queryParameters: {'id': id, 'web_location': 333.1400},
     );
-    if (res.data['code'] == 0) {
-      return Success(ArticleListData.fromJson(res.data['data']));
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse(
+      res,
+      (body) => ArticleListData.fromJson(body['data']),
+    );
   }
 
   static Future<LoadingState<DynReserveData>> dynReserve({
@@ -525,11 +481,7 @@ abstract final class DynamicsHttp {
         'reserve_total': ?reserveTotal,
       },
     );
-    if (res.data['code'] == 0) {
-      return Success(DynReserveData.fromJson(res.data['data']));
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse(res, (body) => DynReserveData.fromJson(body['data']));
   }
 
   static Future<LoadingState<List<TopicItem>?>> dynTopicRcmd({
@@ -543,15 +495,12 @@ abstract final class DynamicsHttp {
         'web_location': 333.1365,
       },
     );
-    if (res.data['code'] == 0) {
-      return Success(
-        (res.data['data']?['topic_items'] as List?)
-            ?.map((e) => TopicItem.fromJson(e))
-            .toList(),
-      );
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse(
+      res,
+      (body) => (body['data']?['topic_items'] as List?)
+          ?.map((e) => TopicItem.fromJson(e))
+          .toList(),
+    );
   }
 
   static Future<LoadingState<List<OpusPicModel>?>> dynPic(dynamic id) async {
@@ -559,15 +508,12 @@ abstract final class DynamicsHttp {
       Api.dynPic,
       queryParameters: {'id': id, 'web_location': 333.1368},
     );
-    if (res.data['code'] == 0) {
-      return Success(
-        (res.data['data'] as List?)
-            ?.map((e) => OpusPicModel.fromJson(e))
-            .toList(),
-      );
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse(
+      res,
+      (body) => (body['data'] as List?)
+          ?.map((e) => OpusPicModel.fromJson(e))
+          .toList(),
+    );
   }
 
   static Future<LoadingState<List<MentionGroup>?>> dynMention({
@@ -580,11 +526,10 @@ abstract final class DynamicsHttp {
         'web_location': 333.1365,
       },
     );
-    if (res.data['code'] == 0) {
-      return Success(DynMentionData.fromJson(res.data['data']).groups);
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse(
+      res,
+      (body) => DynMentionData.fromJson(body['data']).groups,
+    );
   }
 
   static Future<LoadingState<int?>> createVote(VoteInfo voteInfo) async {
@@ -593,11 +538,7 @@ abstract final class DynamicsHttp {
       queryParameters: {'csrf': Accounts.main.csrf},
       data: {'vote_info': voteInfo.toJson()},
     );
-    if (res.data['code'] == 0) {
-      return Success(res.data['data']?['vote_id']);
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse<int?>(res, (body) => body['data']?['vote_id']);
   }
 
   static Future<LoadingState<int?>> updateVote(VoteInfo voteInfo) async {
@@ -606,11 +547,7 @@ abstract final class DynamicsHttp {
       queryParameters: {'csrf': Accounts.main.csrf},
       data: {'vote_info': voteInfo.toJson()},
     );
-    if (res.data['code'] == 0) {
-      return Success(res.data['data']?['vote_id']);
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse<int?>(res, (body) => body['data']?['vote_id']);
   }
 
   static Future<LoadingState<int?>> createReserve({
@@ -630,11 +567,7 @@ abstract final class DynamicsHttp {
       },
       options: Options(contentType: Headers.formUrlEncodedContentType),
     );
-    if (res.data['code'] == 0) {
-      return Success(res.data['data']?['sid']);
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse<int?>(res, (body) => body['data']?['sid']);
   }
 
   static Future<LoadingState<int?>> updateReserve({
@@ -656,11 +589,7 @@ abstract final class DynamicsHttp {
       },
       options: Options(contentType: Headers.formUrlEncodedContentType),
     );
-    if (res.data['code'] == 0) {
-      return Success(res.data['data']?['sid']);
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse<int?>(res, (body) => body['data']?['sid']);
   }
 
   static Future<LoadingState<ReserveInfoData>> reserveInfo({
@@ -670,11 +599,10 @@ abstract final class DynamicsHttp {
       Api.reserveInfo,
       queryParameters: {'from': 1, 'id': sid, 'web_location': 333.1365},
     );
-    if (res.data['code'] == 0) {
-      return Success(ReserveInfoData.fromJson(res.data['data']));
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse(
+      res,
+      (body) => ReserveInfoData.fromJson(body['data']),
+    );
   }
 
   static Future<LoadingState<List<FolloweeVote>?>> followeeVotes({
@@ -684,15 +612,12 @@ abstract final class DynamicsHttp {
       Api.followeeVotes,
       queryParameters: {'vote_id': voteId},
     );
-    if (res.data['code'] == 0) {
-      return Success(
-        (res.data['data']?['votes'] as List?)
-            ?.map((e) => FolloweeVote.fromJson(e))
-            .toList(),
-      );
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse(
+      res,
+      (body) => (body['data']?['votes'] as List?)
+          ?.map((e) => FolloweeVote.fromJson(e))
+          .toList(),
+    );
   }
 
   static Future<LoadingState<void>> dynPrivatePubSetting({
@@ -712,11 +637,7 @@ abstract final class DynamicsHttp {
       },
       options: Options(contentType: Headers.jsonContentType),
     );
-    if (res.data['code'] == 0) {
-      return const Success(null);
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse<void>(res, (_) {});
   }
 
   static Future<LoadingState<void>> editDyn({
@@ -790,11 +711,7 @@ abstract final class DynamicsHttp {
         extra: {Request.wbiNoReplayExtra: true},
       ),
     );
-    if (res.data['code'] == 0) {
-      return const Success(null);
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse<void>(res, (_) {});
   }
 
   static Future<LoadingState<BubbleData>> bubble({
@@ -816,11 +733,6 @@ abstract final class DynamicsHttp {
             '{"platform":"web","device":"pc","spmid":"333.40165"}',
       },
     );
-    if (res.data['code'] == 0) {
-      return Success(BubbleData.fromJson(res.data['data']));
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse(res, (body) => BubbleData.fromJson(body['data']));
   }
-
 }

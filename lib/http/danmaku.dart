@@ -1,7 +1,7 @@
 import 'package:piliplusplus/http/api.dart';
-import 'package:piliplusplus/http/error_msg.dart';
 import 'package:piliplusplus/http/init.dart';
 import 'package:piliplusplus/http/loading_state.dart';
+import 'package:piliplusplus/http/response_wrap.dart';
 import 'package:piliplusplus/models_new/danmaku/post.dart';
 import 'package:piliplusplus/utils/accounts.dart';
 import 'package:dio/dio.dart';
@@ -54,11 +54,7 @@ abstract final class DanmakuHttp {
       options: Options(contentType: Headers.formUrlEncodedContentType),
     );
 
-    if (res.data['code'] == 0) {
-      return Success(DanmakuPost.fromJson(res.data['data']));
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse(res, (body) => DanmakuPost.fromJson(body['data']));
   }
 
   static Future<LoadingState<void>> danmakuLike({
@@ -83,11 +79,7 @@ abstract final class DanmakuHttp {
       data: data,
       options: Options(contentType: Headers.formUrlEncodedContentType),
     );
-    if (res.data['code'] == 0) {
-      return const Success(null);
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse<void>(res, (_) {});
   }
 
   static Future<LoadingState<void>> danmakuReport({
@@ -117,11 +109,7 @@ abstract final class DanmakuHttp {
       options: Options(contentType: Headers.formUrlEncodedContentType),
     );
 
-    if (res.data['code'] == 0) {
-      return const Success(null);
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse<void>(res, (_) {});
 
     /// res.data['data']['block']
     /// {
@@ -150,10 +138,6 @@ abstract final class DanmakuHttp {
       data: data,
       options: Options(contentType: Headers.formUrlEncodedContentType),
     );
-    if (res.data['code'] == 0) {
-      return Success(res.data['message']);
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse(res, (body) => body['message']);
   }
 }

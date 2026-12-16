@@ -1,7 +1,7 @@
 import 'package:piliplusplus/http/api.dart';
-import 'package:piliplusplus/http/error_msg.dart';
 import 'package:piliplusplus/http/init.dart';
 import 'package:piliplusplus/http/loading_state.dart';
+import 'package:piliplusplus/http/response_wrap.dart';
 import 'package:piliplusplus/utils/accounts.dart';
 import 'package:dio/dio.dart';
 
@@ -13,11 +13,7 @@ abstract final class ValidateHttp {
       data: {'v_voucher': vVoucher},
       options: Options(contentType: Headers.formUrlEncodedContentType),
     );
-    if (res.data['code'] == 0) {
-      return Success(res.data['data']);
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse<Map?>(res, (body) => body['data']);
   }
 
   static Future<LoadingState<Map?>> gaiaVgateValidate({
@@ -36,10 +32,6 @@ abstract final class ValidateHttp {
         'validate': validate,
       },
     );
-    if (res.data['code'] == 0) {
-      return Success(res.data['data']);
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse<Map?>(res, (body) => body['data']);
   }
 }

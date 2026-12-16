@@ -2,9 +2,9 @@ import 'dart:convert';
 
 import 'package:piliplusplus/http/api.dart';
 import 'package:piliplusplus/http/constants.dart';
-import 'package:piliplusplus/http/error_msg.dart';
 import 'package:piliplusplus/http/init.dart';
 import 'package:piliplusplus/http/loading_state.dart';
+import 'package:piliplusplus/http/response_wrap.dart';
 import 'package:piliplusplus/models_new/msg/im_user_infos/datum.dart';
 import 'package:piliplusplus/models_new/msg/msg_at/data.dart';
 import 'package:piliplusplus/models_new/msg/msg_dnd/uid_setting.dart';
@@ -36,11 +36,7 @@ abstract final class MsgHttp {
         'web_location': 333.40164,
       },
     );
-    if (res.data['code'] == 0) {
-      return Success(MsgReplyData.fromJson(res.data['data']));
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse(res, (body) => MsgReplyData.fromJson(body['data']));
   }
 
   static Future<LoadingState<MsgAtData>> msgFeedAtMe({
@@ -58,11 +54,7 @@ abstract final class MsgHttp {
         'web_location': 333.40164,
       },
     );
-    if (res.data['code'] == 0) {
-      return Success(MsgAtData.fromJson(res.data['data']));
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse(res, (body) => MsgAtData.fromJson(body['data']));
   }
 
   static Future<LoadingState<MsgLikeData>> msgFeedLikeMe({
@@ -80,11 +72,7 @@ abstract final class MsgHttp {
         'web_location': 333.40164,
       },
     );
-    if (res.data['code'] == 0) {
-      return Success(MsgLikeData.fromJson(res.data['data']));
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse(res, (body) => MsgLikeData.fromJson(body['data']));
   }
 
   static Future<LoadingState<MsgLikeDetailData>> msgLikeDetail({
@@ -104,11 +92,10 @@ abstract final class MsgHttp {
         'web_location': 333.40164,
       },
     );
-    if (res.data['code'] == 0) {
-      return Success(MsgLikeDetailData.fromJson(res.data['data']));
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse(
+      res,
+      (body) => MsgLikeDetailData.fromJson(body['data']),
+    );
   }
 
   static Future<LoadingState<List<MsgSysItem>?>> msgFeedNotify({
@@ -125,15 +112,11 @@ abstract final class MsgHttp {
         'web_location': 333.40164,
       },
     );
-    if (res.data['code'] == 0) {
-      return Success(
-        (res.data['data'] as List?)
-            ?.map((e) => MsgSysItem.fromJson(e))
-            .toList(),
-      );
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse(
+      res,
+      (body) =>
+          (body['data'] as List?)?.map((e) => MsgSysItem.fromJson(e)).toList(),
+    );
   }
 
   static Future<LoadingState<void>> msgSysUpdateCursor(int cursor) async {
@@ -143,11 +126,7 @@ abstract final class MsgHttp {
       data: {'csrf': Accounts.main.csrf, 'cursor': cursor},
       options: Options(contentType: Headers.formUrlEncodedContentType),
     );
-    if (res.data['code'] == 0) {
-      return const Success(null);
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse<void>(res, (_) {});
   }
 
   static Future<LoadingState<Map>> uploadImage({
@@ -164,11 +143,7 @@ abstract final class MsgHttp {
         'csrf': Accounts.main.csrf,
       }),
     );
-    if (res.data['code'] == 0) {
-      return Success(res.data['data']);
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse<Map>(res, (body) => body['data']);
   }
 
   static Future<LoadingState<UploadBfsResData>> uploadBfs({
@@ -187,11 +162,10 @@ abstract final class MsgHttp {
       }),
       cancelToken: cancelToken,
     );
-    if (res.data['code'] == 0) {
-      return Success(UploadBfsResData.fromJson(res.data['data']));
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse(
+      res,
+      (body) => UploadBfsResData.fromJson(body['data']),
+    );
   }
 
   static Future<LoadingState<void>> removeDynamic({
@@ -204,11 +178,7 @@ abstract final class MsgHttp {
       queryParameters: {'platform': 'web', 'csrf': Accounts.main.csrf},
       data: {"dyn_id_str": dynIdStr, "dyn_type": ?dynType, "rid_str": ?ridStr},
     );
-    if (res.data['code'] == 0) {
-      return const Success(null);
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse<void>(res, (_) {});
   }
 
   static Future<LoadingState<void>> removeMsg(Object talkerId) async {
@@ -229,11 +199,7 @@ abstract final class MsgHttp {
         extra: {Request.wbiNoReplayExtra: true},
       ),
     );
-    if (res.data['code'] == 0) {
-      return const Success(null);
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse<void>(res, (_) {});
   }
 
   static Future<LoadingState<void>> delMsgfeed(int tp, dynamic id) async {
@@ -250,11 +216,7 @@ abstract final class MsgHttp {
       },
       options: Options(contentType: Headers.formUrlEncodedContentType),
     );
-    if (res.data['code'] == 0) {
-      return const Success(null);
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse<void>(res, (_) {});
   }
 
   static Future<LoadingState<void>> delSysMsg(Object id) async {
@@ -270,11 +232,7 @@ abstract final class MsgHttp {
         'mobi_app': 'android',
       },
     );
-    if (res.data['code'] == 0) {
-      return const Success(null);
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse<void>(res, (_) {});
   }
 
   // 消息标记已读
@@ -297,6 +255,7 @@ abstract final class MsgHttp {
       queryParameters: params,
       options: Options(extra: {Request.wbiNoReplayExtra: true}),
     );
+    // 不迁 wrapResponse：失败分支需要聚合 message/msg/code 的诊断文案。
     if (res.data['code'] == 0) {
       return const Success(null);
     } else {
@@ -327,11 +286,7 @@ abstract final class MsgHttp {
       },
       options: Options(contentType: Headers.formUrlEncodedContentType),
     );
-    if (res.data['code'] == 0) {
-      return const Success(null);
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse<void>(res, (_) {});
   }
 
   static Future<LoadingState<void>> setMsgDnd({
@@ -353,11 +308,7 @@ abstract final class MsgHttp {
       },
       options: Options(contentType: Headers.formUrlEncodedContentType),
     );
-    if (res.data['code'] == 0) {
-      return const Success(null);
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse<void>(res, (_) {});
   }
 
   static Future<LoadingState<void>> setPushSs({
@@ -377,11 +328,7 @@ abstract final class MsgHttp {
       },
       options: Options(contentType: Headers.formUrlEncodedContentType),
     );
-    if (res.data['code'] == 0) {
-      return const Success(null);
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse<void>(res, (_) {});
   }
 
   static Future<LoadingState<List<ImUserInfosData>?>> imUserInfos({
@@ -397,15 +344,12 @@ abstract final class MsgHttp {
         'csrf_token': csrf,
       },
     );
-    if (res.data['code'] == 0) {
-      return Success(
-        (res.data['data'] as List?)
-            ?.map((e) => ImUserInfosData.fromJson(e))
-            .toList(),
-      );
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse(
+      res,
+      (body) => (body['data'] as List?)
+          ?.map((e) => ImUserInfosData.fromJson(e))
+          .toList(),
+    );
   }
 
   static Future<LoadingState<SessionSsData>> getSessionSs({
@@ -421,11 +365,7 @@ abstract final class MsgHttp {
         'csrf_token': csrf,
       },
     );
-    if (res.data['code'] == 0) {
-      return Success(SessionSsData.fromJson(res.data['data']));
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse(res, (body) => SessionSsData.fromJson(body['data']));
   }
 
   static Future<LoadingState<List<UidSetting>?>> getMsgDnd({
@@ -442,15 +382,12 @@ abstract final class MsgHttp {
         'csrf_token': csrf,
       },
     );
-    if (res.data['code'] == 0) {
-      return Success(
-        (res.data['data']?['uid_settings'] as List?)
-            ?.map((e) => UidSetting.fromJson(e))
-            .toList(),
-      );
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse(
+      res,
+      (body) => (body['data']?['uid_settings'] as List?)
+          ?.map((e) => UidSetting.fromJson(e))
+          .toList(),
+    );
   }
 
   static Future<LoadingState<SingleUnreadData>> msgUnread() async {
@@ -463,11 +400,10 @@ abstract final class MsgHttp {
         'web_location': 333.1365,
       },
     );
-    if (res.data['code'] == 0) {
-      return Success(SingleUnreadData.fromJson(res.data['data']));
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse(
+      res,
+      (body) => SingleUnreadData.fromJson(body['data']),
+    );
   }
 
   static Future<LoadingState<MsgFeedUnreadData>> msgFeedUnread() async {
@@ -479,11 +415,10 @@ abstract final class MsgHttp {
         'web_location': 333.1365,
       },
     );
-    if (res.data['code'] == 0) {
-      return Success(MsgFeedUnreadData.fromJson(res.data['data']));
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse(
+      res,
+      (body) => MsgFeedUnreadData.fromJson(body['data']),
+    );
   }
 
   static Future<LoadingState<void>> imMsgReport({
@@ -508,10 +443,6 @@ abstract final class MsgHttp {
       },
       options: Options(contentType: Headers.formUrlEncodedContentType),
     );
-    if (res.data['code'] == 0) {
-      return const Success(null);
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse<void>(res, (_) {});
   }
 }

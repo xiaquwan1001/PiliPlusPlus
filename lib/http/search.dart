@@ -3,6 +3,7 @@ import 'package:piliplusplus/http/browser_ua.dart';
 import 'package:piliplusplus/http/error_msg.dart';
 import 'package:piliplusplus/http/init.dart';
 import 'package:piliplusplus/http/loading_state.dart';
+import 'package:piliplusplus/http/response_wrap.dart';
 import 'package:piliplusplus/models/common/search/search_type.dart';
 import 'package:piliplusplus/models/search/result.dart';
 import 'package:piliplusplus/models/search/suggest.dart';
@@ -46,6 +47,7 @@ abstract final class SearchHttp {
     );
     final resData = res.data;
     if (resData is Map) {
+      // 不迁 wrapResponse：成功分支有 try/catch 解析降级 + 非 Map 兜底 Error(null)。
       if (resData['code'] == 0) {
         try {
           return Success(
@@ -111,6 +113,7 @@ abstract final class SearchHttp {
     );
     final resData = res.data;
     if (resData is Map) {
+      // 不迁 wrapResponse：code == 0 分支内有 v_voucher 风控特例与解析 try/catch。
       if (resData['code'] == 0) {
         final Map<String, dynamic> dataData = resData['data'];
         final vVoucher = dataData['v_voucher'];
@@ -169,6 +172,7 @@ abstract final class SearchHttp {
       Api.ab2c,
       queryParameters: {'aid': ?aid, 'bvid': ?bvid},
     );
+    // 不迁 wrapResponse：返回 PageItem?（非 LoadingState），失败分支弹 toast 后返回 null。
     if (res.data['code'] == 0) {
       if (res.data['data'] case List list) {
         final index = indexForPart(part, list.length);
@@ -193,11 +197,7 @@ abstract final class SearchHttp {
       Api.pgcInfo,
       queryParameters: {'season_id': ?seasonId, 'ep_id': ?epId},
     );
-    if (res.data['code'] == 0) {
-      return Success(PgcInfoModel.fromJson(res.data['result']));
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse(res, (body) => PgcInfoModel.fromJson(body['result']));
   }
 
   static Future<LoadingState<PgcInfoModel>> pugvInfo({
@@ -208,11 +208,7 @@ abstract final class SearchHttp {
       Api.pugvInfo,
       queryParameters: {'season_id': ?seasonId, 'ep_id': ?epId},
     );
-    if (res.data['code'] == 0) {
-      return Success(PgcInfoModel.fromJson(res.data['data']));
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse(res, (body) => PgcInfoModel.fromJson(body['data']));
   }
 
   static Future<LoadingState<SearchTrendingData>> searchTrending({
@@ -223,13 +219,10 @@ abstract final class SearchHttp {
       Api.searchTrending,
       queryParameters: {'limit': limit},
     );
-    if (res.data['code'] == 0) {
-      return Success(
-        SearchTrendingData.fromJson(res.data['data'], needsTop: needsTop),
-      );
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse(
+      res,
+      (body) => SearchTrendingData.fromJson(body['data'], needsTop: needsTop),
+    );
   }
 
   static Future<LoadingState<SearchRcmdData>> searchRecommend() async {
@@ -246,11 +239,7 @@ abstract final class SearchHttp {
         'from': 2,
       },
     );
-    if (res.data['code'] == 0) {
-      return Success(SearchRcmdData.fromJson(res.data['data']));
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse(res, (body) => SearchRcmdData.fromJson(body['data']));
   }
 
   static Future<LoadingState<TopicPubSearchData>> topicPubSearch({
@@ -267,10 +256,9 @@ abstract final class SearchHttp {
         'web_location': 333.1365,
       },
     );
-    if (res.data['code'] == 0) {
-      return Success(TopicPubSearchData.fromJson(res.data['data']));
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse(
+      res,
+      (body) => TopicPubSearchData.fromJson(body['data']),
+    );
   }
 }

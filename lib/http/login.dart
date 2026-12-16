@@ -5,6 +5,7 @@ import 'package:piliplusplus/http/api.dart';
 import 'package:piliplusplus/http/error_msg.dart';
 import 'package:piliplusplus/http/init.dart';
 import 'package:piliplusplus/http/loading_state.dart';
+import 'package:piliplusplus/http/response_wrap.dart';
 import 'package:piliplusplus/models/login/captcha_config.dart';
 import 'package:piliplusplus/models_new/login_devices/data.dart';
 import 'package:piliplusplus/utils/accounts.dart';
@@ -64,6 +65,7 @@ abstract final class LoginHttp {
     AppSign.appSign(params);
     final res = await Request().post(Api.getTVCode, queryParameters: params);
 
+    // 不迁 wrapResponse：成功分支有 try/catch 解析降级（Error('$e\n\n$s')）。
     if (res.data['code'] == 0) {
       try {
         final Map<String, dynamic> data = res.data['data'];
@@ -80,6 +82,7 @@ abstract final class LoginHttp {
     final params = {'auth_code': authCode, 'local_id': '0'};
     AppSign.appSign(params);
     final res = await Request().post(Api.qrcodePoll, queryParameters: params);
+    // 不迁 wrapResponse：返回裸 Map 交由登录流程判定 status，非 LoadingState。
     return {
       'status': res.data['code'] == 0,
       'code': res.data['code'],
@@ -92,6 +95,7 @@ abstract final class LoginHttp {
   static Future getWebKey() async {
     final res = await Request().get(Api.getWebKey);
     //data: {'disable_rcmd': 0, 'local_id': LoginUtils.generateBuvid()});
+    // 不迁 wrapResponse：返回裸 Map（status/data/msg），非 LoadingState。
     if (res.data['code'] == 0) {
       return {'status': true, 'data': res.data['data']};
     } else {
@@ -144,6 +148,7 @@ abstract final class LoginHttp {
       ),
     );
 
+    // 不迁 wrapResponse：返回裸 Map，且成功判定额外要求 recaptcha_url 为空串。
     if (res.data['code'] == 0 && res.data['data']['recaptcha_url'] == "") {
       return {'status': true, 'data': res.data['data']};
     } else {
@@ -215,6 +220,7 @@ abstract final class LoginHttp {
       ),
     );
 
+    // 不迁 wrapResponse：返回裸 Map（登录结果），非 LoadingState。
     if (res.data['code'] == 0) {
       return {
         'status': true,
@@ -281,6 +287,7 @@ abstract final class LoginHttp {
       ),
     );
 
+    // 不迁 wrapResponse：返回裸 Map（登录结果），非 LoadingState。
     if (res.data['code'] == 0) {
       return {'status': true, 'data': res.data['data']};
     } else {
@@ -299,6 +306,7 @@ abstract final class LoginHttp {
       Api.safeCenterGetInfo,
       queryParameters: {'tmp_code': tmpCode},
     );
+    // 不迁 wrapResponse：返回裸 Map，非 LoadingState。
     if (res.data['code'] == 0) {
       return {'status': true, 'data': res.data['data']};
     } else {
@@ -333,6 +341,7 @@ abstract final class LoginHttp {
   static Future preCapture() async {
     final res = await Request().post(Api.preCapture);
 
+    // 不迁 wrapResponse：返回裸 Map，非 LoadingState。
     if (res.data['code'] == 0) {
       return {'status': true, 'data': res.data['data']};
     } else {
@@ -374,6 +383,7 @@ abstract final class LoginHttp {
       ),
     );
 
+    // 不迁 wrapResponse：返回裸 Map，非 LoadingState。
     if (res.data['code'] == 0) {
       return {'status': true, 'data': res.data['data']};
     } else {
@@ -414,6 +424,7 @@ abstract final class LoginHttp {
       ),
     );
 
+    // 不迁 wrapResponse：返回裸 Map，非 LoadingState。
     if (res.data['code'] == 0) {
       return {'status': true, 'data': res.data['data']};
     } else {
@@ -456,6 +467,7 @@ abstract final class LoginHttp {
       ),
     );
 
+    // 不迁 wrapResponse：返回裸 Map，非 LoadingState。
     if (res.data['code'] == 0) {
       return {'status': true, 'data': res.data['data']};
     } else {
@@ -477,11 +489,7 @@ abstract final class LoginHttp {
         extra: {'account': account},
       ),
     );
-    if (res.data['code'] == 0) {
-      return const Success(null);
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse<void>(res, (_) {});
   }
 
   static Future<LoadingState<LoginDevicesData>> loginDevices() async {
@@ -499,10 +507,9 @@ abstract final class LoginHttp {
     };
     AppSign.appSign(params);
     final res = await Request().get(Api.loginDevices, queryParameters: params);
-    if (res.data['code'] == 0) {
-      return Success(LoginDevicesData.fromJson(res.data['data']));
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse(
+      res,
+      (body) => LoginDevicesData.fromJson(body['data']),
+    );
   }
 }

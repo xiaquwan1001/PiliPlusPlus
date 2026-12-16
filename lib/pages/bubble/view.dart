@@ -1,14 +1,12 @@
 import 'package:piliplusplus/common/widgets/flutter/list_tile.dart';
-import 'package:piliplusplus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:piliplusplus/common/widgets/keep_alive_wrapper.dart';
-import 'package:piliplusplus/common/widgets/loading_widget/http_error.dart';
 import 'package:piliplusplus/common/widgets/loading_widget/loading_widget.dart';
 import 'package:piliplusplus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:piliplusplus/common/widgets/scroll_physics.dart' show tabBarView;
-import 'package:piliplusplus/http/loading_state.dart';
 import 'package:piliplusplus/models_new/bubble/dyn_list.dart';
 import 'package:piliplusplus/pages/article/view.dart';
 import 'package:piliplusplus/pages/bubble/controller.dart';
+import 'package:piliplusplus/pages/common/paged_grid_page.dart';
 import 'package:piliplusplus/utils/extension/scroll_controller_ext.dart';
 import 'package:piliplusplus/utils/grid.dart';
 import 'package:collection/collection.dart';
@@ -54,19 +52,33 @@ class _BubblePageState extends State<BubblePage>
   Widget build(BuildContext context) {
     super.build(context);
     final padding = MediaQuery.viewPaddingOf(context);
-    Widget child = refreshIndicator(
-      onRefresh: _controller.onRefresh,
-      child: CustomScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        controller: _controller.scrollController,
-        slivers: [
-          SliverPadding(
-            padding: EdgeInsets.only(bottom: padding.bottom + 100),
-            sliver: Obx(
-              () => _buildBody(_controller.loadingState.value),
-            ),
+    Widget child = PagedGridPage<DynList>(
+      controller: _controller,
+      padding: EdgeInsets.only(bottom: padding.bottom + 100),
+      gridDelegate: gridDelegate,
+      skeleton: const SliverFillRemaining(child: m3eLoading),
+      scrollController: _controller.scrollController,
+      wantKeepAlive: false,
+      itemBuilder: (context, item, index) => Material(
+        type: .transparency,
+        child: ListTile(
+          safeArea: false,
+          visualDensity: .standard,
+          // PageUtils.pushDynFromId(id: item.dynId);
+          onTap: () =>
+              ArticlePage.toArticlePage(id: item.dynId!, type: .opus),
+          title: Text(
+            item.title!,
+            maxLines: 1,
+            overflow: .ellipsis,
           ),
-        ],
+          trailing: item.meta?.timeText == null
+              ? null
+              : Text(
+                  item.meta!.timeText!,
+                  style: const TextStyle(fontSize: 13),
+                ),
+        ),
       ),
     );
     if (widget.categoryId != null) {
@@ -183,53 +195,6 @@ class _BubblePageState extends State<BubblePage>
     mainAxisExtent: 56,
     maxCrossAxisExtent: 2 * Grid.smallCardWidth,
   );
-
-  Widget _buildBody(LoadingState<List<DynList>?> loadingState) {
-    switch (loadingState) {
-      case Loading():
-        return const SliverFillRemaining(child: m3eLoading);
-      case Success(:final response):
-        if (response != null && response.isNotEmpty) {
-          return SliverGrid.builder(
-            gridDelegate: gridDelegate,
-            itemBuilder: (context, index) {
-              if (index == response.length - 1) {
-                _controller.onLoadMore();
-              }
-              final item = response[index];
-              return Material(
-                type: .transparency,
-                child: ListTile(
-                  safeArea: false,
-                  visualDensity: .standard,
-                  // PageUtils.pushDynFromId(id: item.dynId);
-                  onTap: () =>
-                      ArticlePage.toArticlePage(id: item.dynId!, type: .opus),
-                  title: Text(
-                    item.title!,
-                    maxLines: 1,
-                    overflow: .ellipsis,
-                  ),
-                  trailing: item.meta?.timeText == null
-                      ? null
-                      : Text(
-                          item.meta!.timeText!,
-                          style: const TextStyle(fontSize: 13),
-                        ),
-                ),
-              );
-            },
-            itemCount: response.length,
-          );
-        }
-        return HttpError(onReload: _controller.onReload);
-      case Error(:final errMsg):
-        return HttpError(
-          errMsg: errMsg,
-          onReload: _controller.onReload,
-        );
-    }
-  }
 
   @override
   bool get wantKeepAlive => widget.categoryId != null;

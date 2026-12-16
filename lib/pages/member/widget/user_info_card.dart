@@ -45,6 +45,9 @@ import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
+part 'header_indicator.dart';
+part 'user_info_parts.dart';
+
 class UserInfoCard extends StatelessWidget {
   const UserInfoCard({
     super.key,
@@ -398,42 +401,6 @@ class UserInfoCard extends StatelessWidget {
     );
   }
 
-  Widget _buildBanWidget(ColorScheme colorScheme, bool isLight) {
-    return Container(
-      width: .infinity,
-      decoration: BoxDecoration(
-        borderRadius: const .all(.circular(6)),
-        color: isLight ? colorScheme.errorContainer : colorScheme.error,
-      ),
-      margin: const .only(left: 20, top: 8, right: 20),
-      padding: const .symmetric(horizontal: 8, vertical: 4),
-      child: Text.rich(
-        TextSpan(
-          children: [
-            WidgetSpan(
-              alignment: .middle,
-              child: Icon(
-                Icons.info,
-                size: 17,
-                color: isLight
-                    ? colorScheme.onErrorContainer
-                    : colorScheme.onError,
-              ),
-            ),
-            TextSpan(
-              text: ' 该账号封禁中',
-              style: TextStyle(
-                color: isLight
-                    ? colorScheme.onErrorContainer
-                    : colorScheme.onError,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   Column _buildRight(ColorScheme colorScheme) => Column(
     spacing: 5,
     mainAxisSize: .min,
@@ -554,37 +521,6 @@ class UserInfoCard extends StatelessWidget {
       ),
     ],
   );
-
-  Widget _buildAvatar(ColorScheme scheme) {
-    final pendant = card.pendant?.image;
-    Widget child = PendantAvatar(
-      card.face,
-      size: kAvatarSize,
-      pendentOffset: 12,
-      badgeSize: 20,
-      officialType: card.officialVerify?.type,
-      vipStatus: card.vip?.status,
-      pendantImage: pendant,
-      roomId: live?.liveStatus == 1 ? live!.roomid : null,
-      onTap: () => PageUtils.imageView(
-        tag: hashCode.toString(),
-        imgList: [SourceModel(url: card.face.http2https)],
-      ),
-    );
-    if (pendant == null || pendant.isEmpty) {
-      child = DecoratedBox(
-        decoration: BoxDecoration(
-          border: .all(width: 2, color: scheme.surface),
-          shape: .circle,
-        ),
-        child: Padding(padding: const .all(2), child: child),
-      );
-    }
-    return fromHero(
-      tag: '${card.face}$hashCode',
-      child: child,
-    );
-  }
 
   Column _buildV(
     BuildContext context,
@@ -999,162 +935,4 @@ class UserInfoCard extends StatelessWidget {
       child: child,
     );
   }
-}
-
-class HeaderIndicator extends StatefulWidget {
-  const HeaderIndicator({
-    super.key,
-    required this.length,
-    required this.pageController,
-  });
-
-  final int length;
-  final PageController pageController;
-
-  @override
-  State<HeaderIndicator> createState() => _HeaderIndicatorState();
-}
-
-class _HeaderIndicatorState extends State<HeaderIndicator> {
-  late double _progress;
-
-  @override
-  void initState() {
-    super.initState();
-    _updateProgress();
-    widget.pageController.addListener(_listener);
-  }
-
-  void _listener() {
-    _updateProgress();
-    setState(() {});
-  }
-
-  void _updateProgress() {
-    _progress = ((widget.pageController.page ?? 0) + 1) / widget.length;
-  }
-
-  @override
-  void dispose() {
-    widget.pageController.removeListener(_listener);
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return LinearProgressIndicator(
-      // ignore: deprecated_member_use
-      year2023: true,
-      minHeight: 3.5,
-      backgroundColor: const Color(0xA09E9E9E),
-      value: _progress,
-    );
-  }
-}
-
-class HeaderTitle extends StatefulWidget {
-  const HeaderTitle({
-    super.key,
-    required this.images,
-    required this.pageController,
-  });
-
-  final List<TopImage> images;
-  final PageController pageController;
-
-  @override
-  State<HeaderTitle> createState() => _HeaderTitleState();
-}
-
-class _HeaderTitleState extends State<HeaderTitle> {
-  late int _index;
-
-  @override
-  void initState() {
-    super.initState();
-    _updateIndex();
-    widget.pageController.addListener(_listener);
-  }
-
-  void _listener() {
-    _updateIndex();
-    setState(() {});
-  }
-
-  void _updateIndex() {
-    _index = widget.pageController.page?.round() ?? 0;
-  }
-
-  @override
-  void dispose() {
-    widget.pageController.removeListener(_listener);
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final title = widget.images[_index].title;
-    if (title == null) return const SizedBox.shrink();
-    return _headerTitle(title);
-  }
-}
-
-Widget _headerTitle(TopTitle title) {
-  try {
-    return Column(
-      crossAxisAlignment: .end,
-      children: [
-        Text(
-          title.title!,
-          maxLines: 1,
-          overflow: .ellipsis,
-          style: const TextStyle(fontSize: 12, color: Colors.white),
-        ),
-        if (title.subTitle?.isNotEmpty ?? false)
-          Text(
-            title.subTitle!,
-            style: TextStyle(
-              fontSize: 12,
-              fontFamily: Assets.digitalNum,
-              color: title.subTitleColorFormat?.colors?.isNotEmpty == true
-                  ? ColourUtils.parseMedalColor(
-                      title.subTitleColorFormat!.colors!.last,
-                    )
-                  : Colors.white,
-            ),
-          ),
-      ],
-    );
-  } catch (e, s) {
-    if (kDebugMode) {
-      Utils.reportError(e, s);
-    }
-    return const SizedBox.shrink();
-  }
-}
-
-Widget _headerWrapper(Widget child) {
-  return IgnorePointer(
-    child: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 125),
-      child: DecoratedBox(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: .centerLeft,
-            end: .centerRight,
-            colors: [
-              Colors.transparent,
-              Colors.black12,
-              Colors.black38,
-              Colors.black45,
-            ],
-          ),
-        ),
-        child: Padding(
-          padding: const .only(left: 15, right: 5, bottom: 2),
-          child: child,
-        ),
-      ),
-    ),
-  );
 }
