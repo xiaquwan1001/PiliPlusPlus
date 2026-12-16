@@ -6,12 +6,12 @@ class LoadingWidget extends StatelessWidget {
   const LoadingWidget({
     super.key,
     this.msg = 'loading...',
-    required this.progress,
+    this.progress,
   });
 
   ///loading msg
   final String msg;
-  final RxDouble progress;
+  final RxDouble? progress;
 
   @override
   Widget build(BuildContext context) {
@@ -28,14 +28,20 @@ class LoadingWidget extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           //loading animation
-          Obx(
-            () => Arc(
-              size: 40,
-              color: onSurfaceVariant,
+          if (progress case final progress?)
+            Obx(
+              () => Arc(
+                size: 40,
+                color: onSurfaceVariant,
+                strokeWidth: 3,
+                progress: progress.value,
+              ),
+            )
+          else
+            CircularProgressIndicator(
               strokeWidth: 3,
-              progress: progress.value,
+              valueColor: AlwaysStoppedAnimation(onSurfaceVariant),
             ),
-          ),
           //msg
           Text(msg, style: TextStyle(color: onSurfaceVariant)),
         ],

@@ -4,6 +4,7 @@ import 'package:piliplusplus/http/member.dart';
 import 'package:piliplusplus/http/msg.dart';
 import 'package:piliplusplus/models/dynamics/result.dart';
 import 'package:piliplusplus/pages/common/common_list_controller.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 
 class MemberDynamicsController
@@ -11,6 +12,9 @@ class MemberDynamicsController
   MemberDynamicsController(this.mid);
   int mid;
   String offset = '';
+
+  /// 退出页面/卸载时取消在飞的分页请求（A4-F4）。
+  final CancelToken _cancelToken = CancelToken();
 
   @override
   void onInit() {
@@ -46,7 +50,15 @@ class MemberDynamicsController
       MemberHttp.memberDynamic(
         offset: offset,
         mid: mid,
+        cancelToken: _cancelToken,
       );
+
+  @override
+  void onClose() {
+    beginReqGen();
+    _cancelToken.cancel();
+    super.onClose();
+  }
 
   Future<void> onRemove(dynamic dynamicId) async {
     final res = await MsgHttp.removeDynamic(dynIdStr: dynamicId);

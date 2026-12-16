@@ -57,7 +57,7 @@ abstract final class DanmakuHttp {
     if (res.data['code'] == 0) {
       return Success(DanmakuPost.fromJson(res.data['data']));
     } else {
-      return Error(res.data['message'], code: res.data['code']);
+      return apiError(res.data);
     }
   }
 
@@ -86,7 +86,7 @@ abstract final class DanmakuHttp {
     if (res.data['code'] == 0) {
       return const Success(null);
     } else {
-      return Error(res.data['message'], code: res.data['code']);
+      return apiError(res.data);
     }
   }
 
@@ -142,34 +142,6 @@ abstract final class DanmakuHttp {
     final data = {
       'dmid': id,
       'cid': cid,
-      'type': 1,
-      'csrf': Accounts.main.csrf,
-    };
-    final res = await Request().post(
-      Api.danmakuRecall,
-      data: data,
-      options: Options(contentType: Headers.formUrlEncodedContentType),
-    );
-    if (res.data['code'] == 0) {
-      return Success(res.data['message']);
-    } else {
-      return apiError(res.data);
-    }
-  }
-
-  static Future<LoadingState<String?>> danmakuEditState({
-    required int oid,
-    required Iterable<int> ids,
-    required int state,
-  }) async {
-    /// 0: 取消删除
-    /// 1：删除弹幕
-    /// 2：弹幕保护
-    /// 3：取消保护
-    final data = {
-      'dmids': ids.join(','),
-      'oid': oid,
-      'state': state,
       'type': 1,
       'csrf': Accounts.main.csrf,
     };

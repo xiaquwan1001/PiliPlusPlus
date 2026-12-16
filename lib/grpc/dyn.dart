@@ -2,9 +2,6 @@ import 'package:piliplusplus/grpc/bilibili/app/dynamic/v1.pb.dart'
     show DynRedReq, TabOffset, DynRedReply;
 import 'package:piliplusplus/grpc/bilibili/app/dynamic/v2.pb.dart'
     show
-        OpusType,
-        OpusDetailReq,
-        OpusDetailResp,
         LikeListReq,
         LikeListReply,
         RepostListReq,
@@ -39,20 +36,6 @@ abstract final class DynGrpc {
       DynRedReply.fromBuffer,
     );
     return res.dataOrNull?.dynRedItem.count.toInt();
-  }
-
-  static Future<LoadingState<OpusDetailResp>> opusDetail({
-    OpusType? opusType,
-    required int oid,
-  }) {
-    return GrpcReq.request(
-      GrpcUrl.opusDetail,
-      OpusDetailReq(
-        opusType: opusType,
-        oid: Int64(oid),
-      ),
-      OpusDetailResp.fromBuffer,
-    );
   }
 
   static Future<LoadingState<LikeListReply>> likeList({

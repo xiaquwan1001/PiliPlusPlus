@@ -1,12 +1,13 @@
 import 'package:piliplusplus/grpc/url.dart';
 import 'package:piliplusplus/http/api.dart';
-import 'package:piliplusplus/http/constants.dart';
 import 'package:piliplusplus/models/common/account_type.dart';
 
 abstract final class ApiType {
-  // gRPC 的 path 是完整 URL（GrpcReq.request 用 HttpString.appBaseUrl + GrpcUrl.*），
-  // 因此这里按完整 URL 登记；未登记的 gRPC 路径仍回落 main。
-  static const Map<AccountType, Set<String>> apiTypeSet = {
+  // gRPC 的 path 是完整 URL（`GrpcUrl.full(GrpcUrl.*)`，`GrpcReq.request` 按同一 base
+  // 拼接），因此这里按完整 URL 登记；未登记的 gRPC 路径回落 main（显式名单见
+  // [grpcMainFallback]，`test/http/api_type_gate_test.dart` 门禁校验登记完整）。
+  // `GrpcUrl.full(...)` 不是常量表达式，因此本表是 `final` 而非 `const`。
+  static final Map<AccountType, Set<String>> apiTypeSet = {
     AccountType.heartbeat: {
       Api.videoIntro,
       Api.replyList,
@@ -48,35 +49,35 @@ abstract final class ApiType {
       Api.getLiveInfoByUser,
 
       // gRPC：评论 / 动态 / 私信 / 空间
-      HttpString.appBaseUrl + GrpcUrl.mainList,
-      HttpString.appBaseUrl + GrpcUrl.detailList,
-      HttpString.appBaseUrl + GrpcUrl.foldList,
-      HttpString.appBaseUrl + GrpcUrl.dialogList,
-      HttpString.appBaseUrl + GrpcUrl.searchItem,
-      HttpString.appBaseUrl + GrpcUrl.translateReply,
-      HttpString.appBaseUrl + GrpcUrl.dynRed,
-      HttpString.appBaseUrl + GrpcUrl.opusDetail,
-      HttpString.appBaseUrl + GrpcUrl.opusSpaceFlow,
-      HttpString.appBaseUrl + GrpcUrl.likeList,
-      HttpString.appBaseUrl + GrpcUrl.repostList,
-      HttpString.appBaseUrl + GrpcUrl.sendMsg,
-      HttpString.appBaseUrl + GrpcUrl.shareList,
-      HttpString.appBaseUrl + GrpcUrl.sessionMain,
-      HttpString.appBaseUrl + GrpcUrl.sessionSecondary,
-      HttpString.appBaseUrl + GrpcUrl.clearUnread,
-      HttpString.appBaseUrl + GrpcUrl.sessionUpdate,
-      HttpString.appBaseUrl + GrpcUrl.pinSession,
-      HttpString.appBaseUrl + GrpcUrl.unpinSession,
-      HttpString.appBaseUrl + GrpcUrl.deleteSessionList,
-      HttpString.appBaseUrl + GrpcUrl.getImSettings,
-      HttpString.appBaseUrl + GrpcUrl.setImSettings,
-      HttpString.appBaseUrl + GrpcUrl.keywordBlockingList,
-      HttpString.appBaseUrl + GrpcUrl.keywordBlockingAdd,
-      HttpString.appBaseUrl + GrpcUrl.keywordBlockingDelete,
-      HttpString.appBaseUrl + GrpcUrl.syncFetchSessionMsgs,
-      HttpString.appBaseUrl + GrpcUrl.getTotalUnread,
-      HttpString.appBaseUrl + GrpcUrl.sessionDetail,
-      HttpString.appBaseUrl + GrpcUrl.searchArchive,
+      GrpcUrl.full(GrpcUrl.mainList),
+      GrpcUrl.full(GrpcUrl.detailList),
+      GrpcUrl.full(GrpcUrl.foldList),
+      GrpcUrl.full(GrpcUrl.dialogList),
+      GrpcUrl.full(GrpcUrl.searchItem),
+      GrpcUrl.full(GrpcUrl.translateReply),
+      GrpcUrl.full(GrpcUrl.dynRed),
+      GrpcUrl.full(GrpcUrl.opusDetail),
+      GrpcUrl.full(GrpcUrl.opusSpaceFlow),
+      GrpcUrl.full(GrpcUrl.likeList),
+      GrpcUrl.full(GrpcUrl.repostList),
+      GrpcUrl.full(GrpcUrl.sendMsg),
+      GrpcUrl.full(GrpcUrl.shareList),
+      GrpcUrl.full(GrpcUrl.sessionMain),
+      GrpcUrl.full(GrpcUrl.sessionSecondary),
+      GrpcUrl.full(GrpcUrl.clearUnread),
+      GrpcUrl.full(GrpcUrl.sessionUpdate),
+      GrpcUrl.full(GrpcUrl.pinSession),
+      GrpcUrl.full(GrpcUrl.unpinSession),
+      GrpcUrl.full(GrpcUrl.deleteSessionList),
+      GrpcUrl.full(GrpcUrl.getImSettings),
+      GrpcUrl.full(GrpcUrl.setImSettings),
+      GrpcUrl.full(GrpcUrl.keywordBlockingList),
+      GrpcUrl.full(GrpcUrl.keywordBlockingAdd),
+      GrpcUrl.full(GrpcUrl.keywordBlockingDelete),
+      GrpcUrl.full(GrpcUrl.syncFetchSessionMsgs),
+      GrpcUrl.full(GrpcUrl.getTotalUnread),
+      GrpcUrl.full(GrpcUrl.sessionDetail),
+      GrpcUrl.full(GrpcUrl.searchArchive),
 
       // Api.memberInfo,
       // Api.bgmDetail,
@@ -143,11 +144,21 @@ abstract final class ApiType {
       Api.videoshot,
 
       // gRPC：弹幕段 / 播放
-      HttpString.appBaseUrl + GrpcUrl.dmSegMobile,
-      HttpString.appBaseUrl + GrpcUrl.dmView,
-      HttpString.appBaseUrl + GrpcUrl.view,
-      HttpString.appBaseUrl + GrpcUrl.audioPlayUrl,
+      GrpcUrl.full(GrpcUrl.dmSegMobile),
+      GrpcUrl.full(GrpcUrl.dmView),
+      GrpcUrl.full(GrpcUrl.view),
+      GrpcUrl.full(GrpcUrl.audioPlayUrl),
     },
+  };
+
+  /// 不随账号分组、显式回落 `main` 的 gRPC RPC（未列入 [apiTypeSet]）。
+  /// 每条都必须对应 `GrpcUrl` 的一个 RPC 常量；新增 RPC 要么进 [apiTypeSet]，
+  /// 要么在此显式登记（见 `test/http/api_type_gate_test.dart`）。
+  static const Set<String> grpcMainFallback = {
+    GrpcUrl.audioPlayList,
+    GrpcUrl.audioThumbUp,
+    GrpcUrl.audioTripleLike,
+    GrpcUrl.audioCoinAdd,
   };
 
   static const loginApi = {

@@ -121,7 +121,7 @@ class _BlackListPageState extends State<BlackListPage>
       SmartDialog.showToast(e.toString());
       return;
     }
-    _blackListController.blackMids.add(intMid);
+    _blackListController.blockMid(intMid);
     SmartDialog.showToast('屏蔽成功');
     setState(() {});
   }
@@ -158,8 +158,7 @@ class _BlackListPageState extends State<BlackListPage>
       onExport: () =>
           Utils.jsonEncoder.convert(_blackListController.blackMids.toList()),
       onImport: (json) {
-        final mids = Set<int>.from(json);
-        _blackListController.blackMids.addAll(mids);
+        _blackListController.blockMids(Set<int>.from(json));
         setState(() {});
       },
     );
@@ -214,8 +213,9 @@ class _BlackListPageState extends State<BlackListPage>
                         context: context,
                         title: const Text('确定移除该用户？'),
                         onConfirm: () {
-                          _blackListController.blackMids.remove(mid);
-                          setState(() {});
+                          if (_blackListController.unblockMid(mid)) {
+                            setState(() {});
+                          }
                         },
                       ),
                       height: 1,
@@ -284,7 +284,9 @@ class _BlackListPageState extends State<BlackListPage>
                           item.mid,
                         );
                         if (mounted && removed) {
-                          if (_blackListController.blackMids.remove(item.mid)) {
+                          final mid = item.mid;
+                          if (mid != null &&
+                              _blackListController.unblockMid(mid)) {
                             setState(() {});
                           }
                         }

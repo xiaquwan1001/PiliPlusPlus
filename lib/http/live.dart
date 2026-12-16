@@ -499,23 +499,6 @@ abstract final class LiveHttp {
     }
   }
 
-  static Future<LoadingState<void>> liveSetSilent({
-    required String type,
-    required int level,
-  }) async {
-    final csrf = Accounts.main.csrf;
-    final res = await Request().post(
-      Api.liveSetSilent,
-      data: {'type': type, 'level': level, 'csrf': csrf, 'csrf_token': csrf},
-      options: Options(contentType: Headers.formUrlEncodedContentType),
-    );
-    if (res.data['code'] == 0) {
-      return const Success(null);
-    } else {
-      return apiError(res.data);
-    }
-  }
-
   static Future<LoadingState<void>> addShieldKeyword({
     required String keyword,
   }) async {

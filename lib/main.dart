@@ -5,6 +5,7 @@ import 'package:piliplusplus/common/constants.dart';
 import 'package:piliplusplus/common/widgets/back_detector.dart';
 import 'package:piliplusplus/common/widgets/scale_app.dart';
 import 'package:piliplusplus/common/widgets/custom_toast.dart';
+import 'package:piliplusplus/common/widgets/loading_widget.dart';
 import 'package:piliplusplus/common/widgets/route_aware_mixin.dart';
 import 'package:piliplusplus/common/widgets/scroll_behavior.dart';
 import 'package:piliplusplus/http/init.dart';
@@ -489,7 +490,7 @@ class MyApp extends StatelessWidget {
       defaultTransition: Pref.pageTransition,
       builder: FlutterSmartDialog.init(
         toastBuilder: CustomToast.new,
-        loadingBuilder: LoadingWidget.new,
+        loadingBuilder: (msg) => LoadingWidget(msg: msg),
         notifyStyle: const FlutterSmartNotifyStyle(
           warningBuilder: NotifyWarning.new,
         ),

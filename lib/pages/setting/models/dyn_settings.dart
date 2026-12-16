@@ -3,7 +3,7 @@ import 'package:piliplusplus/models/common/dynamic/dynamic_badge_mode.dart';
 import 'package:piliplusplus/models/common/dynamic/dynamics_type.dart';
 import 'package:piliplusplus/models/common/dynamic/up_panel_position.dart';
 import 'package:piliplusplus/models/dynamics/result.dart'
-    show DynamicsDataModel, ItemModulesModel;
+    show DynamicsDataModel;
 import 'package:piliplusplus/pages/main/controller.dart';
 import 'package:piliplusplus/pages/setting/models/model.dart';
 import 'package:piliplusplus/utils/storage.dart';
@@ -71,12 +71,11 @@ List<SettingsModel> get dynSettings => [
       onTap: _showDynDialog,
     ),
   ),
-  SwitchModel(
+  const SwitchModel(
     title: '显示动态警告/争议信息',
-    leading: const Icon(Icons.warning_amber_rounded),
+    leading: Icon(Icons.warning_amber_rounded),
     setKey: SettingBoxKey.showDynDispute,
     defaultVal: false,
-    onChanged: (val) => ItemModulesModel.showDynDispute = val,
   ),
   getBanWordModel(
     title: '动态关键词过滤',
@@ -93,12 +92,11 @@ List<SettingsModel> get dynSettings => [
     setKey: SettingBoxKey.enableCreateDynAntifraud,
     defaultVal: false,
   ),
-  SwitchModel(
+  const SwitchModel(
     title: '屏蔽带货动态',
-    leading: const Icon(CustomIcons.shopping_bag_not_interested),
+    leading: Icon(CustomIcons.shopping_bag_not_interested),
     setKey: SettingBoxKey.antiGoodsDyn,
     defaultVal: false,
-    onChanged: (value) => DynamicsDataModel.antiGoodsDyn = value,
   ),
   const SwitchModel(
     title: '动态/专栏详情页展示底部操作栏',
@@ -115,13 +113,12 @@ List<SettingsModel> get dynSettings => [
         .put(SettingBoxKey.defaultDynamicType, value.index)
         .whenComplete(setState),
   ),
-  SwitchModel(
+  const SwitchModel(
     title: '显示动态互动内容',
     subtitle: '开启后则在动态卡片底部显示互动内容（如关注的人点赞、热评等）',
-    leading: const Icon(Icons.quickreply_outlined),
+    leading: Icon(Icons.quickreply_outlined),
     setKey: SettingBoxKey.showDynInteraction,
     defaultVal: true,
-    onChanged: (val) => ItemModulesModel.showDynInteraction = val,
   ),
 ];
 

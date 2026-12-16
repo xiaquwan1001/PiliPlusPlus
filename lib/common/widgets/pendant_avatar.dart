@@ -35,7 +35,7 @@ class PendantAvatar extends StatelessWidget {
            ? .institution
            : .none;
 
-  static bool showDecorate = Pref.showDecorate;
+  static bool get showDecorate => Pref.showDecorate;
 
   final BadgeType badgeType;
   final String? url;

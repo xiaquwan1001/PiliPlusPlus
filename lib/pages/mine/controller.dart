@@ -23,6 +23,7 @@ import 'package:piliplusplus/utils/accounts/account.dart';
 import 'package:piliplusplus/utils/extension/scroll_controller_ext.dart';
 import 'package:piliplusplus/utils/pref_writes.dart';
 import 'package:piliplusplus/utils/storage.dart';
+import 'package:piliplusplus/utils/storage_key.dart';
 import 'package:piliplusplus/utils/storage_pref.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
@@ -130,7 +131,7 @@ class MineController extends GetxController with AccountMixin {
       if (response.isLogin == true) {
         userInfo.value = response;
         if (response != Pref.userInfoCache) {
-          GStorage.userInfo.put('userInfoCache', response);
+          UserInfoCache.save(GStorage.userInfo, response);
         }
         accountService
           ..face.value = response.face!

@@ -1,8 +1,15 @@
 import 'package:piliplusplus/models/common/video/cdn_type.dart';
+import 'package:piliplusplus/utils/storage.dart';
+import 'package:piliplusplus/utils/storage_key.dart';
 import 'package:piliplusplus/utils/video_utils.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'fake_box.dart';
+
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  late FakeBox<dynamic> setting;
   const cosov =
       'https://upos-sz-mirrorcosov.bilivideo.com/upgcxcode/01/video.m4s'
       '?os=cosovbv&upsig=cosov-signature';
@@ -11,9 +18,15 @@ void main() {
       '?os=akam&upsig=akamai-signature&hdnts=exp%3D123~hmac%3Dabc&x=one%2btwo';
   const mcdn = 'https://example.mcdn.bilivideo.cn:4483/v1/resource/video.m4s';
 
+  setUpAll(() {
+    setting = FakeBox<dynamic>('setting');
+    GStorage.setting = setting;
+  });
+
   setUp(() {
-    VideoUtils.cdnService = CDNService.akamai;
-    VideoUtils.disableAudioCDN = false;
+    setting.data.clear();
+    setting.data[SettingBoxKey.CDNService] = CDNService.akamai.name;
+    setting.data[SettingBoxKey.disableAudioCDN] = false;
   });
 
   test('Akamai selects its signed backup without changing any bytes', () {
@@ -38,7 +51,7 @@ void main() {
   });
 
   test('disabled audio CDN still keeps the original audio mirror', () {
-    VideoUtils.disableAudioCDN = true;
+    setting.data[SettingBoxKey.disableAudioCDN] = true;
     expect(VideoUtils.getCdnUrl([cosov, akamai], isAudio: true), cosov);
     expect(VideoUtils.getCdnUrl([cosov, akamai]), akamai);
   });

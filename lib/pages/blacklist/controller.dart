@@ -15,7 +15,25 @@ import 'package:material_ui/material_ui.dart';
 class BlackListController
     extends CommonListController<BlackListData, BlackListItem> {
   int? _total;
-  final blackMids = GlobalData().blackMids;
+
+  Set<int> get blackMids => GlobalData().blackMids;
+
+  /// 本地黑名单增删立即落盘（A3-03）：走 `Pref` 薄出口（同步
+  /// `GlobalData().blackMids`），不再等页面 `onClose` 才写一次。
+  void blockMid(int mid) => Pref.setBlackMid(mid);
+
+  /// 移除并返回是否确有该条（视图据此决定是否 `setState`）。
+  bool unblockMid(int mid) {
+    if (!blackMids.contains(mid)) return false;
+    Pref.removeBlackMid(mid);
+    return true;
+  }
+
+  void blockMids(Iterable<int> mids) {
+    final merged = {...blackMids, ...mids};
+    if (merged.length == blackMids.length) return;
+    Pref.blackMids = merged;
+  }
 
   @override
   void onInit() {

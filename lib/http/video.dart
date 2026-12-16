@@ -30,6 +30,7 @@ import 'package:piliplusplus/models_new/video/video_relation/data.dart';
 import 'package:piliplusplus/models_new/video/video_shot/data.dart';
 import 'package:piliplusplus/utils/accounts.dart';
 import 'package:piliplusplus/utils/app_sign.dart';
+import 'package:piliplusplus/utils/extension/iterable_ext.dart';
 import 'package:piliplusplus/utils/extension/string_ext.dart';
 import 'package:piliplusplus/utils/global_data.dart';
 import 'package:piliplusplus/utils/id_utils.dart';
@@ -580,8 +581,11 @@ abstract final class VideoHttp {
     );
     if (res.data is! String && res.data['code'] == 0) {
       return const Success(null);
+    } else if (res.data is String) {
+      // 白名单（非服务端码）：异常 body 原样展示。
+      return Error(res.data);
     } else {
-      return Error(res.data is String ? res.data : res.data['message']);
+      return apiError(res.data);
     }
   }
 

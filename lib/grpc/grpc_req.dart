@@ -129,6 +129,8 @@ abstract final class GrpcReq {
     GeneratedMessage request,
     T Function(Uint8List) grpcParser, {
     bool isolate = false,
+    // 旁路形参仅保留；账号路由由 `utils/accounts/api_type.dart` 的路径登记 +
+    // `account_mgr.dart` 按 path 命中承担，调用方不传。
     Account? account,
     AccountType? accountType,
   }) async {

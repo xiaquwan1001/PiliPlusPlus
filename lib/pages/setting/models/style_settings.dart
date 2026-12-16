@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:piliplusplus/common/widgets/custom_toast.dart';
 import 'package:piliplusplus/common/widgets/emote_tooltip.dart'
     show enableEmoteTooltip;
-import 'package:piliplusplus/common/widgets/pendant_avatar.dart';
 import 'package:piliplusplus/models/common/theme/theme_type.dart';
 import 'package:piliplusplus/pages/setting/models/model.dart';
 import 'package:piliplusplus/pages/setting/pages/style_dialogs.dart';
@@ -130,12 +129,11 @@ List<SettingsModel> get styleSettings => [
     defaultVal: true,
     onChanged: (value) => GlobalData().showMedal = value,
   ),
-  SwitchModel(
+  const SwitchModel(
     title: '展示头像/评论/动态装饰',
-    leading: const Icon(MdiIcons.stickerCircleOutline),
+    leading: Icon(MdiIcons.stickerCircleOutline),
     setKey: SettingBoxKey.showDecorate,
     defaultVal: true,
-    onChanged: (value) => PendantAvatar.showDecorate = value,
   ),
   SwitchModel(
     title: '点击表情显示 Tooltip',

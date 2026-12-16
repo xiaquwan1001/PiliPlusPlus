@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:piliplusplus/common/widgets/app_toast.dart';
 import 'package:piliplusplus/http/api.dart';
 import 'package:piliplusplus/http/constants.dart';
+import 'package:piliplusplus/http/error_msg.dart';
 import 'package:piliplusplus/models/common/account_type.dart';
 import 'package:piliplusplus/utils/accounts.dart';
 import 'package:piliplusplus/utils/accounts/account.dart';
@@ -148,7 +149,13 @@ class AccountManager extends Interceptor {
       return handler.next(err);
     }
 
-    if (options.method != 'POST') toast(err);
+    if (options.method != 'POST') {
+      // 标记已弹过提示（A4-F3）：`Request.dioErrorResponse` 把它写进伪 Response，
+      // `apiError` 再带出 `Error.alreadyToasted`，页面侧 `res.toast()` 不重复弹。
+      if (toast(err)) {
+        options.extra[errorToastedKey] = true;
+      }
+    }
 
     if (err.response case final res?) {
       if (_boundRequestAccount(options) case final account?) {
@@ -168,7 +175,9 @@ class AccountManager extends Interceptor {
     return handler.next(err);
   }
 
-  static void toast(DioException err) {
+  /// 弹一次传输层错误提示，返回「是否真的发起了投递」（被跳过 / 取消时为 false），
+  /// 供调用方标记请求已提示过（A4-F3）。
+  static bool toast(DioException err) {
     const skipShow = [
       'heartbeat',
       'history/report',
@@ -186,11 +195,17 @@ class AccountManager extends Interceptor {
     if (skipShow.any(url.contains) ||
         (url.contains('skipSegments') && err.requestOptions.method == 'GET')) {
       // skip
-    } else {
-      // 启动早期 `SmartDialog` 还没建好 Overlay（`contextToast` 是 late 字段），
-      // 直接 showToast 会抛 LateInitializationError 并丢掉提示 —— 交给守卫延迟投递。
-      dioError(err).then((res) => AppToast.showWhenReady(res + url));
+      return false;
     }
+    // 取消是调用方主动行为（退出页面 / 换请求），不是失败，不提示（A4-F4）。
+    // `EmptyCsrfError` 复用 cancel 类型做本地拒发，必须保留它的「登录已失效」提示。
+    if (err.type == DioExceptionType.cancel && err.error is! EmptyCsrfError) {
+      return false;
+    }
+    // 启动早期 `SmartDialog` 还没建好 Overlay（`contextToast` 是 late 字段），
+    // 直接 showToast 会抛 LateInitializationError 并丢掉提示 —— 交给守卫延迟投递。
+    dioError(err).then((res) => AppToast.showWhenReady(res + url));
+    return true;
   }
 
   static Future<void> _saveCookies(Account account, Response response) async {

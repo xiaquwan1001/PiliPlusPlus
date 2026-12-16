@@ -42,9 +42,12 @@ class _DanmakuBlockPageState extends State<DanmakuBlockPage> {
 
   @override
   void dispose() {
-    final ruleFilter = RuleFilter.fromRuleTypeEntries(_controller.rules);
+    final ruleFilter = DanmakuRuleStore.saveSynced(
+      GStorage.localCache,
+      incoming: RuleFilter.fromRuleTypeEntries(_controller.rules),
+      removedUids: _controller.removedUids,
+    );
     plPlayerController.filters = ruleFilter;
-    GStorage.localCache.put(LocalCacheKey.danmakuFilterRules, ruleFilter);
     super.dispose();
   }
 

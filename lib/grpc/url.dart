@@ -1,4 +1,9 @@
+import 'package:piliplusplus/http/constants.dart';
+
 abstract final class GrpcUrl {
+  /// gRPC 请求的完整 URL（`GrpcReq.request` 打的 base + path）。
+  static String full(String url) => HttpString.appBaseUrl + url;
+
   // static const playerOnline =
   //     '/bilibili.app.playeronline.v1.PlayerOnline/PlayerOnline';
   // static const popular = '/bilibili.app.show.v1.Popular/Index';

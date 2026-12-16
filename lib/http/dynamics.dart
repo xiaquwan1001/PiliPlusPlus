@@ -19,7 +19,6 @@ import 'package:piliplusplus/models_new/article/article_view/data.dart';
 import 'package:piliplusplus/models_new/bubble/data.dart';
 import 'package:piliplusplus/models_new/dynamic/dyn_mention/data.dart';
 import 'package:piliplusplus/models_new/dynamic/dyn_mention/group.dart';
-import 'package:piliplusplus/models_new/dynamic/dyn_reaction/data.dart';
 import 'package:piliplusplus/models_new/dynamic/dyn_reserve/data.dart';
 import 'package:piliplusplus/models_new/dynamic/dyn_reserve_info/data.dart';
 import 'package:piliplusplus/models_new/dynamic/dyn_topic_feed/topic_card_list.dart';
@@ -100,7 +99,11 @@ abstract final class DynamicsHttp {
         return Error('$e\n\n$s');
       }
     } else {
-      return Error(code == 4101132 ? '没有数据' : res.data['message']);
+      final err = apiError(res.data);
+      // 白名单（特例）：4101132 是「没有数据」，文案固定但保留 code。
+      return code == 4101132
+          ? Error('没有数据', code: err.code ?? code)
+          : err;
     }
   }
 
@@ -154,29 +157,6 @@ abstract final class DynamicsHttp {
       return apiError(res.data);
     }
   }
-
-  // 动态点赞
-  // static Future likeDynamic({
-  //   required String? dynamicId,
-  //   required int? up,
-  // }) async {
-  //   final res = await Request().post(
-  //     Api.likeDynamic,
-  //     queryParameters: {
-  //       'dynamic_id': dynamicId,
-  //       'up': up,
-  //       'csrf': Accounts.main.csrf,
-  //     },
-  //   );
-  //   if (res.data['code'] == 0) {
-  //     return {
-  //       'status': true,
-  //       'data': res.data['data'],
-  //     };
-  //   } else {
-  //     return {'status': false, 'msg': res.data['message']};
-  //   }
-  // }
 
   // 动态点赞
   static Future<LoadingState<void>> thumbDynamic({
@@ -843,18 +823,4 @@ abstract final class DynamicsHttp {
     }
   }
 
-  static Future<LoadingState<DynReactionData>> dynReaction({
-    required Object id,
-    String? offset,
-  }) async {
-    final res = await Request().get(
-      Api.dynReaction,
-      queryParameters: {'id': id, 'offset': ?offset, 'web_location': 333.1369},
-    );
-    if (res.data['code'] == 0) {
-      return Success(DynReactionData.fromJson(res.data['data']));
-    } else {
-      return apiError(res.data);
-    }
-  }
 }

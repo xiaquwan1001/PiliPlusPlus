@@ -21,6 +21,7 @@ import 'package:piliplusplus/utils/extension/theme_ext.dart';
 import 'package:piliplusplus/utils/page_utils.dart';
 import 'package:piliplusplus/utils/platform_utils.dart';
 import 'package:piliplusplus/utils/storage.dart';
+import 'package:piliplusplus/utils/storage_key.dart';
 import 'package:piliplusplus/utils/storage_pref.dart';
 import 'package:piliplusplus/utils/utils.dart';
 import 'package:dio/dio.dart';
@@ -103,7 +104,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
                   UserInfoData userInfo = Pref.userInfoCache!
                     ..uname = data.name
                     ..face = data.face;
-                  GStorage.userInfo.put('userInfoCache', userInfo);
+                  UserInfoCache.save(GStorage.userInfo, userInfo);
                 } catch (_) {}
                 try {
                   Get.find<MineController>().userInfo
@@ -380,7 +381,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
               try {
                 UserInfoData userInfo = Pref.userInfoCache!
                   ..uname = _textController.text;
-                GStorage.userInfo.put('userInfoCache', userInfo);
+                UserInfoCache.save(GStorage.userInfo, userInfo);
               } catch (_) {}
               try {
                 Get.find<MineController>().userInfo

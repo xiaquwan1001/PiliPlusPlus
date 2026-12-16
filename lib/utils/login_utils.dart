@@ -7,6 +7,8 @@ import 'package:piliplusplus/main.dart' show webViewEnvironment;
 import 'package:piliplusplus/services/account_service.dart';
 import 'package:piliplusplus/utils/accounts.dart';
 import 'package:piliplusplus/utils/accounts/account.dart';
+import 'package:piliplusplus/utils/cache_keys.dart';
+import 'package:piliplusplus/utils/global_data.dart';
 import 'package:piliplusplus/utils/linux_cookie_manager.dart';
 import 'package:piliplusplus/utils/request_utils.dart';
 import 'package:piliplusplus/utils/storage.dart';
@@ -60,7 +62,7 @@ abstract final class LoginUtils {
 
         SmartDialog.showToast('main登录成功');
         if (response != Pref.userInfoCache) {
-          await GStorage.userInfo.put('userInfoCache', response);
+          await UserInfoCache.save(GStorage.userInfo, response);
         }
       }
     } else {
@@ -82,6 +84,7 @@ abstract final class LoginUtils {
     Get.find<AccountService>()
       ..face.value = ''
       ..isLogin.value = false;
+    GlobalData().resetForAccountSwitch();
 
     return Future.wait([
       if (Platform.isLinux)
@@ -90,7 +93,7 @@ abstract final class LoginUtils {
         web.CookieManager.instance(
           webViewEnvironment: webViewEnvironment,
         ).deleteAllCookies(),
-      GStorage.userInfo.delete('userInfoCache'),
+      UserInfoCache.clear(GStorage.userInfo),
     ]);
   }
 

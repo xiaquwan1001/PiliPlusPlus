@@ -38,9 +38,7 @@ const List<String> _expectedMarkedSites = [
   'lib/http/live.dart|Api.sendLiveMsg',
   'lib/http/live.dart|Api.liveLikeReport',
   'lib/http/dynamics.dart|Api.editDyn',
-  'lib/http/msg.dart|HttpString.tUrl + Api.createTextDynamic',
   'lib/http/msg.dart|HttpString.tUrl + Api.removeMsg',
-  'lib/http/msg.dart|HttpString.tUrl + Api.setTop',
   'lib/http/msg.dart|Api.ackSessionMsg',
 ];
 

@@ -16,6 +16,7 @@ import 'package:piliplusplus/utils/global_data.dart';
 import 'package:piliplusplus/utils/login_utils.dart';
 import 'package:piliplusplus/utils/storage_pref.dart';
 import 'package:piliplusplus/utils/utils.dart';
+import 'package:piliplusplus/utils/video_utils.dart';
 import 'package:piliplusplus/utils/wbi_sign.dart';
 import 'package:brotli/brotli.dart';
 import 'package:dio/dio.dart';
@@ -30,6 +31,10 @@ class Request {
 
   static final Request _instance = Request._internal();
   static late AccountManager accountManager;
+
+  /// 是否启用 HTTP/2 只在 `Request` 构造时读一次（适配器类型固定为
+  /// `Http2Adapter`）：设置项的「启用HTTP/2」带 `needReboot: true`，重启后生效。
+  /// 代理配置改走 [_resetAdaptersForNetworkChange] 热重建连接池，不受此约束。
   static final _enableHttp2 = Pref.enableHttp2;
   static late final Dio dio;
   static Dio? _http11Dio;
@@ -173,16 +178,13 @@ class Request {
   }) => debugMode || prefAllow;
 
   static (IOHttpClientAdapter, ConnectionManager?) _createPool() {
-    final bool enableSystemProxy;
-    late final String systemProxyHost;
-    late final int? systemProxyPort;
-    if (Pref.enableSystemProxy) {
-      systemProxyHost = Pref.systemProxyHost;
-      systemProxyPort = int.tryParse(Pref.systemProxyPort);
-      enableSystemProxy = systemProxyPort != null && systemProxyHost.isNotEmpty;
-    } else {
-      enableSystemProxy = false;
-    }
+    // 与 mpv `--http-proxy` 同一口径：host 归一化 + 端口 1..65535 校验；
+    // 非法配置返回 null ⇒ 直连（不把 `http://http://...` 或越界端口拼进代理）。
+    final proxy = VideoUtils.resolveProxyConfig(
+      enabled: Pref.enableSystemProxy,
+      rawHost: Pref.systemProxyHost,
+      rawPort: Pref.systemProxyPort,
+    );
 
     final trustBadCertificate = trustAnyCertificate(
       debugMode: kDebugMode,
@@ -193,8 +195,8 @@ class Request {
         ..idleTimeout = const Duration(seconds: 15)
         ..autoUncompress =
             false // Http2Adapter没有自动解压, 统一行为
-        ..findProxy = enableSystemProxy
-            ? ((_) => 'PROXY $systemProxyHost:$systemProxyPort')
+        ..findProxy = proxy != null
+            ? ((_) => 'PROXY ${proxy.host}:${proxy.port}')
             : null
         ..badCertificateCallback = trustBadCertificate
             ? (_, _, _) => true
@@ -204,12 +206,12 @@ class Request {
     final connectionManager = _enableHttp2
         ? ConnectionManager(
             idleTimeout: const Duration(seconds: 15),
-            onClientCreate: enableSystemProxy
+            onClientCreate: proxy != null
                 ? (_, config) => config
                     ..proxy = Uri(
                       scheme: 'http',
-                      host: systemProxyHost,
-                      port: systemProxyPort,
+                      host: proxy.host,
+                      port: proxy.port,
                     )
                     ..onBadCertificate = trustBadCertificate
                         ? (_) => true
@@ -223,9 +225,10 @@ class Request {
   }
 
   @pragma('vm:notify-debugger-on-exception')
-  /// 连通性变化时重建连接池并广播恢复信号。
+  /// 重建连接池并广播恢复信号：连通性变化时由 [startNetworkWatch] 触发，
+  /// 设置页改代理（host/port/开关）确认后也直接调用以生效。
   ///
-  /// 只由 [startNetworkWatch] 调用：`Request` 的构造在**纯 Dart 测试里也会发生**，
+  /// 只由 [startNetworkWatch] / 设置页调用：`Request` 的构造在**纯 Dart 测试里也会发生**，
   /// 而 `Connectivity().onConnectivityChanged` 依赖 `ServicesBinding`（平台
   /// EventChannel），在未初始化 binding 的测试中会抛
   /// `Binding has not yet been initialized`（Batch3 集成时真实打红过 gate int）。
@@ -256,6 +259,9 @@ class Request {
       } else {
         dio.httpClientAdapter = h11;
         old.close();
+        // http11Dio 未开启 HTTP/2 时就是 dio 本身；仍显式同步一次，
+        // 保证「设置页改代理 → 立即生效」覆盖绕过 Request 的直连出口。
+        _http11Dio?.httpClientAdapter = h11;
       }
     } catch (_) {}
   }
@@ -360,11 +366,17 @@ class Request {
   /// DioException → 伪 Response：保留服务端 body/headers，保留 body 内的 int
   /// `code`（如 HTTP 4xx JSON 中的 -352/-412），无效时回填 -1，并通过
   /// `extra['dioErrorType']` 保留可区分的错误类型（cancel 等）。
+  ///
+  /// `extra[errorToastedKey]`（全局拦截器 / `Request.post` 已弹过提示）与 cancel
+  /// 类型另写进伪 Response 的 body：[apiError] 据此带出 `Error.alreadyToasted` /
+  /// `Error.cancelled`，页面侧 `res.toast()` 不再重复提示（A4-F3/A4-F4）。
   @visibleForTesting
   static Future<Response> dioErrorResponse(DioException e) async {
     final options = e.requestOptions.copyWith(
       extra: {...e.requestOptions.extra, 'dioErrorType': e.type.name},
     );
+    final toastShown = options.extra[errorToastedKey] == true;
+    final cancelled = e.type == DioExceptionType.cancel;
     // 429/5xx 等 HTTP 状态码优先给风控/限流文案，其余回退到 dio 错误类型文案。
     final message =
         errorMessage(e.response?.statusCode) ??
@@ -378,12 +390,16 @@ class Request {
         ...raw,
         'code': code,
         if (!raw.containsKey('message')) 'message': message,
+        if (toastShown) errorToastedKey: true,
+        if (cancelled) errorCancelledKey: true,
       };
     } else {
       data = {
         'code': code,
         'message': message,
         if (raw != null && raw != '') 'data': raw,
+        if (toastShown) errorToastedKey: true,
+        if (cancelled) errorCancelledKey: true,
       };
     }
     return Response(
@@ -520,7 +536,11 @@ class Request {
           ),
         );
       } on DioException catch (e) {
-        AccountManager.toast(e);
+        // POST 不进 `AccountManager.onError` 的 toast 分支（那边只给非 POST 弹），
+        // 由出口弹一次并记下已提示标记，供 `dioErrorResponse` → `apiError` 传递。
+        if (AccountManager.toast(e)) {
+          e.requestOptions.extra[errorToastedKey] = true;
+        }
         return dioErrorResponse(e);
       }
     }

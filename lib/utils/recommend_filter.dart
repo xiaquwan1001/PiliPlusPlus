@@ -3,11 +3,11 @@ import 'package:piliplusplus/utils/regex_utils.dart';
 import 'package:piliplusplus/utils/storage_pref.dart';
 
 abstract final class RecommendFilter {
-  static int minDurationForRcmd = Pref.minDurationForRcmd;
-  static int minPlayForRcmd = Pref.minPlayForRcmd;
-  static int minLikeRatioForRecommend = Pref.minLikeRatioForRecommend;
-  static bool exemptFilterForFollowed = Pref.exemptFilterForFollowed;
-  static bool applyFilterToRelatedVideos = Pref.applyFilterToRelatedVideos;
+  static int get minDurationForRcmd => Pref.minDurationForRcmd;
+  static int get minPlayForRcmd => Pref.minPlayForRcmd;
+  static int get minLikeRatioForRecommend => Pref.minLikeRatioForRecommend;
+  static bool get exemptFilterForFollowed => Pref.exemptFilterForFollowed;
+  static bool get applyFilterToRelatedVideos => Pref.applyFilterToRelatedVideos;
   static RegExp rcmdRegExp = buildFilterRegExp(
     Pref.banWordForRecommend,
   );

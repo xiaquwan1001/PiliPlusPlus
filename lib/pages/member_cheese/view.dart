@@ -1,10 +1,7 @@
-import 'package:piliplusplus/common/widgets/flutter/refresh_indicator.dart';
-import 'package:piliplusplus/common/widgets/loading_widget/http_error.dart';
-import 'package:piliplusplus/http/loading_state.dart';
 import 'package:piliplusplus/models_new/space/space_cheese/item.dart';
+import 'package:piliplusplus/pages/common/paged_grid_page.dart';
 import 'package:piliplusplus/pages/member_cheese/controller.dart';
 import 'package:piliplusplus/pages/member_cheese/widgets/item.dart';
-import 'package:piliplusplus/utils/grid.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -22,8 +19,7 @@ class MemberCheese extends StatefulWidget {
   State<MemberCheese> createState() => _MemberCheeseState();
 }
 
-class _MemberCheeseState extends State<MemberCheese>
-    with AutomaticKeepAliveClientMixin, GridMixin {
+class _MemberCheeseState extends State<MemberCheese> {
   late final MemberCheeseController _controller;
 
   @override
@@ -37,48 +33,14 @@ class _MemberCheeseState extends State<MemberCheese>
 
   @override
   Widget build(BuildContext context) {
-    super.build(context);
-    return refreshIndicator(
+    return PagedGridPage<SpaceCheeseItem>(
+      controller: _controller,
+      padding: EdgeInsets.only(
+        top: 7,
+        bottom: MediaQuery.viewPaddingOf(context).bottom + 100,
+      ),
       isClampingScrollPhysics: true,
-      onRefresh: _controller.onRefresh,
-      child: CustomScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        slivers: [
-          SliverPadding(
-            padding: EdgeInsets.only(
-              top: 7,
-              bottom: MediaQuery.viewPaddingOf(context).bottom + 100,
-            ),
-            sliver: Obx(() => _buildBody(_controller.loadingState.value)),
-          ),
-        ],
-      ),
+      itemBuilder: (context, item, index) => MemberCheeseItem(item: item),
     );
-  }
-
-  @override
-  bool get wantKeepAlive => true;
-
-  Widget _buildBody(LoadingState<List<SpaceCheeseItem>?> loadingState) {
-    return switch (loadingState) {
-      Loading() => gridSkeleton,
-      Success(:final response) =>
-        response != null && response.isNotEmpty
-            ? SliverGrid.builder(
-                gridDelegate: gridDelegate,
-                itemBuilder: (context, index) {
-                  if (index == response.length - 1) {
-                    _controller.onLoadMore();
-                  }
-                  return MemberCheeseItem(item: response[index]);
-                },
-                itemCount: response.length,
-              )
-            : HttpError(onReload: _controller.onReload),
-      Error(:final errMsg) => HttpError(
-        errMsg: errMsg,
-        onReload: _controller.onReload,
-      ),
-    };
   }
 }

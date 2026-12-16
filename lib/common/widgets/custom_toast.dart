@@ -31,39 +31,6 @@ class CustomToast extends StatelessWidget {
   }
 }
 
-class LoadingWidget extends StatelessWidget {
-  const LoadingWidget(this.msg, {super.key});
-
-  ///loading msg
-  final String msg;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final onSurfaceVariant = theme.colorScheme.onSurfaceVariant;
-    return Container(
-      padding: const .symmetric(horizontal: 30, vertical: 20),
-      decoration: BoxDecoration(
-        color: theme.dialogTheme.backgroundColor,
-        borderRadius: const .all(.circular(15)),
-      ),
-      child: Column(
-        spacing: 20,
-        mainAxisSize: .min,
-        children: [
-          //loading animation
-          CircularProgressIndicator(
-            strokeWidth: 3,
-            valueColor: AlwaysStoppedAnimation(onSurfaceVariant),
-          ),
-          //msg
-          Text(msg, style: TextStyle(color: onSurfaceVariant)),
-        ],
-      ),
-    );
-  }
-}
-
 class NotifyWarning extends StatelessWidget {
   const NotifyWarning(this.msg, {super.key});
 

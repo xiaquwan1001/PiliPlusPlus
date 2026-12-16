@@ -9,7 +9,7 @@ class ReplyReplyData {
   Upper? upper;
   List<ReplyItemModel>? replies;
   ReplyRoot? root;
-  ReplyControl? control;
+  ReplyInputControl? control;
 
   ReplyReplyData({
     this.page,
@@ -34,6 +34,6 @@ class ReplyReplyData {
         : ReplyRoot.fromJson(json['root'] as Map<String, dynamic>),
     control: json['control'] == null
         ? null
-        : ReplyControl.fromJson(json['control'] as Map<String, dynamic>),
+        : ReplyInputControl.fromJson(json['control'] as Map<String, dynamic>),
   );
 }

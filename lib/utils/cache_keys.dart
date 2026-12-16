@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import 'package:piliplusplus/models/user/danmaku_rule.dart';
+import 'package:piliplusplus/models/user/info.dart';
 import 'package:hive_ce/hive.dart';
 
 abstract final class LocalCacheKey {
@@ -7,7 +9,112 @@ abstract final class LocalCacheKey {
       blackMids = 'blackMids',
       danmakuFilterRules = 'danmakuFilterRules',
       mixinKey = 'mixinKey',
-      timeStamp = 'timeStamp';
+      timeStamp = 'timeStamp',
+      replyCacheCapacity = 'replyCacheCapacity',
+      replyCacheRecency = 'replyCacheRecency',
+      replyLegacyOwner = 'replyLegacyOwner';
+}
+
+/// 其它箱的单键常量（A3-08 收拢，纯常量替换、不改键值）。
+///
+/// [LocalCacheKey] 只管 `GStorage.localCache`；这两键分别落在 `userInfo` /
+/// `historyWord` 箱，集中放这里避免裸字面量漂移。
+abstract final class BoxKey {
+  /// `GStorage.userInfo`：当前 main 账号快照（只经 [UserInfoCache] 读写）。
+  static const String userInfoCache = 'userInfoCache';
+
+  /// `GStorage.historyWord`：搜索历史列表。
+  static const String searchHistory = 'cacheList';
+}
+
+/// `GStorage.userInfo` 唯一键（当前 main 账号的用户信息快照）的读写薄层。
+///
+/// 写侧记录快照自身的 `mid`；读侧按当前账号 `mid` 校验，不匹配（切号/登录
+/// 校验失败窗口）一律当作没有缓存，不把上一账号的 uname/face/VIP 读出来。
+abstract final class UserInfoCache {
+  static const String cacheKey = BoxKey.userInfoCache;
+
+  /// [mid] 名下的快照；匿名（`mid <= 0`）或快照属于别的账号返回 null。
+  static UserInfoData? read(Box<UserInfoData> box, {required int mid}) {
+    if (mid <= 0) return null;
+    final cached = box.get(cacheKey);
+    return cached?.mid == mid ? cached : null;
+  }
+
+  /// 落盘当前 main 账号的快照；缺有效 mid（未登录/字段缺失）不写，避免毒化缓存。
+  static Future<void> save(Box<UserInfoData> box, UserInfoData info) {
+    final mid = info.mid;
+    if (mid == null || mid <= 0) return Future.value();
+    return box.put(cacheKey, info);
+  }
+
+  static Future<void> clear(Box<UserInfoData> box) => box.delete(cacheKey);
+}
+
+/// 弹幕屏蔽规则（`GStorage.localCache` 的 [LocalCacheKey.danmakuFilterRules]）
+/// 的单一写出口。
+///
+/// 两个来源：播放页「举报并拉黑」只追加 UID；屏蔽页离开时整份提交（云端同步
+/// + 页内增删）。两处都先读箱再按操作语义合并，不再各写各的整对象快照。
+abstract final class DanmakuRuleStore {
+  static RuleFilter read(Box<dynamic> box) {
+    final raw = box.get(LocalCacheKey.danmakuFilterRules);
+    return raw is RuleFilter ? raw : RuleFilter.empty();
+  }
+
+  static Future<void> _write(Box<dynamic> box, RuleFilter rules) =>
+      box.put(LocalCacheKey.danmakuFilterRules, rules);
+
+  /// 播放页举报拉黑：只把 [uid] 并进箱内规则，其余字段保留箱内最新值
+  /// （不拿 `ctr.filters` 的旧快照覆盖屏蔽页刚做的增删）。返回合并后的规则。
+  static RuleFilter addUid(Box<dynamic> box, String uid) {
+    final current = read(box);
+    if (current.dmUid.add(uid)) {
+      current.count++;
+      _write(box, current);
+    }
+    return current;
+  }
+
+  /// 屏蔽页离开时提交：按合并语义写回，返回合并结果。
+  ///
+  /// [removedUids] 是本次在屏蔽页显式删除的 UID（云端规则存的是 midHash）；
+  /// 没有它，并集会把刚删掉的 UID 规则复活。
+  static RuleFilter saveSynced(
+    Box<dynamic> box, {
+    required RuleFilter incoming,
+    Set<String> removedUids = const {},
+  }) {
+    final merged = mergeSynced(
+      stored: read(box),
+      incoming: incoming,
+      removedUids: removedUids,
+    );
+    _write(box, merged);
+    return merged;
+  }
+
+  /// 纯函数：合并屏蔽页提交的 [incoming] 与箱内已有 [stored]。
+  ///
+  /// - 关键词 / 正则：屏蔽页是唯一来源（云端全量 + 页内增删/编辑），以
+  ///   [incoming] 为准；
+  /// - UID：播放页举报拉黑也会写，取并集；但 [removedUids] 里的 UID 若只
+  ///   存在于 [stored]（页内已删），不再复活，[incoming] 显式带回来的仍生效。
+  static RuleFilter mergeSynced({
+    required RuleFilter stored,
+    required RuleFilter incoming,
+    Set<String> removedUids = const {},
+  }) {
+    final dmUid = <String>{
+      ...incoming.dmUid,
+      ...stored.dmUid.where((uid) => !removedUids.contains(uid)),
+    };
+    return RuleFilter(
+      incoming.dmFilterString.toSet().toList(),
+      [...incoming.dmRegExp],
+      dmUid,
+    );
+  }
 }
 
 /// 账号维度的键。多个账号共用一个 Hive 箱，键里不带 mid 就会互相覆盖/
@@ -134,7 +241,7 @@ class ReplyCache {
     box,
     meta,
     mid,
-    capacity ?? capacityOf(meta.get(capacityCacheKey)),
+    capacity ?? capacityOf(meta.get(LocalCacheKey.replyCacheCapacity)),
   );
 
   ReplyCache._(this._box, this._meta, this.mid, this.capacity);
@@ -143,13 +250,13 @@ class ReplyCache {
   static const int defaultCapacity = 200;
 
   /// `GStorage.localCache` 里覆盖 [defaultCapacity] 的键（正整数才生效）。
-  static const String capacityCacheKey = 'replyCacheCapacity';
+  static const String capacityCacheKey = LocalCacheKey.replyCacheCapacity;
 
   /// `GStorage.localCache` 里记录淘汰顺序的键。
-  static const String recencyCacheKey = 'replyCacheRecency';
+  static const String recencyCacheKey = LocalCacheKey.replyCacheRecency;
 
   /// `GStorage.localCache` 里记录「旧键归给了哪个账号」的键。
-  static const String legacyOwnerCacheKey = 'replyLegacyOwner';
+  static const String legacyOwnerCacheKey = LocalCacheKey.replyLegacyOwner;
 
   static int capacityOf(Object? raw) =>
       raw is int && raw > 0 ? raw : defaultCapacity;
@@ -160,12 +267,12 @@ class ReplyCache {
   final int capacity;
 
   List<String> get _recency {
-    final raw = _meta.get(recencyCacheKey);
+    final raw = _meta.get(LocalCacheKey.replyCacheRecency);
     return raw is List ? raw.whereType<String>().toList() : <String>[];
   }
 
   Future<void> _saveRecency(List<String> recency) =>
-      _meta.put(recencyCacheKey, recency);
+      _meta.put(LocalCacheKey.replyCacheRecency, recency);
 
   bool _visible(String key) => mid > 0
       ? AccountScopedKey.ownedBy(key, mid)
@@ -207,7 +314,7 @@ class ReplyCache {
         if (AccountScopedKey.isLegacy(key as String)) key,
     ];
     if (legacy.isEmpty) return;
-    final owner = _meta.get(legacyOwnerCacheKey);
+    final owner = _meta.get(LocalCacheKey.replyLegacyOwner);
     if (owner is int) {
       if (owner != mid) return;
     } else if (_box.keys.any(
@@ -225,7 +332,7 @@ class ReplyCache {
       }
       _box.delete(oldKey);
     }
-    _meta.put(legacyOwnerCacheKey, mid);
+    _meta.put(LocalCacheKey.replyLegacyOwner, mid);
     if (adopted.isNotEmpty) {
       // 迁移来的条目此前不参与 LRU 记账，补进顺序表尾部（不是队首）：
       // 否则下一次 `_evict` 会把它们当成最旧，优先删掉用户刚迁过来的数据。

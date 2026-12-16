@@ -27,6 +27,16 @@ String? errorMessage(int? code) {
   return null;
 }
 
+/// 传输层 → API 层的去重标记键（A4-F3/A4-F4）。
+///
+/// 拦截器 / `Request` 成功发起过 toast 时把 [errorToastedKey] 写进
+/// `RequestOptions.extra`，`Request.dioErrorResponse` 再把两个键写进伪
+/// Response 的 body；[apiError] 把它们译成 [Error.alreadyToasted] /
+/// [Error.cancelled]，页面侧 `res.toast()` 据此跳过重复或取消类提示。
+/// 加下划线前缀避免与业务字段冲突。
+const errorToastedKey = '__errorToasted';
+const errorCancelledKey = '__errorCancelled';
+
 /// 业务失败（`code != 0`）的统一 [Error] 构造。
 ///
 /// 调用点原先写 `apiError(res.data)`，把 `code` 直接丢掉：页面无法区分
@@ -43,6 +53,8 @@ Error apiError(dynamic data) {
   return Error(
     errorMessage(code) ?? _nonEmptyString(map['message']),
     code: code,
+    alreadyToasted: map[errorToastedKey] == true,
+    cancelled: map[errorCancelledKey] == true,
   );
 }
 

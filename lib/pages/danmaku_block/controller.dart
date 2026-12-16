@@ -18,6 +18,12 @@ class DanmakuBlockController extends GetxController
 
   late TabController tabController;
 
+  /// 本次页面会话里显式删除的 UID 规则（云端规则存的是 midHash）：离开页面
+  /// 合并写回时用来压掉箱内并集里的旧条目，避免删除被复活（A3-04）。
+  final Set<String> _removedUids = <String>{};
+
+  Set<String> get removedUids => _removedUids;
+
   @override
   void onInit() {
     super.onInit();
@@ -81,7 +87,12 @@ class DanmakuBlockController extends GetxController
       final res = await DanmakuFilterHttp.danmakuFilterDel(ids: id);
       if (res.isSuccess) {
         final index = rules[tabIndex].indexWhere((e) => e.id == id);
-        if (index != -1) rules[tabIndex].removeAt(index);
+        if (index != -1) {
+          final removed = rules[tabIndex].removeAt(index);
+          if (tabIndex == DmBlockType.uid.index) {
+            _removedUids.add(removed.filter);
+          }
+        }
         SmartDialog.showToast('删除成功');
       } else {
         res.toast();
@@ -115,6 +126,9 @@ class DanmakuBlockController extends GetxController
       if (res case Success(:final response)) {
         if (!rules[type].any((e) => e.id == response.id)) {
           rules[type].add(response);
+        }
+        if (type == DmBlockType.uid.index) {
+          _removedUids.remove(filter);
         }
         SmartDialog.showToast('添加成功');
       } else {

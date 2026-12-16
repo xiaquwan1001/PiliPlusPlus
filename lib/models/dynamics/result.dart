@@ -82,7 +82,7 @@ class DynamicsDataModel {
   );
   static bool enableFilter = banWordForDyn.pattern.isNotEmpty;
 
-  static bool antiGoodsDyn = Pref.antiGoodsDyn;
+  static bool get antiGoodsDyn => Pref.antiGoodsDyn;
 
   DynamicsDataModel.fromJson(
     Map<String, dynamic> json, {
@@ -214,8 +214,8 @@ class ItemModulesModel {
   ModuleFold? moduleFold;
   ModuleTribee? moduleTribee;
 
-  static bool showDynDispute = Pref.showDynDispute;
-  static bool showDynInteraction = Pref.showDynInteraction;
+  static bool get showDynDispute => Pref.showDynDispute;
+  static bool get showDynInteraction => Pref.showDynInteraction;
 
   ItemModulesModel.fromJson(Map<String, dynamic> json) {
     moduleAuthor = json['module_author'] != null

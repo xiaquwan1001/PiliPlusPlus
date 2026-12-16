@@ -58,7 +58,18 @@ sealed class LoadingState<T> {
     _ => null,
   };
 
-  Future<void> toast() => SmartDialog.showToast(toString());
+  /// 页面侧失败提示的唯一入口。
+  ///
+  /// 传输层已经由全局拦截器 / 请求出口弹过（[Error.alreadyToasted]），或这次失败
+  /// 本质是调用方主动取消（[Error.cancelled]）时不再重复弹（A4-F3/A4-F4）；
+  /// 其余 Error（业务码失败、本地校验、拦截器未弹的传输失败）照原样提示。
+  Future<void> toast() async {
+    if (this case Error(:final alreadyToasted, :final cancelled)
+        when alreadyToasted || cancelled) {
+      return;
+    }
+    await SmartDialog.showToast(toString());
+  }
 
   /// Dismisses the mask, then throws [e]. Returns [Never] so the switch arms in
   /// [data] stay single expressions.
@@ -101,7 +112,26 @@ class Success<T> extends LoadingState<T> {
 class Error extends LoadingState<Never> {
   final int? code;
   final String? errMsg;
-  const Error(this.errMsg, {this.code});
+
+  /// 全局拦截器 / HTTP 出口已经为这条失败弹过 toast（A4-F3），页面侧
+  /// [toast] 看到时跳过，避免同一次失败出现两条相似提示。
+  final bool alreadyToasted;
+
+  /// 请求被 `CancelToken` 取消（A4-F4）：取消是调用方主动行为，不算失败，
+  /// 页面侧 [toast] 同样跳过。
+  final bool cancelled;
+
+  const Error(
+    this.errMsg, {
+    this.code,
+    this.alreadyToasted = false,
+    this.cancelled = false,
+  });
+
+  /// 返回「已提示过」的同内容错误；HTTP 层自己弹了 toast 时用它标记返回。
+  Error markedToasted() => alreadyToasted
+      ? this
+      : Error(errMsg, code: code, alreadyToasted: true, cancelled: cancelled);
 
   @override
   bool operator ==(Object other) {
@@ -109,13 +139,16 @@ class Error extends LoadingState<Never> {
       return true;
     }
     if (other is Error) {
-      return errMsg == other.errMsg && code == other.code;
+      return errMsg == other.errMsg &&
+          code == other.code &&
+          alreadyToasted == other.alreadyToasted &&
+          cancelled == other.cancelled;
     }
     return false;
   }
 
   @override
-  int get hashCode => Object.hash(errMsg, code);
+  int get hashCode => Object.hash(errMsg, code, alreadyToasted, cancelled);
 
   @override
   String toString() {

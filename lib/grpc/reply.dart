@@ -11,9 +11,9 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:fixnum/fixnum.dart';
 
 abstract final class ReplyGrpc {
-  static bool antiGoodsReply = Pref.antiGoodsReply;
-  static var blockAtOnlyReply = Pref.blockAtOnlyReply;
-  static var blockReplyAtCount = Pref.blockReplyAtCount;
+  static bool get antiGoodsReply => Pref.antiGoodsReply;
+  static bool get blockAtOnlyReply => Pref.blockAtOnlyReply;
+  static int? get blockReplyAtCount => Pref.blockReplyAtCount;
   static RegExp replyRegExp = buildFilterRegExp(
     Pref.banWordForReply,
   );

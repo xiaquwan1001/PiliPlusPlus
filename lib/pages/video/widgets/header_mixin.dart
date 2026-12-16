@@ -4,6 +4,8 @@ import 'package:piliplusplus/plugin/pl_player/controller.dart';
 import 'package:piliplusplus/plugin/pl_player/utils/danmaku_options.dart';
 import 'package:piliplusplus/utils/extension/num_ext.dart';
 import 'package:piliplusplus/utils/page_utils.dart';
+import 'package:piliplusplus/utils/storage_key.dart';
+import 'package:piliplusplus/utils/storage_pref.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -83,25 +85,25 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
         );
 
         void updateLineHeight(double val) {
-          DanmakuOptions.danmakuLineHeight = val.toPrecision(1);
+          Pref.write(SettingBoxKey.danmakuLineHeight, val.toPrecision(1));
           setState(() {});
           setOptions();
         }
 
         void updateDuration(double val) {
-          DanmakuOptions.danmakuDuration = val.toPrecision(1);
+          Pref.write(SettingBoxKey.danmakuDuration, val.toPrecision(1));
           setState(() {});
           setOptions();
         }
 
         void updateStaticDuration(double val) {
-          DanmakuOptions.danmakuStaticDuration = val.toPrecision(1);
+          Pref.write(SettingBoxKey.danmakuStaticDuration, val.toPrecision(1));
           setState(() {});
           setOptions();
         }
 
         void updateFontSizeFS(double val) {
-          DanmakuOptions.danmakuFontScaleFS = val.toPrecision(2);
+          Pref.write(SettingBoxKey.danmakuFontScaleFS, val.toPrecision(2));
           setState(() {});
           if (isFullScreen) {
             setOptions();
@@ -109,7 +111,7 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
         }
 
         void updateFontSize(double val) {
-          DanmakuOptions.danmakuFontScale = val.toPrecision(2);
+          Pref.write(SettingBoxKey.danmakuFontScale, val.toPrecision(2));
           setState(() {});
           if (!isFullScreen) {
             setOptions();
@@ -117,13 +119,13 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
         }
 
         void updateStrokeWidth(double val) {
-          DanmakuOptions.danmakuStrokeWidth = val;
+          Pref.write(SettingBoxKey.danmakuStrokeWidth, val);
           setState(() {});
           setOptions();
         }
 
         void updateFontWeight(double val) {
-          DanmakuOptions.danmakuFontWeight = val.toInt();
+          Pref.write(SettingBoxKey.danmakuFontWeight, val.toInt());
           setState(() {});
           setOptions();
         }
@@ -134,23 +136,24 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
         }
 
         void updateShowArea(double val) {
-          DanmakuOptions.danmakuShowArea = val.toPrecision(1);
+          Pref.write(SettingBoxKey.danmakuShowArea, val.toPrecision(1));
           setState(() {});
           setOptions();
         }
 
         void updateDanmakuWeight(double val) {
-          DanmakuOptions.danmakuWeight = val.toInt();
+          Pref.write(SettingBoxKey.danmakuWeight, val.toInt());
           setState(() {});
         }
 
         void onUpdateBlockType(int blockType, bool blocked) {
+          final blockTypes = DanmakuOptions.blockTypes;
           if (blocked) {
-            DanmakuOptions.blockTypes.remove(blockType);
+            blockTypes.remove(blockType);
           } else {
-            DanmakuOptions.blockTypes.add(blockType);
+            blockTypes.add(blockType);
           }
-          DanmakuOptions.blockColorful = DanmakuOptions.blockTypes.contains(6);
+          Pref.write(SettingBoxKey.danmakuBlockType, blockTypes.toList());
           setState(() {});
           setOptions();
         }
@@ -240,8 +243,10 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
                           ActionRowLineItem(
                             selectStatus: DanmakuOptions.danmakuMassiveMode,
                             onTap: () {
-                              DanmakuOptions.danmakuMassiveMode =
-                                  !DanmakuOptions.danmakuMassiveMode;
+                              Pref.write(
+                                SettingBoxKey.danmakuMassiveMode,
+                                !DanmakuOptions.danmakuMassiveMode,
+                              );
                               setState(() {});
                               setOptions();
                             },
@@ -250,8 +255,10 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
                           ActionRowLineItem(
                             selectStatus: DanmakuOptions.danmakuStatic2Scroll,
                             onTap: () {
-                              DanmakuOptions.danmakuStatic2Scroll =
-                                  !DanmakuOptions.danmakuStatic2Scroll;
+                              Pref.write(
+                                SettingBoxKey.danmakuStatic2Scroll,
+                                !DanmakuOptions.danmakuStatic2Scroll,
+                              );
                               setState(() {});
                               setOptions();
                             },
@@ -260,8 +267,10 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
                           ActionRowLineItem(
                             selectStatus: DanmakuOptions.danmakuFixedV,
                             onTap: () {
-                              DanmakuOptions.danmakuFixedV =
-                                  !DanmakuOptions.danmakuFixedV;
+                              Pref.write(
+                                SettingBoxKey.danmakuFixedV,
+                                !DanmakuOptions.danmakuFixedV,
+                              );
                               setState(() {});
                               setOptions();
                             },

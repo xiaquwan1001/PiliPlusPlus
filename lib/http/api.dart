@@ -47,7 +47,6 @@ abstract final class Api {
   /// like	num	操作方式	必要	1：点赞 2：取消赞
   // csrf	str	CSRF Token（位于cookie）	必要
   // https://api.bilibili.com/x/web-interface/archive/like
-  // static const String likeVideo = '/x/web-interface/archive/like';
 
   // 改用app端点赞接口
   static const String likeVideo = '${HttpString.appBaseUrl}/x/v2/view/like';
@@ -56,7 +55,6 @@ abstract final class Api {
   /// aid	num	稿件avid	必要（可选）	avid与bvid任选一个
   /// bvid	str	稿件bvid	必要（可选）	avid与bvid任选一个
   // https://api.bilibili.com/x/web-interface/archive/has/like
-  // static const String hasLikeVideo = '/x/web-interface/archive/has/like';
 
   static const String pgcLikeCoinFav = '/pgc/season/episode/community';
 
@@ -76,7 +74,6 @@ abstract final class Api {
   /// select_like	num	是否附加点赞	非必要	0：不点赞 1：同时点赞 默认为0
   // csrf	str	CSRF Token（位于cookie）	必要
   // https://api.bilibili.com/x/web-interface/coin/add
-  // static const String coinVideo = '/x/web-interface/coin/add';
 
   // 改用app端投币接口
   static const String coinVideo = '${HttpString.appBaseUrl}/x/v2/view/coin/add';
@@ -86,7 +83,6 @@ abstract final class Api {
   /// aid	num	稿件avid	必要（可选）	avid与bvid任选一个
   /// bvid	str	稿件bvid	必要（可选）	avid与bvid任选一个
   /// https://api.bilibili.com/x/web-interface/archive/coins
-  // static const String hasCoinVideo = '/x/web-interface/archive/coins';
 
   /// 收藏夹 详情
   /// media_id  当前收藏夹id 搜索全部时为默认收藏夹id
@@ -126,7 +122,6 @@ abstract final class Api {
   // 判断视频是否被收藏（双端）GET
   /// aid
   // https://api.bilibili.com/x/v2/fav/video/favoured
-  // static const String hasFavVideo = '/x/v2/fav/video/favoured';
 
   // 分享视频 （Web端） POST
   // https://api.bilibili.com/x/web-interface/share/add
@@ -164,9 +159,6 @@ abstract final class Api {
 
   // 操作用户关系
   static const String relationMod = '/x/relation/modify';
-
-  // 相互关系查询 // 失效
-  // static const String relationSearch = '/x/space/wbi/acc/relation';
 
   // 评论列表
   // https://api.bilibili.com/x/v2/reply/main?csrf=6e22efc1a47225ea25f901f922b5cfdd&mode=3&oid=254175381&pagination_str=%7B%22offset%22:%22%22%7D&plat=1&seek_rpid=0&type=11
@@ -226,10 +218,6 @@ abstract final class Api {
   // https://api.bilibili.com/x/polymer/web-dynamic/v1/feed/all?timezone_offset=-480&type=video&page=1&features=itemOpusStyle
   // https://api.bilibili.com/x/polymer/web-dynamic/v1/feed/all?host_mid=548196587&offset=&page=1&features=itemOpusStyle
   static const String followDynamic = '/x/polymer/web-dynamic/v1/feed/all';
-
-  // 动态点赞
-  // static const String likeDynamic =
-  //     '${HttpString.tUrl}/dynamic_like/v1/dynamic_like/thumb';
 
   // 动态点赞 new
   static const String thumbDynamic = '/x/dynamic/feed/dyn/thumb';
@@ -380,8 +368,6 @@ abstract final class Api {
   // wts=1689767832
   static const String searchArchive = '/x/space/wbi/arc/search';
 
-  // 用户动态搜索
-  // static const String memberDynamicSearch = '/x/space/dynamic/search';
   static const String dynSearch = '/x/polymer/web-dynamic/v1/feed/space/search';
 
   // 用户动态
@@ -417,8 +403,6 @@ abstract final class Api {
   // 多少人在看
   // https://api.bilibili.com/x/player/online/total?aid=913663681&cid=1203559746&bvid=BV1MM4y1s7NZ&ts=56427838
   static const String onlineTotal = '/x/player/online/total';
-
-  // static const String webDanmaku = '/x/v2/dm/web/seg.so';
 
   // 发送视频弹幕
   //https://github.com/SocialSisterYi/bilibili-API-collect/blob/master/docs/danmaku/action.md
@@ -482,40 +466,6 @@ abstract final class Api {
   static const String msgSysUpdateCursor =
       '${HttpString.messageBaseUrl}/x/sys-msg/update_cursor';
 
-  /// 私聊
-  ///  'https://api.vc.bilibili.com/session_svr/v1/session_svr/get_sessions?
-  /// session_type=1&
-  /// group_fold=1&
-  /// unfollow_fold=0&
-  /// sort_rule=2&
-  /// build=0&
-  /// mobi_app=web&
-  /// w_rid=8641d157fb9a9255eb2159f316ee39e2&
-  /// wts=1697305010
-
-  static const String sessionList =
-      '${HttpString.tUrl}/session_svr/v1/session_svr/get_sessions';
-
-  /// 私聊用户信息
-  /// uids
-  /// build=0&mobi_app=web
-  static const String sessionAccountList =
-      '${HttpString.tUrl}/account/v1/user/cards';
-
-  /// https://api.vc.bilibili.com/svr_sync/v1/svr_sync/fetch_session_msgs?
-  /// talker_id=400787461&
-  /// session_type=1&
-  /// size=20&
-  /// sender_device_id=1&
-  /// build=0&
-  /// mobi_app=web&
-  /// web_location=333.1296&
-  /// w_rid=cfe3bf58c9fe181bbf4dd6c75175e6b0&
-  /// wts=1697350697
-
-  static const String sessionMsg =
-      '${HttpString.tUrl}/svr_sync/v1/svr_sync/fetch_session_msgs';
-
   /// 标记已读 POST
   /// talker_id:
   /// session_type: 1
@@ -546,19 +496,6 @@ abstract final class Api {
   static const String getCaptcha =
       '${HttpString.passBaseUrl}/x/passport-login/captcha?source=main_web';
 
-  // web端短信验证码
-  static const String smsCode =
-      '${HttpString.passBaseUrl}/x/passport-login/web/sms/send';
-
-  // web端验证码登录
-
-  // web端密码登录
-  static const String logInByWebPwd =
-      '${HttpString.passBaseUrl}/x/passport-login/web/login';
-
-  // 获取guestID
-  // static const String getGuestId = '/x/passport-user/guest/reg';
-
   // app端短信验证码
   static const String appSmsCode =
       '${HttpString.passBaseUrl}/x/passport-login/sms/send';
@@ -566,10 +503,6 @@ abstract final class Api {
   // app端验证码登录
   static const String logInByAppSms =
       '${HttpString.passBaseUrl}/x/passport-login/login/sms';
-
-  // 获取短信验证码
-  // static const String appSafeSmsCode =
-  //     'https://passport.bilibili.com/x/safecenter/common/sms/send';
 
   /// app端密码登录
   /// username
@@ -615,10 +548,6 @@ abstract final class Api {
   /// local_id
   static const getWebKey = '${HttpString.passBaseUrl}/x/passport-login/web/key';
 
-  /// cookie转access_key
-  static const qrcodeConfirm =
-      '${HttpString.passBaseUrl}/x/passport-tv-login/h5/qrcode/confirm';
-
   /// 申请二维码(TV端)
   static const getTVCode =
       '${HttpString.passBaseUrl}/x/passport-tv-login/qrcode/auth_code';
@@ -629,23 +558,6 @@ abstract final class Api {
 
   static const logout = '${HttpString.passBaseUrl}/login/exit/v2';
 
-  /// 置顶视频
-  static const getTopVideoApi = '/x/space/top/arc';
-
-  /// 主页 - 最近投币的视频
-  /// vmid
-  /// gaia_source = main_web
-  /// web_location
-  /// w_rid
-  /// wts
-  static const getRecentCoinVideoApi = '/x/space/coin/video';
-
-  /// 最近点赞的视频
-  static const getRecentLikeVideoApi = '/x/space/like/video';
-
-  /// 用户专栏
-  static const getMemberSeasonsApi = '/x/polymer/web-space/home/seasons_series';
-
   /// 获赞数 播放数
   /// mid
   static const getMemberViewApi = '/x/space/upstat';
@@ -653,9 +565,6 @@ abstract final class Api {
   static const seasonArchives = '/x/polymer/web-space/seasons_archives_list';
 
   static const seriesArchives = '/x/series/archives';
-
-  /// 获取未读动态数
-  static const getUnreadDynamic = '/x/web-interface/dynamic/entrance';
 
   /// 用户动态主页
   static const dynamicSpmPrefix = '${HttpString.spaceBaseUrl}/1/dynamic';
@@ -682,7 +591,6 @@ abstract final class Api {
   /// 取消订阅-播单
   static const String unfavFolder = '/x/v3/fav/folder/unfav';
 
-  // static const String videoTags = '/x/tag/archive/tags';
   static const String videoTags = '/x/web-interface/view/detail/tag';
 
   static const String reportMember =
@@ -694,13 +602,7 @@ abstract final class Api {
 
   static const String delMsgfeed = '/x/msgfeed/del';
 
-  static const String setTop = '/session_svr/v1/session_svr/set_top';
-
   static const String createDynamic = '/x/dynamic/feed/create/dyn';
-
-  static const String createTextDynamic = '/dynamic_svr/v1/dynamic_svr/create';
-
-  // static const String removeDynamic = '${HttpString.tUrl}/dynamic_svr/v1/dynamic_svr/rm_dynamic';
 
   static const String removeDynamic = '/x/dynamic/feed/operate/remove';
 
@@ -728,13 +630,9 @@ abstract final class Api {
 
   static const String userNoteList = '/x/note/publish/list/user';
 
-  static const String addNote = '/x/note/add';
-
   static const String delNote = '/x/note/del';
 
   static const String delPublishNote = '/x/note/publish/del';
-
-  static const String archiveNote = '/x/note/list/archive';
 
   static const String favArticle = '/x/polymer/web-dynamic/v1/opus/feed/fav';
 
@@ -813,8 +711,6 @@ abstract final class Api {
 
   static const String topicFold = '/x/topic/web/details/fold';
 
-  static const String spaceOpus = '/x/polymer/web-dynamic/v1/opus/feed/space';
-
   static const String articleList = '/x/article/list/web/articles';
 
   static const String setMsgDnd =
@@ -872,8 +768,6 @@ abstract final class Api {
 
   static const String favFavFolder = '/x/v3/fav/folder/fav';
 
-  static const String unfavFavFolder = '/x/v3/fav/folder/unfav';
-
   static const String coinArc = '${HttpString.appBaseUrl}/x/v2/space/coinarc';
 
   static const String likeArc = '${HttpString.appBaseUrl}/x/v2/space/likearc';
@@ -896,9 +790,6 @@ abstract final class Api {
 
   static const String getLiveInfoByUser =
       '${HttpString.liveBaseUrl}/xlive/web-room/v1/index/getInfoByUser';
-
-  static const String liveSetSilent =
-      '${HttpString.liveBaseUrl}/liveact/user_silent';
 
   static const String addShieldKeyword =
       '${HttpString.liveBaseUrl}/xlive/web-ucenter/v1/banned/AddShieldKeyword';
@@ -930,8 +821,6 @@ abstract final class Api {
   static const String loginLog = '/x/member/web/login/log';
 
   static const String expLog = '/x/member/web/exp/log';
-
-  static const String moralLog = '/x/member/web/moral/log';
 
   static const String liveLikeReport =
       '${HttpString.liveBaseUrl}/xlive/app-ucenter/v1/like_info_v3/like/likeReportV3';
@@ -1013,8 +902,6 @@ abstract final class Api {
   static const String sortFollowTag = '/x/relation/tags/update_sort';
 
   static const String replyReport = '/x/v2/reply/report';
-
-  static const String dynReaction = '/x/polymer/web-dynamic/v1/detail/reaction';
 
   static const String liveFeedback =
       '${HttpString.liveBaseUrl}/xlive/app-interface/v2/index/feedback';

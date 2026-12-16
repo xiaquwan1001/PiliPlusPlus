@@ -6,8 +6,8 @@ import 'package:piliplusplus/pages/common/common_list_controller.dart';
 
 class MemberCoinArcController
     extends CommonListController<CoinLikeArcData, CoinLikeArcItem> {
-  final dynamic mid;
-  MemberCoinArcController({this.mid});
+  final int mid;
+  MemberCoinArcController({required this.mid});
 
   @override
   void onInit() {

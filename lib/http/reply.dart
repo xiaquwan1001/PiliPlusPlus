@@ -37,7 +37,7 @@ abstract final class ReplyHttp {
                   '{"offset":"${nextOffset.replaceAll('"', '\\"')}"}',
               'mode': sort + 2, //2:按时间排序；3：按热度排序
             },
-            options: !isLogin ? options : null,
+            options: options,
           )
         : await Request().get(
             Api.replyList,
@@ -48,7 +48,7 @@ abstract final class ReplyHttp {
               'pn': page,
               'ps': 20,
             },
-            options: !isLogin ? options : null,
+            options: null,
           );
     if (res.data['code'] == 0) {
       return Success(ReplyData.fromJson(res.data['data']));
@@ -79,12 +79,15 @@ abstract final class ReplyHttp {
     if (res.data['code'] == 0) {
       ReplyReplyData replyData = ReplyReplyData.fromJson(res.data['data']);
       return Success(replyData);
-    } else {
+    } else if (isCheck) {
+      // 白名单（特例）：`lib/utils/reply_utils.dart` 用 `errMsg.startsWith('12022')`
+      // 判别 shadow ban，isCheck 必须保留「code+message」拼接文案；code 字段仍带出。
       return Error(
-        isCheck
-            ? '${res.data['code']}${res.data['message']}'
-            : res.data['message'],
+        '${res.data['code']}${res.data['message']}',
+        code: apiError(res.data).code,
       );
+    } else {
+      return apiError(res.data);
     }
   }
 
@@ -221,6 +224,7 @@ abstract final class ReplyHttp {
       try {
         return Success(ReplyInteractData.fromJson(res.data['data']));
       } catch (e) {
+        // 白名单（非服务端码）：响应解析异常，原样展示异常文本。
         return Error(e.toString());
       }
     } else {
@@ -249,8 +253,14 @@ abstract final class ReplyHttp {
       }
       return const Success(null);
     } else {
-      SmartDialog.showToast(res.data['message'].toString());
-      return const Error(null);
+      // 调用页（`dynamics_detail`）不消费失败返回值，提示只能留在本层；
+      // 用 apiError 走码表并把 code 带出，标记已弹避免页面重复提示。
+      final err = apiError(res.data);
+      final message = err.toString();
+      if (message.isNotEmpty) {
+        SmartDialog.showToast(message);
+      }
+      return err.markedToasted();
     }
   }
 }

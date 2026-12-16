@@ -180,7 +180,7 @@ void main() {
     test('B10/B11 行宽预算读 gapForCenterDistance，不再各写一份算式', () {
       for (final path in [
         'lib/pages/mine/view.dart',
-        'lib/pages/episode_panel/view.dart',
+        'lib/pages/episode_panel/episode_toolbar.dart',
       ]) {
         final src = File(path).readAsStringSync();
         expect(

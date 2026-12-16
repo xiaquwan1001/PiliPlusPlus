@@ -63,12 +63,11 @@ List<SettingsModel> get replySettings => [
       setKey: SettingBoxKey.biliSendCommAntifraud,
       defaultVal: false,
     ),
-  SwitchModel(
+  const SwitchModel(
     title: '屏蔽带货评论',
-    leading: const Icon(CustomIcons.shopping_bag_not_interested),
+    leading: Icon(CustomIcons.shopping_bag_not_interested),
     setKey: SettingBoxKey.antiGoodsReply,
     defaultVal: false,
-    onChanged: (value) => ReplyGrpc.antiGoodsReply = value,
   ),
   const NormalModel(
     title: '屏蔽评论@数量',
@@ -80,7 +79,6 @@ List<SettingsModel> get replySettings => [
     title: '屏蔽只包含@的评论',
     leading: Icon(Icons.alternate_email),
     setKey: SettingBoxKey.blockAtOnlyReply,
-    onChanged: _onBlockAtOnlyReplyChanged,
   ),
   const SwitchModel(
     title: '屏蔽复制简介评论',
@@ -102,13 +100,12 @@ List<SettingsModel> get replySettings => [
     leading: const Icon(Icons.compress),
     onTap: _showReplyDepthDialog,
   ),
-  SwitchModel(
+  const SwitchModel(
     title: '评论区搜索关键词',
     subtitle: '展示评论区搜索关键词',
-    leading: const Icon(Icons.search_outlined),
+    leading: Icon(Icons.search_outlined),
     setKey: SettingBoxKey.enableWordRe,
     defaultVal: false,
-    onChanged: (value) => ReplyItemGrpc.enableWordRe = value,
   ),
   const SwitchModel(
     title: '默认展示评论区',
@@ -164,7 +161,6 @@ void _showReplyLengthDialog(BuildContext context, VoidCallback setState) {
             try {
               final val = int.parse(replyLengthLimit);
               Get.back();
-              ReplyItemGrpc.replyLengthLimit = val == 0 ? null : val;
               await GStorage.setting.put(SettingBoxKey.replyLengthLimit, val);
               setState();
             } catch (e) {
@@ -192,7 +188,6 @@ Future<void> _showReplyAtBlockDialog(
 ) async {
   void onChanged([int? value]) {
     Get.back();
-    ReplyGrpc.blockReplyAtCount = value;
     GStorage.setting
         .put(SettingBoxKey.blockReplyAtCount, value)
         .whenComplete(setState);
@@ -238,8 +233,6 @@ Future<void> _showReplyAtBlockDialog(
   );
 }
 
-void _onBlockAtOnlyReplyChanged(bool value) =>
-    ReplyGrpc.blockAtOnlyReply = value;
 
 Future<void> _showReplyDepthDialog(
   BuildContext context,

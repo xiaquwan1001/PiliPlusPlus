@@ -46,9 +46,6 @@ abstract final class ConfigArchive {
   static const int _majorVersion = 0x0001;
   static const int _minorVersion = 0x0000;
 
-  /// 搜索历史的存储 key
-  static const String _searchCacheKey = 'cacheList';
-
   /// 解压后总大小上限
   static const int _maxTotalBytes = 64 * 1024 * 1024;
 
@@ -331,7 +328,7 @@ abstract final class ConfigArchive {
   }
 
   static String _exportSearch() {
-    final list = GStorage.historyWord.get(_searchCacheKey);
+    final list = GStorage.historyWord.get(BoxKey.searchHistory);
     return jsonEncode(list ?? const <String>[]);
   }
 
@@ -383,7 +380,7 @@ abstract final class ConfigArchive {
 
   static void _importSearch(List<dynamic> list) {
     final history = List<String>.from(list);
-    GStorage.historyWord.put(_searchCacheKey, history);
+    GStorage.historyWord.put(BoxKey.searchHistory, history);
     // 同步刷新内存单例，避免被旧列表覆盖
     if (Get.isRegistered<BaseSearchController>()) {
       Get.find<BaseSearchController>().historyList.assignAll(history);

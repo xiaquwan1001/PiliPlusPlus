@@ -111,4 +111,58 @@ void main() {
       );
     }
   });
+
+  group('resolveProxyConfig（Dio 连接池与 mpv 共用口径）', () {
+    test('开启 + 合法 host/port：归一化 host 并去除端口前后空白', () {
+      expect(
+        VideoUtils.resolveProxyConfig(
+          enabled: true,
+          rawHost: '  http://10.0.0.2/my.pac ',
+          rawPort: ' 7890 ',
+        ),
+        (host: '10.0.0.2', port: 7890),
+      );
+      expect(
+        VideoUtils.resolveProxyConfig(
+          enabled: true,
+          rawHost: 'proxy.lan',
+          rawPort: '65535',
+        ),
+        (host: 'proxy.lan', port: 65535),
+      );
+    });
+
+    test('未开启 / host 非法 / 端口越界 ⇒ null（调用方直连，不拼坏代理串）', () {
+      expect(
+        VideoUtils.resolveProxyConfig(
+          enabled: false,
+          rawHost: '10.0.0.2',
+          rawPort: '7890',
+        ),
+        isNull,
+      );
+      for (final (host, port) in [
+        ('', '7890'),
+        ('   ', '7890'),
+        ('http://10.0.0.2:7890', '7890'),
+        ('10.0.0.2:7890', '7890'),
+        ('socks5://10.0.0.2', '7890'),
+        ('10.0.0.2 7890', '7890'),
+        ('10.0.0.2', ''),
+        ('10.0.0.2', 'abc'),
+        ('10.0.0.2', '0'),
+        ('10.0.0.2', '65536'),
+      ]) {
+        expect(
+          VideoUtils.resolveProxyConfig(
+            enabled: true,
+            rawHost: host,
+            rawPort: port,
+          ),
+          isNull,
+          reason: 'host="$host" port="$port" 必须被判为非法',
+        );
+      }
+    });
+  });
 }

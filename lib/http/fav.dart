@@ -34,7 +34,7 @@ abstract final class FavHttp {
 
   static Future<LoadingState<void>> unfavFavFolder(Object mediaId) async {
     final res = await Request().post(
-      Api.unfavFavFolder,
+      Api.unfavFolder,
       data: {'media_id': mediaId, 'csrf': Accounts.main.csrf},
       options: Options(contentType: Headers.formUrlEncodedContentType),
     );
@@ -362,7 +362,7 @@ abstract final class FavHttp {
     if (res.data['code'] == 0) {
       return Success(FavFolderData.fromJson(res.data['data']));
     } else {
-      return Error(res.data['message'] ?? '账号未登录');
+      return apiError(res.data);
     }
   }
 

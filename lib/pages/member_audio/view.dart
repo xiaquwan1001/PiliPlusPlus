@@ -1,13 +1,10 @@
 import 'package:piliplusplus/common/style.dart';
-import 'package:piliplusplus/common/widgets/flutter/refresh_indicator.dart';
-import 'package:piliplusplus/common/widgets/loading_widget/http_error.dart';
 import 'package:piliplusplus/common/widgets/loading_widget/loading_widget.dart';
 import 'package:piliplusplus/common/widgets/sliver/sliver_floating_header.dart';
-import 'package:piliplusplus/http/loading_state.dart';
 import 'package:piliplusplus/models_new/space/space_audio/item.dart';
+import 'package:piliplusplus/pages/common/paged_grid_page.dart';
 import 'package:piliplusplus/pages/member_audio/controller.dart';
 import 'package:piliplusplus/pages/member_audio/widgets/item.dart';
-import 'package:piliplusplus/utils/grid.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -25,8 +22,7 @@ class MemberAudio extends StatefulWidget {
   State<MemberAudio> createState() => _MemberAudioState();
 }
 
-class _MemberAudioState extends State<MemberAudio>
-    with AutomaticKeepAliveClientMixin, GridMixin {
+class _MemberAudioState extends State<MemberAudio> {
   late final MemberAudioController _controller;
 
   @override
@@ -40,90 +36,48 @@ class _MemberAudioState extends State<MemberAudio>
 
   @override
   Widget build(BuildContext context) {
-    super.build(context);
     final colorScheme = ColorScheme.of(context);
-    return refreshIndicator(
-      isClampingScrollPhysics: true,
-      onRefresh: _controller.onRefresh,
-      child: CustomScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        slivers: [
-          SliverPadding(
-            padding: EdgeInsets.only(
-              bottom: MediaQuery.viewPaddingOf(context).bottom + 100,
-            ),
-            sliver: Obx(
-              () => _buildBody(colorScheme, _controller.loadingState.value),
-            ),
-          ),
-        ],
+    return PagedGridPage<SpaceAudioItem>(
+      controller: _controller,
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.viewPaddingOf(context).bottom + 100,
       ),
-    );
-  }
-
-  @override
-  bool get wantKeepAlive => true;
-
-  Widget _buildBody(
-    ColorScheme colorScheme,
-    LoadingState<List<SpaceAudioItem>?> loadingState,
-  ) {
-    return switch (loadingState) {
-      Loading() => linearLoading,
-      Success(:final response) =>
-        response != null && response.isNotEmpty
-            ? SliverMainAxisGroup(
-                slivers: [
-                  SliverFloatingHeaderWidget(
-                    backgroundColor: colorScheme.surface,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(14, 2.5, 8, 2.5),
-                      child: Row(
-                        children: [
-                          Text(
-                            '共${_controller.totalSize ?? 0}首',
-                            style: const TextStyle(fontSize: 13),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.only(left: 6),
-                            child: TextButton.icon(
-                              style: Style.buttonStyle,
-                              onPressed: _controller.toViewPlayAll,
-                              icon: Icon(
-                                Icons.play_circle_outline_rounded,
-                                size: 16,
-                                color: colorScheme.secondary,
-                              ),
-                              label: Text(
-                                '播放全部',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  color: colorScheme.secondary,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
+      skeleton: linearLoading,
+      isClampingScrollPhysics: true,
+      header: () => SliverFloatingHeaderWidget(
+        backgroundColor: colorScheme.surface,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 2.5, 8, 2.5),
+          child: Row(
+            children: [
+              Text(
+                '共${_controller.totalSize ?? 0}首',
+                style: const TextStyle(fontSize: 13),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(left: 6),
+                child: TextButton.icon(
+                  style: Style.buttonStyle,
+                  onPressed: _controller.toViewPlayAll,
+                  icon: Icon(
+                    Icons.play_circle_outline_rounded,
+                    size: 16,
+                    color: colorScheme.secondary,
+                  ),
+                  label: Text(
+                    '播放全部',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: colorScheme.secondary,
                     ),
                   ),
-                  SliverGrid.builder(
-                    gridDelegate: gridDelegate,
-                    itemBuilder: (context, index) {
-                      if (index == response.length - 1) {
-                        _controller.onLoadMore();
-                      }
-                      return MemberAudioItem(response[index]);
-                    },
-                    itemCount: response.length,
-                  ),
-                ],
-              )
-            : HttpError(onReload: _controller.onReload),
-      Error(:final errMsg) => HttpError(
-        errMsg: errMsg,
-        onReload: _controller.onReload,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
-    };
+      itemBuilder: (context, item, index) => MemberAudioItem(item),
+    );
   }
 }

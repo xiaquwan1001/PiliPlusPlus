@@ -6,16 +6,13 @@ import 'package:piliplusplus/common/widgets/flutter/refresh_indicator.dart'
     show RefreshIndicator, displacement, refreshDragExtent;
 import 'package:piliplusplus/common/widgets/gesture/horizontal_drag_gesture_recognizer.dart'
     show deviceTouchSlop, touchSlopH;
-import 'package:piliplusplus/common/widgets/image_grid/image_grid_view.dart'
-    show ImageGridView, ImageModel;
 import 'package:piliplusplus/http/fav.dart';
+import 'package:piliplusplus/http/init.dart';
 import 'package:piliplusplus/http/loading_state.dart';
 import 'package:piliplusplus/models/common/sponsor_block/skip_type.dart';
-import 'package:piliplusplus/models/common/member/tab_type.dart';
 import 'package:piliplusplus/models/common/nav_bar_config.dart';
 import 'package:piliplusplus/pages/main/controller.dart';
 import 'package:piliplusplus/pages/setting/pages/extra_dialogs.dart';
-import 'package:piliplusplus/pages/common/slide/common_slide_page.dart';
 import 'package:piliplusplus/pages/home/controller.dart';
 import 'package:piliplusplus/pages/setting/models/model.dart';
 import 'package:piliplusplus/pages/setting/widgets/slider_dialog.dart';
@@ -26,7 +23,6 @@ import 'package:piliplusplus/utils/desktop/window_controller.dart';
 import 'package:piliplusplus/utils/extension/num_ext.dart';
 import 'package:piliplusplus/utils/feed_back.dart';
 import 'package:piliplusplus/utils/filtering_text.dart';
-import 'package:piliplusplus/utils/image_utils.dart';
 import 'package:piliplusplus/utils/path_utils.dart';
 import 'package:piliplusplus/utils/platform_utils.dart';
 import 'package:piliplusplus/utils/storage.dart';
@@ -34,6 +30,7 @@ import 'package:piliplusplus/utils/storage_key.dart';
 import 'package:piliplusplus/utils/storage_pref.dart';
 import 'package:piliplusplus/utils/update.dart';
 import 'package:piliplusplus/utils/utils.dart';
+import 'package:piliplusplus/utils/video_utils.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart' show FilteringTextInputFormatter;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -132,20 +129,18 @@ List<SettingsModel> get extraSettings => [
     setKey: SettingBoxKey.recordSearchHistory,
     defaultVal: true,
   ),
-  SwitchModel(
+  const SwitchModel(
     title: '预览 Live Photo',
     subtitle: '开启则以视频形式预览 Live Photo，否则预览静态图片',
-    leading: const Icon(Icons.image_outlined),
+    leading: Icon(Icons.image_outlined),
     setKey: SettingBoxKey.enableLivePhoto,
     defaultVal: true,
-    onChanged: (value) => ImageModel.enableLivePhoto = value,
   ),
   SwitchModel(
     title: '侧滑关闭二级页面',
     leading: const Icon(CustomIcons.touch_app_rotate_270),
     setKey: SettingBoxKey.slideDismissReplyPage,
     defaultVal: Platform.isIOS,
-    onChanged: (value) => CommonSlideMixin.slideDismissReplyPage = value,
   ),
   const SwitchModel(
     title: '展示追番时间表',
@@ -154,20 +149,18 @@ List<SettingsModel> get extraSettings => [
     defaultVal: true,
     needReboot: true,
   ),
-  SwitchModel(
+  const SwitchModel(
     title: '静默下载图片',
     subtitle: '不显示下载 Loading 弹窗',
-    leading: const Icon(Icons.download_for_offline_outlined),
+    leading: Icon(Icons.download_for_offline_outlined),
     setKey: SettingBoxKey.silentDownImg,
     defaultVal: false,
-    onChanged: (value) => ImageUtils.silentDownImg = value,
   ),
-  SwitchModel(
+  const SwitchModel(
     title: '长按/右键显示图片菜单',
-    leading: const Icon(Icons.menu),
+    leading: Icon(Icons.menu),
     setKey: SettingBoxKey.enableImgMenu,
     defaultVal: false,
-    onChanged: (value) => ImageGridView.enableImgMenu = value,
   ),
   SwitchModel(
     setKey: SettingBoxKey.feedBackEnable,
@@ -251,8 +244,8 @@ List<SettingsModel> get extraSettings => [
     leading: Icon(Icons.more_time_outlined),
     onTap: _showReplyDelayDialog,
   ),
-  const SplitModel(
-    normalModel: NormalModel.split(
+  SplitModel(
+    normalModel: const NormalModel.split(
       title: '设置代理',
       subtitle: '设置代理 host:port',
       leading: Icon(Icons.airplane_ticket_outlined),
@@ -260,6 +253,9 @@ List<SettingsModel> get extraSettings => [
     switchModel: SwitchModel.split(
       defaultVal: false,
       setKey: SettingBoxKey.enableSystemProxy,
+      // 代理运行期生效：开关/弹窗确认后重建 Dio 连接池（含 http11Dio），
+      // 避免改完设置只有 mpv 走代理、API/图片仍直连（A4-F6）。
+      onChanged: (_) => Request.resetAdaptersForNetworkChange(),
       onTap: _showProxyDialog,
     ),
   ),
@@ -312,13 +308,12 @@ List<SettingsModel> get extraSettings => [
     getSubtitle: () => '当前优先展示「${Pref.memberTab.title}」（下次进入用户页生效）',
     onTap: showMemberTabDialog,
   ),
-  SwitchModel(
+  const SwitchModel(
     title: '显示UP主页小店TAB',
     subtitle: '下次进入用户页生效',
-    leading: const Icon(Icons.shop_outlined),
+    leading: Icon(Icons.shop_outlined),
     setKey: SettingBoxKey.showMemberShop,
     defaultVal: false,
-    onChanged: (value) => MemberTabType.showMemberShop = value,
   ),
   NormalModel(
     onTap: showMineTabsDialog,
@@ -619,16 +614,28 @@ void _showProxyDialog(BuildContext context) {
           ),
         ),
         TextButton(
-          onPressed: () {
+          onPressed: () async {
             Get.back();
-            GStorage.setting.put(
+            await GStorage.setting.put(
               SettingBoxKey.systemProxyHost,
               systemProxyHost,
             );
-            GStorage.setting.put(
+            await GStorage.setting.put(
               SettingBoxKey.systemProxyPort,
               systemProxyPort,
             );
+            // 与 mpv 同一归一化/校验口径：非法配置回退直连，不静默拼坏代理串。
+            Request.resetAdaptersForNetworkChange();
+            final valid =
+                VideoUtils.resolveProxyConfig(
+                  enabled: Pref.enableSystemProxy,
+                  rawHost: systemProxyHost,
+                  rawPort: systemProxyPort,
+                ) !=
+                null;
+            if (Pref.enableSystemProxy && !valid) {
+              SmartDialog.showToast('代理配置无效，已回退直连');
+            }
           },
           child: const Text('确认'),
         ),

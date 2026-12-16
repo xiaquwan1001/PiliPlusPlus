@@ -1,4 +1,4 @@
-class ReplyControl {
+class ReplyInputControl {
   bool? inputDisable;
   String? rootInputText;
   String? childInputText;
@@ -19,7 +19,7 @@ class ReplyControl {
   bool? enableCmBizHelper;
   dynamic preloadResources;
 
-  ReplyControl({
+  ReplyInputControl({
     this.inputDisable,
     this.rootInputText,
     this.childInputText,
@@ -41,25 +41,26 @@ class ReplyControl {
     this.preloadResources,
   });
 
-  factory ReplyControl.fromJson(Map<String, dynamic> json) => ReplyControl(
-    inputDisable: json['input_disable'] as bool?,
-    rootInputText: json['root_input_text'] as String?,
-    childInputText: json['child_input_text'] as String?,
-    giveupInputText: json['giveup_input_text'] as String?,
-    screenshotIconState: json['screenshot_icon_state'] as int?,
-    uploadPictureIconState: json['upload_picture_icon_state'] as int?,
-    answerGuideText: json['answer_guide_text'] as String?,
-    answerGuideIconUrl: json['answer_guide_icon_url'] as String?,
-    answerGuideIosUrl: json['answer_guide_ios_url'] as String?,
-    answerGuideAndroidUrl: json['answer_guide_android_url'] as String?,
-    bgText: json['bg_text'] as String?,
-    emptyPage: json['empty_page'] as dynamic,
-    showType: json['show_type'] as int?,
-    showText: json['show_text'] as String?,
-    webSelection: json['web_selection'] as bool?,
-    disableJumpEmote: json['disable_jump_emote'] as bool?,
-    enableCharged: json['enable_charged'] as bool?,
-    enableCmBizHelper: json['enable_cm_biz_helper'] as bool?,
-    preloadResources: json['preload_resources'] as dynamic,
-  );
+  factory ReplyInputControl.fromJson(Map<String, dynamic> json) =>
+      ReplyInputControl(
+        inputDisable: json['input_disable'] as bool?,
+        rootInputText: json['root_input_text'] as String?,
+        childInputText: json['child_input_text'] as String?,
+        giveupInputText: json['giveup_input_text'] as String?,
+        screenshotIconState: json['screenshot_icon_state'] as int?,
+        uploadPictureIconState: json['upload_picture_icon_state'] as int?,
+        answerGuideText: json['answer_guide_text'] as String?,
+        answerGuideIconUrl: json['answer_guide_icon_url'] as String?,
+        answerGuideIosUrl: json['answer_guide_ios_url'] as String?,
+        answerGuideAndroidUrl: json['answer_guide_android_url'] as String?,
+        bgText: json['bg_text'] as String?,
+        emptyPage: json['empty_page'] as dynamic,
+        showType: json['show_type'] as int?,
+        showText: json['show_text'] as String?,
+        webSelection: json['web_selection'] as bool?,
+        disableJumpEmote: json['disable_jump_emote'] as bool?,
+        enableCharged: json['enable_charged'] as bool?,
+        enableCmBizHelper: json['enable_cm_biz_helper'] as bool?,
+        preloadResources: json['preload_resources'] as dynamic,
+      );
 }

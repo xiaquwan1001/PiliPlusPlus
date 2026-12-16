@@ -27,7 +27,6 @@ import 'package:piliplusplus/models_new/space/space_archive/data.dart';
 import 'package:piliplusplus/models_new/space/space_article/data.dart';
 import 'package:piliplusplus/models_new/space/space_audio/data.dart';
 import 'package:piliplusplus/models_new/space/space_cheese/data.dart';
-import 'package:piliplusplus/models_new/space/space_opus/data.dart';
 import 'package:piliplusplus/models_new/space/space_season_series/item.dart';
 import 'package:piliplusplus/models_new/space/space_shop/data.dart';
 import 'package:piliplusplus/models_new/upower_rank/data.dart';
@@ -202,49 +201,6 @@ abstract final class MemberHttp {
       return apiError(res.data);
     }
   }
-
-  // static Future<LoadingState> spaceStory({
-  //   required Object mid,
-  //   required Object aid,
-  //   required Object beforeSize,
-  //   required Object afterSize,
-  //   required Object cid,
-  //   required Object contain,
-  //   required Object index,
-  // }) async {
-  //   final params = {
-  //     'aid': aid,
-  //     'before_size': beforeSize,
-  //     'after_size': afterSize,
-  //     'cid': cid,
-  //     'contain': contain,
-  //     'index': index,
-  //     'build': 8430300,
-  //     'version': '8.43.0',
-  //     'c_locale': 'zh_CN',
-  //     'channel': 'master',
-  //     'mobi_app': 'android',
-  //     'platform': 'android',
-  //     's_locale': 'zh_CN',
-  //     'statistics': Constants.statisticsApp,
-  //     'vmid': mid,
-  //   };
-  //   final res = await Request().get(
-  //     Api.spaceStory,
-  //     queryParameters: params,
-  //     options: Options(
-  //       headers: {
-  //         'bili-http-engine': 'cronet',
-  //         'user-agent': Constants.userAgentApp,
-  //       },
-  //     ),
-  //   );
-  //   if (res.data['code'] == 0) {
-  //     return Success(res.data['data']);
-  //   } else {
-  //     return apiError(res.data);
-  //   }
-  // }
 
   static Future<LoadingState<SpaceData>> space({
     int? mid,
@@ -673,20 +629,6 @@ abstract final class MemberHttp {
     }
   }
 
-  // 获取up置顶
-  static Future<LoadingState<List<MemberTagItemModel>?>> getTopVideo() async {
-    final res = await Request().get(Api.getTopVideoApi);
-    if (res.data['code'] == 0) {
-      return Success(
-        (res.data['data'] as List?)
-            ?.map<MemberTagItemModel>((e) => MemberTagItemModel.fromJson(e))
-            .toList(),
-      );
-    } else {
-      return apiError(res.data);
-    }
-  }
-
   // 获取up播放数、点赞数
   static Future<LoadingState<Map>> memberView({required int mid}) async {
     final res = await Request().get(
@@ -728,29 +670,6 @@ abstract final class MemberHttp {
     );
     if (res.data['code'] == 0) {
       return Success(FollowData.fromJson(res.data['data']));
-    } else {
-      return apiError(res.data);
-    }
-  }
-
-  static Future<LoadingState<SpaceOpusData>> spaceOpus({
-    required int hostMid,
-    required int page,
-    String offset = '',
-    String type = 'all',
-  }) async {
-    final res = await Request().get(
-      Api.spaceOpus,
-      queryParameters: await WbiSign.makSign({
-        'host_mid': hostMid,
-        'page': page,
-        'offset': offset,
-        'type': type,
-        'web_location': 333.1387,
-      }),
-    );
-    if (res.data['code'] == 0) {
-      return Success(SpaceOpusData.fromJson(res.data['data']));
     } else {
       return apiError(res.data);
     }

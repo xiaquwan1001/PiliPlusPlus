@@ -278,7 +278,6 @@ SettingsModel getVideoFilterSelectModel({
   String? filterScope,
   ValueChanged<int>? onChanged,
 }) {
-  assert(!isFilter || onChanged != null);
   int value = GStorage.setting.get(key, defaultValue: defaultValue);
   return NormalModel(
     title: '$title${isFilter ? '过滤' : ''}',

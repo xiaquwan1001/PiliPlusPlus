@@ -9,9 +9,9 @@ import 'package:piliplusplus/utils/storage_pref.dart';
 import 'package:flutter/foundation.dart' show kDebugMode, debugPrint;
 
 abstract final class VideoUtils {
-  static CDNService cdnService = Pref.defaultCDNService;
-  static String? liveCdnUrl = Pref.liveCdnUrl;
-  static bool disableAudioCDN = Pref.disableAudioCDN;
+  static CDNService get cdnService => Pref.defaultCDNService;
+  static String? get liveCdnUrl => Pref.liveCdnUrl;
+  static bool get disableAudioCDN => Pref.disableAudioCDN;
 
   static const _proxyTf = 'proxy-tf-all-ws.bilivideo.com';
 
@@ -223,6 +223,24 @@ abstract final class VideoUtils {
     return host;
   }
 
+  /// 「设置代理」的唯一解析口径：Dio 连接池与 mpv `--http-proxy` 共用。
+  ///
+  /// 未开启、host 无法归一化（[normalizeProxyHost] 返回 null）或端口不在
+  /// 1..65535 时返回 null ⇒ 调用方保持直连，绝不拼出非法代理串。
+  static ({String host, int port})? resolveProxyConfig({
+    required bool enabled,
+    required String rawHost,
+    required String rawPort,
+  }) {
+    if (!enabled) return null;
+    final host = normalizeProxyHost(rawHost);
+    final port = int.tryParse(rawPort.trim());
+    if (host == null || port == null || port <= 0 || port > 65535) {
+      return null;
+    }
+    return (host: host, port: port);
+  }
+
   /// mpv 侧的 `--http-proxy`：让抓流也走「设置代理」里的 host:port。
   ///
   /// 此前只有 dart 侧请求（api/danmaku/图片）走系统代理，mpv 直连 CDN；
@@ -232,13 +250,13 @@ abstract final class VideoUtils {
   /// 该选项只在 `Player.create` 时生效，改设置后需要重建 Player 才生效
   /// （调用点的提示逻辑见 `PlPlayerController._warnProxyChanged`）。
   static Map<String, String> mpvProxyOptions() {
-    if (!Pref.enableSystemProxy) return const {};
-    final host = normalizeProxyHost(Pref.systemProxyHost);
-    final port = int.tryParse(Pref.systemProxyPort.trim());
-    if (host == null || port == null || port <= 0 || port > 65535) {
-      return const {};
-    }
-    return {'http-proxy': 'http://$host:$port'};
+    final proxy = resolveProxyConfig(
+      enabled: Pref.enableSystemProxy,
+      rawHost: Pref.systemProxyHost,
+      rawPort: Pref.systemProxyPort,
+    );
+    if (proxy == null) return const {};
+    return {'http-proxy': 'http://${proxy.host}:${proxy.port}'};
   }
 
   static AudioItem findTargetAudio(

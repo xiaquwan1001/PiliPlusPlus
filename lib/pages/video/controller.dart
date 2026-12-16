@@ -73,7 +73,8 @@ import 'package:collection/collection.dart';
 import 'package:dio/dio.dart' show Options;
 import 'package:extended_nested_scroll_view/extended_nested_scroll_view.dart'
     show ExtendedNestedScrollViewState;
-import 'package:flutter/foundation.dart' show kDebugMode, compute;
+import 'package:flutter/foundation.dart'
+    show kDebugMode, compute, visibleForTesting;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:flutter_volume_controller/flutter_volume_controller.dart';
 import 'package:get/get.dart';
@@ -890,13 +891,49 @@ class VideoDetailController extends GetxController
     );
   }
 
-  Future<void> _supplementVideoQualities() async {
-    final quality = data.missingVideoQualityBelowHighest;
+  Future<void> _supplementVideoQualities(
+    PlayUrlModel target, {
+    required int gen,
+    required int requestCid,
+  }) async {
+    final quality = target.missingVideoQualityBelowHighest;
     if (quality == -1) return;
     final result = await _getVideoUrl(quality);
     if (result case Success(:final response)) {
-      data.dash!.video!.merge(response.dash?.video);
+      mergeSupplementQualities(
+        target: target,
+        supplement: response,
+        gen: gen,
+        currentGen: _queryGen,
+        isClosed: isClosed,
+        capturedCid: requestCid,
+        currentCid: cid.value,
+      );
     }
+  }
+
+  /// 把补充画质的响应（[supplement]）合入本次请求捕获的 [target]。
+  ///
+  /// 只改 [target] 而不碰当前 `data` 字段，且 await 回来先校验代际/页面状态/
+  /// cid：切 P、换源或关页后旧响应一律丢弃，防止上一 cid 的 URL 混入新列表。
+  /// 返回是否真的合并。
+  @visibleForTesting
+  static bool mergeSupplementQualities({
+    required PlayUrlModel target,
+    required PlayUrlModel? supplement,
+    required int gen,
+    required int currentGen,
+    required bool isClosed,
+    required int capturedCid,
+    required int currentCid,
+  }) {
+    if (gen != currentGen || isClosed || capturedCid != currentCid) {
+      return false;
+    }
+    final videos = supplement?.dash?.video;
+    if (videos == null || videos.isEmpty) return false;
+    target.dash?.video?.merge(videos);
+    return true;
   }
 
   Volume? volume;
@@ -995,7 +1032,13 @@ class VideoDetailController extends GetxController
 
     if (result case Success(:final response)) {
       data = response;
-      if (data.dash != null) await _supplementVideoQualities();
+      if (data.dash != null) {
+        await _supplementVideoQualities(
+          response,
+          gen: gen,
+          requestCid: cid.value,
+        );
+      }
       if (gen != _queryGen || isClosed) return false;
 
       languages.value = data.language?.items;

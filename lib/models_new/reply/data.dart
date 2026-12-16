@@ -15,7 +15,7 @@ class ReplyData {
   int? blacklist;
   int? vote;
   Upper? upper;
-  ReplyControl? control;
+  ReplyInputControl? control;
   int? note;
   dynamic esportsGradeCard;
   dynamic callbacks;
@@ -62,7 +62,7 @@ class ReplyData {
         : Upper.fromJson(json['upper'] as Map<String, dynamic>),
     control: json['control'] == null
         ? null
-        : ReplyControl.fromJson(json['control'] as Map<String, dynamic>),
+        : ReplyInputControl.fromJson(json['control'] as Map<String, dynamic>),
     note: json['note'] as int?,
     esportsGradeCard: json['esports_grade_card'] as dynamic,
     callbacks: json['callbacks'] as dynamic,

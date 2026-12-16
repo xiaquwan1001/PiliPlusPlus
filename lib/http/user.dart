@@ -180,8 +180,14 @@ abstract final class UserHttp {
       SmartDialog.showToast('yeah！稍后再看');
       return const Success(null);
     } else {
-      SmartDialog.showToast(res.data['message'].toString());
-      return const Error(null);
+      // 调用方多为 fire-and-forget（不消费返回的 LoadingState），提示只能留在本层；
+      // 用 apiError 走码表并把 code 带出，标记已弹避免页面重复提示。
+      final err = apiError(res.data);
+      final message = err.toString();
+      if (message.isNotEmpty) {
+        SmartDialog.showToast(message);
+      }
+      return err.markedToasted();
     }
   }
 
@@ -200,8 +206,13 @@ abstract final class UserHttp {
       SmartDialog.showToast('yeah！成功移除');
       return const Success(null);
     } else {
-      SmartDialog.showToast(res.data['message'].toString());
-      return const Error(null);
+      // 同 toViewLater：调用方不消费返回值，提示留在本层并标记已弹。
+      final err = apiError(res.data);
+      final message = err.toString();
+      if (message.isNotEmpty) {
+        SmartDialog.showToast(message);
+      }
+      return err.markedToasted();
     }
   }
 
@@ -321,7 +332,7 @@ abstract final class UserHttp {
             .toList(),
       );
     } else {
-      return const Error(null);
+      return apiError(res.data);
     }
   }
 

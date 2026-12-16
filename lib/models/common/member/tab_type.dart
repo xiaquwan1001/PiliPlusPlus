@@ -11,7 +11,7 @@ enum MemberTabType {
   shop('小店'),
   ;
 
-  static bool showMemberShop = Pref.showMemberShop;
+  static bool get showMemberShop => Pref.showMemberShop;
 
   static bool contains(String type) {
     if (type == shop.name && !showMemberShop) {

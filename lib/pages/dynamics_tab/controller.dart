@@ -11,6 +11,7 @@ import 'package:piliplusplus/pages/dynamics/controller.dart';
 import 'package:piliplusplus/pages/main/controller.dart';
 import 'package:piliplusplus/services/account_service.dart';
 import 'package:piliplusplus/utils/extension/scroll_controller_ext.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 
@@ -21,6 +22,9 @@ class DynamicsTabController
   final DynamicsTabType dynamicsType;
 
   String? offset;
+
+  /// 退出页面/卸载时取消在飞的分页请求（A4-F4）。
+  final CancelToken _cancelToken = CancelToken();
 
   late final mainController = Get.find<MainController>();
   final dynamicsController = Get.find<DynamicsController>();
@@ -53,7 +57,15 @@ class DynamicsTabController
         type: dynamicsType,
         hostMid: dynamicsController.hostMid,
         tempBannedList: dynamicsController.tempBannedList,
+        cancelToken: _cancelToken,
       );
+
+  @override
+  void onClose() {
+    beginReqGen();
+    _cancelToken.cancel();
+    super.onClose();
+  }
 
   Future<void> onRemove(int index, dynamic dynamicId) async {
     final res = await MsgHttp.removeDynamic(dynIdStr: dynamicId);

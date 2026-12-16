@@ -59,7 +59,7 @@ class ImageModel {
   bool get isLivePhoto =>
       _isLivePhoto ??= enableLivePhoto && liveUrl?.isNotEmpty == true;
 
-  static bool enableLivePhoto = Pref.enableLivePhoto;
+  static bool get enableLivePhoto => Pref.enableLivePhoto;
 }
 
 class ImageGridView extends StatelessWidget {
@@ -74,7 +74,7 @@ class ImageGridView extends StatelessWidget {
   final VoidCallback? onViewImage;
   final bool fullScreen;
 
-  static bool horizontalPreview = Pref.horizontalPreview;
+  static bool get horizontalPreview => Pref.horizontalPreview;
   static final _regex = RegExp(r'/videoV|/dynamicDetail$|/articlePage');
 
   void _onTap(BuildContext context, int index) {
@@ -139,7 +139,7 @@ class ImageGridView extends StatelessWidget {
     );
   }
 
-  static bool enableImgMenu = Pref.enableImgMenu;
+  static bool get enableImgMenu => Pref.enableImgMenu;
 
   void _showMenu(BuildContext context, int index, Offset offset) {
     HapticFeedback.mediumImpact();

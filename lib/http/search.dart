@@ -45,13 +45,20 @@ abstract final class SearchHttp {
       }),
     );
     final resData = res.data;
-    if (resData is Map && resData['code'] == 0) {
-      try {
-        return Success(SearchSuggestModel.fromJson(resData['data']['result']));
-      } catch (_) {
-        if (kDebugMode) rethrow;
+    if (resData is Map) {
+      if (resData['code'] == 0) {
+        try {
+          return Success(
+            SearchSuggestModel.fromJson(resData['data']['result']),
+          );
+        } catch (_) {
+          if (kDebugMode) rethrow;
+        }
+      } else {
+        return apiError(resData);
       }
     }
+    // 白名单（非服务端码）：解析失败 / 非 Map body 的兜底（调用方只在 Success 时用结果）。
     return const Error(null);
   }
 
@@ -109,6 +116,7 @@ abstract final class SearchHttp {
         final vVoucher = dataData['v_voucher'];
         if (vVoucher != null) {
           // RequestUtils.validate(vVoucher, onSuccess);
+          // 白名单（特例）：HTTP 成功但带风控票据 v_voucher，无服务端错误码。
           return const Error('触发风控');
         }
         try {
@@ -123,12 +131,14 @@ abstract final class SearchHttp {
             } as R,
           );
         } catch (e, s) {
+          // 白名单（非服务端码）：响应解析异常，原样展示异常文本。
           return Error('$e\n\n$s');
         }
       } else {
-        return Error(resData['message'], code: resData['code']);
+        return apiError(resData);
       }
     } else {
+      // 白名单（非服务端码）：响应 body 不是 JSON Map，无码可查。
       return const Error('服务器错误');
     }
   }

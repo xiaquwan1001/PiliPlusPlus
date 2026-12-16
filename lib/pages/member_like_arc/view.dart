@@ -1,11 +1,9 @@
 import 'package:piliplusplus/common/skeleton/video_card_v.dart';
 import 'package:piliplusplus/common/sliver_single_child_delegate.dart';
 import 'package:piliplusplus/common/style.dart';
-import 'package:piliplusplus/common/widgets/flutter/refresh_indicator.dart';
-import 'package:piliplusplus/common/widgets/loading_widget/http_error.dart';
 import 'package:piliplusplus/common/widgets/scaffold/simple_scaffold.dart';
-import 'package:piliplusplus/http/loading_state.dart';
 import 'package:piliplusplus/models_new/member/coin_like_arc/item.dart';
+import 'package:piliplusplus/pages/common/paged_grid_page.dart';
 import 'package:piliplusplus/pages/member_coin_arc/widgets/item.dart';
 import 'package:piliplusplus/pages/member_like_arc/controller.dart';
 import 'package:piliplusplus/utils/accounts.dart';
@@ -21,7 +19,7 @@ class MemberLikeArcPage extends StatefulWidget {
     this.name,
   });
 
-  final dynamic mid;
+  final int mid;
   final String? name;
 
   @override
@@ -41,6 +39,14 @@ class _MemberLikeArcPageState extends State<MemberLikeArcPage> {
     );
   }
 
+  late final gridDelegate = SliverGridDelegateWithExtentAndRatio(
+    mainAxisSpacing: Style.cardSpace,
+    crossAxisSpacing: Style.cardSpace,
+    maxCrossAxisExtent: Grid.smallCardWidth,
+    childAspectRatio: Style.aspectRatio,
+    mainAxisExtent: MediaQuery.textScalerOf(context).scale(75),
+  );
+
   @override
   Widget build(BuildContext context) {
     final padding = MediaQuery.viewPaddingOf(context);
@@ -50,60 +56,24 @@ class _MemberLikeArcPageState extends State<MemberLikeArcPage> {
           '${widget.mid == mid ? '我' : '${widget.name}'}的推荐',
         ),
       ),
-      body: refreshIndicator(
-        onRefresh: _ctr.onRefresh,
-        child: CustomScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          slivers: [
-            SliverPadding(
-              padding: EdgeInsets.only(
-                top: 7,
-                left: Style.safeSpace + padding.left,
-                right: Style.safeSpace + padding.right,
-                bottom: padding.bottom + 100,
-              ),
-              sliver: Obx(() => _buildBody(_ctr.loadingState.value)),
-            ),
-          ],
+      body: PagedGridPage<CoinLikeArcItem>(
+        controller: _ctr,
+        padding: EdgeInsets.only(
+          top: 7,
+          left: Style.safeSpace + padding.left,
+          right: Style.safeSpace + padding.right,
+          bottom: padding.bottom + 100,
         ),
+        gridDelegate: gridDelegate,
+        skeleton: SliverGrid(
+          gridDelegate: gridDelegate,
+          delegate: const SliverSingleChildDelegate(
+            count: 16,
+            child: VideoCardVSkeleton(),
+          ),
+        ),
+        itemBuilder: (context, item, index) => MemberCoinLikeItem(item: item),
       ),
     );
-  }
-
-  late final gridDelegate = SliverGridDelegateWithExtentAndRatio(
-    mainAxisSpacing: Style.cardSpace,
-    crossAxisSpacing: Style.cardSpace,
-    maxCrossAxisExtent: Grid.smallCardWidth,
-    childAspectRatio: Style.aspectRatio,
-    mainAxisExtent: MediaQuery.textScalerOf(context).scale(75),
-  );
-
-  Widget _buildBody(LoadingState<List<CoinLikeArcItem>?> loadingState) {
-    return switch (loadingState) {
-      Loading() => SliverGrid(
-        gridDelegate: gridDelegate,
-        delegate: const SliverSingleChildDelegate(
-          count: 16,
-          child: VideoCardVSkeleton(),
-        ),
-      ),
-      Success(:final response) =>
-        response != null && response.isNotEmpty
-            ? SliverGrid.builder(
-                gridDelegate: gridDelegate,
-                itemCount: response.length,
-                itemBuilder: (context, index) {
-                  if (index == response.length - 1) {
-                    _ctr.onLoadMore();
-                  }
-                  return MemberCoinLikeItem(item: response[index]);
-                },
-              )
-            : HttpError(onReload: _ctr.onReload),
-      Error(:final errMsg) => HttpError(
-        errMsg: errMsg,
-        onReload: _ctr.onReload,
-      ),
-    };
   }
 }

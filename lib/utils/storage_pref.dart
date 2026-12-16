@@ -60,7 +60,7 @@ abstract final class Pref {
       PrefDecode.sanitizeEnumIndexPrefs(_setting, _video);
 
   static UserInfoData? get userInfoCache =>
-      GStorage.userInfo.get('userInfoCache');
+      UserInfoCache.read(GStorage.userInfo, mid: Accounts.main.mid);
 
   static List<double> get dynamicDetailRatio => List<double>.from(
     _setting.get(
@@ -72,13 +72,14 @@ abstract final class Pref {
   static Set<int> get blackMids =>
       _localCache.get(LocalCacheKey.blackMids, defaultValue: <int>{});
 
-  static set blackMids(Set<int> blackMidsSet) =>
-      _localCache.put(LocalCacheKey.blackMids, blackMidsSet);
+  static set blackMids(Set<int> blackMidsSet) {
+    // 写箱同时同步进程内集合：读取方持有的 `GlobalData().blackMids` 不能与箱分叉。
+    GlobalData().blackMids = blackMidsSet;
+    _localCache.put(LocalCacheKey.blackMids, blackMidsSet);
+  }
 
-  static RuleFilter get danmakuFilterRule => _localCache.get(
-    LocalCacheKey.danmakuFilterRules,
-    defaultValue: RuleFilter.empty(),
-  );
+  static RuleFilter get danmakuFilterRule =>
+      DanmakuRuleStore.read(_localCache);
 
   static void setBlackMid(int mid) => _localCache.put(
     LocalCacheKey.blackMids,

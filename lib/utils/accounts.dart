@@ -2,7 +2,10 @@ import 'package:piliplusplus/http/init.dart';
 import 'package:piliplusplus/models/common/account_type.dart';
 import 'package:piliplusplus/pages/mine/controller.dart';
 import 'package:piliplusplus/utils/accounts/account.dart';
+import 'package:piliplusplus/utils/cache_keys.dart';
+import 'package:piliplusplus/utils/global_data.dart';
 import 'package:piliplusplus/utils/login_utils.dart';
+import 'package:piliplusplus/utils/storage.dart';
 import 'package:piliplusplus/utils/storage_pref.dart';
 import 'package:hive_ce/hive.dart';
 
@@ -88,6 +91,12 @@ abstract final class Accounts {
   }
 
   static Future<void> set(AccountType key, Account account) async {
+    if (key == AccountType.main) {
+      // 切号先清上一账号的用户信息快照并复位 GlobalData：后续登录校验失败
+      // 或弱网时不能继续读到旧账号的 uname/face/VIP/coins（A3-02 / A2-05）。
+      await UserInfoCache.clear(GStorage.userInfo);
+      GlobalData().resetForAccountSwitch();
+    }
     final oldAccount = accountMode[key.index];
     // 槽位归属只记在登录账号上（[LoginAccount.type]）：[AnonymousAccount] 是 factory
     // 单例，几个匿名槽位本来就是同一个实例，往它的 type 写 key 等于把归属写到所有

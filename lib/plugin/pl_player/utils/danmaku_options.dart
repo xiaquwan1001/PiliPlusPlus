@@ -5,21 +5,21 @@ import 'package:piliplusplus/utils/storage_pref.dart';
 import 'package:canvas_danmaku/canvas_danmaku.dart';
 
 abstract final class DanmakuOptions {
-  static final Set<int> blockTypes = Pref.danmakuBlockType;
-  static bool blockColorful = blockTypes.contains(6);
+  static Set<int> get blockTypes => Pref.danmakuBlockType;
+  static bool get blockColorful => blockTypes.contains(6);
 
-  static int danmakuWeight = Pref.danmakuWeight;
-  static double danmakuFontScaleFS = Pref.danmakuFontScaleFS;
-  static double danmakuFontScale = Pref.danmakuFontScale;
-  static int danmakuFontWeight = Pref.danmakuFontWeight;
-  static double danmakuShowArea = Pref.danmakuShowArea;
-  static double danmakuDuration = Pref.danmakuDuration;
-  static double danmakuStaticDuration = Pref.danmakuStaticDuration;
-  static double danmakuStrokeWidth = Pref.danmakuStrokeWidth;
-  static bool danmakuFixedV = Pref.danmakuFixedV;
-  static bool danmakuStatic2Scroll = Pref.danmakuStatic2Scroll;
-  static bool danmakuMassiveMode = Pref.danmakuMassiveMode;
-  static double danmakuLineHeight = Pref.danmakuLineHeight;
+  static int get danmakuWeight => Pref.danmakuWeight;
+  static double get danmakuFontScaleFS => Pref.danmakuFontScaleFS;
+  static double get danmakuFontScale => Pref.danmakuFontScale;
+  static int get danmakuFontWeight => Pref.danmakuFontWeight;
+  static double get danmakuShowArea => Pref.danmakuShowArea;
+  static double get danmakuDuration => Pref.danmakuDuration;
+  static double get danmakuStaticDuration => Pref.danmakuStaticDuration;
+  static double get danmakuStrokeWidth => Pref.danmakuStrokeWidth;
+  static bool get danmakuFixedV => Pref.danmakuFixedV;
+  static bool get danmakuStatic2Scroll => Pref.danmakuStatic2Scroll;
+  static bool get danmakuMassiveMode => Pref.danmakuMassiveMode;
+  static double get danmakuLineHeight => Pref.danmakuLineHeight;
 
   static bool get sameFontScale => danmakuFontScale == danmakuFontScaleFS;
 

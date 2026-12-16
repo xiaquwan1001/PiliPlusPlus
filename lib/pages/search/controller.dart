@@ -11,6 +11,7 @@ import 'package:piliplusplus/utils/extension/get_ext.dart';
 import 'package:piliplusplus/utils/extension/string_ext.dart';
 import 'package:piliplusplus/utils/id_utils.dart';
 import 'package:piliplusplus/utils/storage.dart';
+import 'package:piliplusplus/utils/storage_key.dart';
 import 'package:piliplusplus/utils/storage_pref.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -53,7 +54,7 @@ abstract class DebounceStreamState<T extends StatefulWidget, S> extends State<T>
 
 class BaseSearchController extends GetxController {
   final historyList = List<String>.from(
-    GStorage.historyWord.get('cacheList') ?? const <String>[],
+    GStorage.historyWord.get(BoxKey.searchHistory) ?? const <String>[],
   ).obs;
 
   late final Rx<LoadingState<SearchTrendingData>> trendingState;
@@ -194,7 +195,7 @@ class SSearchController extends GetxController
       if (index != 0) {
         if (index != -1) historyList.removeAt(index);
         historyList.insert(0, text);
-        GStorage.historyWord.put('cacheList', historyList);
+        GStorage.historyWord.put(BoxKey.searchHistory, historyList);
       }
     }
 
@@ -245,7 +246,7 @@ class SSearchController extends GetxController
 
   void onLongSelect(String word) {
     historyList.remove(word);
-    GStorage.historyWord.put('cacheList', historyList);
+    GStorage.historyWord.put(BoxKey.searchHistory, historyList);
   }
 
   void onClearHistory() {
@@ -254,7 +255,7 @@ class SSearchController extends GetxController
       title: const Text('确定清空搜索历史？'),
       onConfirm: () {
         historyList.clear();
-        GStorage.historyWord.delete('cacheList');
+        GStorage.historyWord.delete(BoxKey.searchHistory);
       },
     );
   }

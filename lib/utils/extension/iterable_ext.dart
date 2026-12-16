@@ -1,3 +1,5 @@
+import 'package:piliplusplus/utils/global_data.dart';
+
 extension NullableIterableExt<T> on Iterable<T>? {
   bool get isNullOrEmpty => this == null || this!.isEmpty;
 }
@@ -14,6 +16,11 @@ extension IterableExt<T> on Iterable<T> {
     }
     return value;
   }
+
+  /// 过滤掉 [test] 取出 mid 落在全局黑名单里的元素
+  /// （原 `global_data.dart` 里的同名扩展，A5-B1 归位）。
+  Iterable<T> whereNotBlocked(Object? /* mid */ Function(T element) test) =>
+      where((e) => !GlobalData().blackMids.contains(test(e)));
 
   Iterable<List<R>> mapChunked<R>(int size, R Function(T e) toElement) sync* {
     Iterator<T> iterator = this.iterator;

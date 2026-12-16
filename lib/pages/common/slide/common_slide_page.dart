@@ -21,7 +21,7 @@ mixin CommonSlideMixin<T extends CommonSlidePage> on State<T>, TickerProvider {
   late final bool enableSlide;
   late final AnimationController _animController;
   SlideDragGestureRecognizer? _slideDragGestureRecognizer;
-  static bool slideDismissReplyPage = Pref.slideDismissReplyPage;
+  static bool get slideDismissReplyPage => Pref.slideDismissReplyPage;
 
   bool isDxAllowed(double dx) {
     return enableSlide

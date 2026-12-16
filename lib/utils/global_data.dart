@@ -33,6 +33,13 @@ class GlobalData {
     showMedal = Pref.showMedal;
   }
 
+  /// 切号/登出时复位进程内状态（A2-05）：按当前 `Pref` 回填快照字段，并清掉
+  /// 上一个账号的硬币数（登录校验失败窗口内不能继续展示/扣减旧余额）。
+  void resetForAccountSwitch() {
+    reloadFromPref();
+    coins = null;
+  }
+
   // 私有构造函数
   GlobalData._();
 
@@ -41,9 +48,4 @@ class GlobalData {
 
   // 获取全局实例
   factory GlobalData() => _instance;
-}
-
-extension IterableExt<E> on Iterable<E> {
-  Iterable<E> whereNotBlocked(Object? /* mid */ Function(E element) test) =>
-      where((e) => !GlobalData().blackMids.contains(test(e)));
 }

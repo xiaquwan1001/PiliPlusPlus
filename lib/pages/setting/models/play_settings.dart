@@ -1,7 +1,6 @@
 import 'dart:io' show Platform;
 
 import 'package:piliplusplus/common/widgets/custom_icon.dart';
-import 'package:piliplusplus/common/widgets/image_grid/image_grid_view.dart';
 import 'package:piliplusplus/models/common/audio_normalization.dart';
 import 'package:piliplusplus/models/common/super_chat_type.dart';
 import 'package:piliplusplus/models/common/super_resolution_type.dart';
@@ -194,12 +193,11 @@ List<SettingsModel> get playSettings => [
     setKey: SettingBoxKey.horizontalMemberPage,
     defaultVal: Pref.horizontalScreen,
   ),
-  SwitchModel(
+  const SwitchModel(
     title: '横屏在侧栏打开图片预览',
-    leading: const Icon(Icons.photo_outlined),
+    leading: Icon(Icons.photo_outlined),
     setKey: SettingBoxKey.horizontalPreview,
     defaultVal: false,
-    onChanged: (value) => ImageGridView.horizontalPreview = value,
   ),
   const SwitchModel(
     title: '显示视频警告/争议信息',

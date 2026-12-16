@@ -74,13 +74,12 @@ List<SettingsModel> get videoSettings => [
     setKey: SettingBoxKey.cdnSpeedTest,
     defaultVal: true,
   ),
-  SwitchModel(
+  const SwitchModel(
     title: '音频不跟随 CDN 设置',
     subtitle: '直接采用备用 URL，可解决部分视频无声',
-    leading: const Icon(MdiIcons.musicNotePlus),
+    leading: Icon(MdiIcons.musicNotePlus),
     setKey: SettingBoxKey.disableAudioCDN,
     defaultVal: false,
-    onChanged: (value) => VideoUtils.disableAudioCDN = value,
   ),
   NormalModel(
     title: '默认画质',
@@ -198,7 +197,6 @@ Future<void> _showCDNDialog(BuildContext context, VoidCallback setState) async {
     builder: (context) => const CdnSelectDialog(),
   );
   if (res != null) {
-    VideoUtils.cdnService = res;
     await PrefWrites.cdnService(res);
     setState();
   }
@@ -235,7 +233,6 @@ Future<void> _showLiveCDNDialog(
   );
   if (res != null) {
     if (res.isEmpty) {
-      res = null;
       await GStorage.setting.delete(SettingBoxKey.liveCdnUrl);
     } else {
       if (!res.startsWith('http')) {
@@ -243,7 +240,6 @@ Future<void> _showLiveCDNDialog(
       }
       await GStorage.setting.put(SettingBoxKey.liveCdnUrl, res);
     }
-    VideoUtils.liveCdnUrl = res;
     setState();
   }
 }

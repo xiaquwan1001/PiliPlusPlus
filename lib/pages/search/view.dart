@@ -422,7 +422,7 @@ class _SearchPageState extends State<SearchPage> {
       onImport: (json) {
         final list = List<String>.from(json);
         _searchController.historyList.value = list;
-        GStorage.historyWord.put('cacheList', list);
+        GStorage.historyWord.put(BoxKey.searchHistory, list);
       },
     ),
   );

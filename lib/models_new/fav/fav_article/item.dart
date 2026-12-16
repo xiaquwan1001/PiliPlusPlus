@@ -1,6 +1,6 @@
 import 'package:piliplusplus/models_new/fav/fav_article/author.dart';
 import 'package:piliplusplus/models_new/fav/fav_article/cover.dart';
-import 'package:piliplusplus/models_new/fav/fav_article/stat.dart';
+import 'package:piliplusplus/models_new/space/space_opus/stat.dart';
 
 class FavArticleItemModel {
   String? opusId;
