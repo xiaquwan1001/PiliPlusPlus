@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:piliplusplus/common/widgets/color_palette.dart';
 import 'package:piliplusplus/common/widgets/custom_toast.dart';
 import 'package:piliplusplus/common/widgets/dialog/dialog.dart';
-import 'package:piliplusplus/common/widgets/image/network_img_layer.dart';
 import 'package:piliplusplus/common/widgets/scroll_physics.dart'
     show kSpringDescription;
 import 'package:piliplusplus/common/widgets/stateful_builder.dart';
@@ -649,13 +648,11 @@ void showReduceColorDialog(BuildContext context, VoidCallback setState) {
         onChanged: (Color? color) {
           if (color != null && color != reduceLuxColor) {
             if (color == Colors.white) {
-              NetworkImgLayer.reduceLuxColor = null;
               GStorage.setting.delete(SettingBoxKey.reduceLuxColor);
               SmartDialog.showToast('设置成功');
               setState();
             } else {
               void onConfirm() {
-                NetworkImgLayer.reduceLuxColor = color;
                 GStorage.setting.put(
                   SettingBoxKey.reduceLuxColor,
                   color.toARGB32(),
@@ -699,7 +696,6 @@ Future<void> showToastDialog(
     ),
   );
   if (res != null) {
-    CustomToast.toastOpacity = res;
     await GStorage.setting.put(SettingBoxKey.defaultToastOp, res);
     SmartDialog.showToast('设置成功');
     setState();

@@ -4,6 +4,7 @@ import 'package:piliplusplus/http/browser_ua.dart';
 import 'package:piliplusplus/http/error_msg.dart';
 import 'package:piliplusplus/http/init.dart';
 import 'package:piliplusplus/http/loading_state.dart';
+import 'package:piliplusplus/http/response_wrap.dart';
 import 'package:piliplusplus/models/common/account_type.dart';
 import 'package:piliplusplus/models/common/live/live_contribution_rank_type.dart';
 import 'package:piliplusplus/models/common/live/live_search_type.dart';
@@ -78,11 +79,7 @@ abstract final class LiveHttp {
       // 发弹幕是非幂等写：-352 后不得自动重放（REVIEW-B6 P2-①）。
       options: Options(extra: {Request.wbiNoReplayExtra: true}),
     );
-    if (res.data['code'] == 0) {
-      return const Success(null);
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse<void>(res, (_) {});
   }
 
   static Future<LoadingState<RoomPlayInfoData>> liveRoomInfo({
@@ -106,6 +103,8 @@ abstract final class LiveHttp {
         'web_location': 444.8,
       }),
     );
+    // 成功分支带 try/catch 把解析异常降级成 Error；[wrapResponse] 不捕获
+    // parse 异常，硬套会改变异常降级语义，保留手写。
     if (res.data['code'] == 0) {
       try {
         return Success(RoomPlayInfoData.fromJson(res.data['data']));
@@ -124,11 +123,7 @@ abstract final class LiveHttp {
       Api.liveRoomInfoH5,
       queryParameters: {'room_id': roomId},
     );
-    if (res.data['code'] == 0) {
-      return Success(RoomInfoH5Data.fromJson(res.data['data']));
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse(res, (body) => RoomInfoH5Data.fromJson(body['data']));
   }
 
   static Future<LoadingState<List<DanmakuMsg>?>> liveRoomDmPrefetch({
@@ -144,6 +139,7 @@ abstract final class LiveHttp {
         },
       ),
     );
+    // 同 liveRoomInfo：成功分支 try/catch 降级 + 非 data 嵌套形态，保留手写。
     if (res.data['code'] == 0) {
       try {
         return Success(
@@ -169,6 +165,7 @@ abstract final class LiveHttp {
         'web_location': 444.8,
       }),
     );
+    // 成功分支带 try/catch 异常降级；[wrapResponse] 不捕获，保留手写。
     if (res.data['code'] == 0) {
       try {
         return Success(LiveDmInfoData.fromJson(res.data['data']));
@@ -187,11 +184,10 @@ abstract final class LiveHttp {
       Api.getLiveEmoticons,
       queryParameters: {'platform': 'pc', 'room_id': roomId},
     );
-    if (res.data['code'] == 0) {
-      return Success(LiveEmoteData.fromJson(res.data['data']).data);
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse(
+      res,
+      (body) => LiveEmoteData.fromJson(body['data']).data,
+    );
   }
 
   static Future<LoadingState<LiveIndexData>> liveFeedIndex({
@@ -241,11 +237,7 @@ abstract final class LiveHttp {
         },
       ),
     );
-    if (res.data['code'] == 0) {
-      return Success(LiveIndexData.fromJson(res.data['data']));
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse(res, (body) => LiveIndexData.fromJson(body['data']));
   }
 
   static Future<LoadingState<LiveFollowData>> liveFollow(int page) async {
@@ -258,11 +250,7 @@ abstract final class LiveHttp {
         'hit_ab': true,
       },
     );
-    if (res.data['code'] == 0) {
-      return Success(LiveFollowData.fromJson(res.data['data']));
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse(res, (body) => LiveFollowData.fromJson(body['data']));
   }
 
   static Future<LoadingState<LiveSecondData>> liveSecondList({
@@ -319,11 +307,7 @@ abstract final class LiveHttp {
         },
       ),
     );
-    if (res.data['code'] == 0) {
-      return Success(LiveSecondData.fromJson(res.data['data']));
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse(res, (body) => LiveSecondData.fromJson(body['data']));
   }
 
   static Future<LoadingState<List<AreaList>?>> liveAreaList() async {
@@ -343,15 +327,12 @@ abstract final class LiveHttp {
     };
     AppSign.appSign(params);
     final res = await Request().get(Api.liveAreaList, queryParameters: params);
-    if (res.data['code'] == 0) {
-      return Success(
-        (res.data['data']?['list'] as List?)
-            ?.map((e) => AreaList.fromJson(e))
-            .toList(),
-      );
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse(
+      res,
+      (body) => (body['data']?['list'] as List?)
+          ?.map((e) => AreaList.fromJson(e))
+          .toList(),
+    );
   }
 
   static Future<LoadingState<List<AreaItem>>> getLiveFavTag() async {
@@ -372,16 +353,14 @@ abstract final class LiveHttp {
     AppSign.appSign(params);
     final res = await Request().get(Api.getLiveFavTag, queryParameters: params);
 
-    if (res.data['code'] == 0) {
-      return Success(
-        (res.data['data']?['tags'] as List?)
-                ?.map((e) => AreaItem.fromJson(e))
-                .toList() ??
-            <AreaItem>[],
-      );
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse(
+      res,
+      (body) =>
+          (body['data']?['tags'] as List?)
+              ?.map((e) => AreaItem.fromJson(e))
+              .toList() ??
+          <AreaItem>[],
+    );
   }
 
   static Future<LoadingState<void>> setLiveFavTag({required String ids}) async {
@@ -407,11 +386,7 @@ abstract final class LiveHttp {
       options: Options(contentType: Headers.formUrlEncodedContentType),
     );
 
-    if (res.data['code'] == 0) {
-      return const Success(null);
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse<void>(res, (_) {});
   }
 
   static Future<LoadingState<List<AreaItem>?>> liveRoomAreaList({
@@ -439,13 +414,11 @@ abstract final class LiveHttp {
       Api.liveRoomAreaList,
       queryParameters: params,
     );
-    if (res.data['code'] == 0) {
-      return Success(
-        (res.data['data'] as List?)?.map((e) => AreaItem.fromJson(e)).toList(),
-      );
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse(
+      res,
+      (body) =>
+          (body['data'] as List?)?.map((e) => AreaItem.fromJson(e)).toList(),
+    );
   }
 
   static Future<LoadingState<LiveSearchData>> liveSearch({
@@ -473,11 +446,7 @@ abstract final class LiveHttp {
     };
     AppSign.appSign(params);
     final res = await Request().get(Api.liveSearch, queryParameters: params);
-    if (res.data['code'] == 0) {
-      return Success(LiveSearchData.fromJson(res.data['data']));
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse(res, (body) => LiveSearchData.fromJson(body['data']));
   }
 
   static Future<LoadingState<LiveInfoByUserData>> getLiveInfoByUser(
@@ -492,11 +461,10 @@ abstract final class LiveHttp {
         'web_location': 444.8,
       }),
     );
-    if (res.data['code'] == 0) {
-      return Success(LiveInfoByUserData.fromJson(res.data['data']));
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse(
+      res,
+      (body) => LiveInfoByUserData.fromJson(body['data']),
+    );
   }
 
   static Future<LoadingState<void>> addShieldKeyword({
@@ -508,11 +476,7 @@ abstract final class LiveHttp {
       data: {'keyword': keyword, 'csrf': csrf, 'csrf_token': csrf},
       options: Options(contentType: Headers.formUrlEncodedContentType),
     );
-    if (res.data['code'] == 0) {
-      return const Success(null);
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse<void>(res, (_) {});
   }
 
   static Future<LoadingState<void>> delShieldKeyword({
@@ -524,11 +488,7 @@ abstract final class LiveHttp {
       data: {'keyword': keyword, 'csrf': csrf, 'csrf_token': csrf},
       options: Options(contentType: Headers.formUrlEncodedContentType),
     );
-    if (res.data['code'] == 0) {
-      return const Success(null);
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse<void>(res, (_) {});
   }
 
   static Future<LoadingState<ShieldUserList>> liveShieldUser({
@@ -548,11 +508,7 @@ abstract final class LiveHttp {
       },
       options: Options(contentType: Headers.formUrlEncodedContentType),
     );
-    if (res.data['code'] == 0) {
-      return Success(ShieldUserList.fromJson(res.data['data']));
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse(res, (body) => ShieldUserList.fromJson(body['data']));
   }
 
   static Future<LoadingState<void>> liveLikeReport({
@@ -576,11 +532,7 @@ abstract final class LiveHttp {
       }),
       options: Options(extra: {Request.wbiNoReplayExtra: true}),
     );
-    if (res.data['code'] == 0) {
-      return const Success(null);
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse<void>(res, (_) {});
   }
 
   @pragma('vm:notify-debugger-on-exception')
@@ -589,6 +541,7 @@ abstract final class LiveHttp {
       Api.superChatMsg,
       queryParameters: {'room_id': roomId},
     );
+    // 成功分支带 try/catch 降级成 Error(e, s)，保留手写。
     if (res.data['code'] == 0) {
       try {
         return Success(SuperChatData.fromJson(res.data['data'], roomId));
@@ -633,11 +586,7 @@ abstract final class LiveHttp {
       data: data,
       options: Options(contentType: Headers.formUrlEncodedContentType),
     );
-    if (res.data['code'] == 0) {
-      return const Success(null);
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse<void>(res, (_) {});
   }
 
   static Future<LoadingState<LiveContributionRankData>> liveContributionRank({
@@ -659,6 +608,7 @@ abstract final class LiveHttp {
         'web_location': 444.8,
       }),
     );
+    // 成功分支带 try/catch 降级成 Error(e, s)，保留手写。
     if (res.data['code'] == 0) {
       try {
         return Success(LiveContributionRankData.fromJson(res.data['data']));
@@ -699,11 +649,7 @@ abstract final class LiveHttp {
       },
       options: Options(contentType: Headers.formUrlEncodedContentType),
     );
-    if (res.data['code'] == 0) {
-      return const Success(null);
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse<void>(res, (_) {});
   }
 
   static Future<LoadingState<MedalWallData>> liveMedalWall({
@@ -713,11 +659,7 @@ abstract final class LiveHttp {
       Api.liveMedalWall,
       queryParameters: {'target_id': mid},
     );
-    if (res.data['code'] == 0) {
-      return Success(MedalWallData.fromJson(res.data['data']));
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse(res, (body) => MedalWallData.fromJson(body['data']));
   }
 
   static Future<LoadingState<void>> liveFeedback(
@@ -747,11 +689,7 @@ abstract final class LiveHttp {
     };
     AppSign.appSign(params);
     final res = await Request().get(Api.liveFeedback, queryParameters: params);
-    if (res.data['code'] == 0) {
-      return const Success(null);
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse<void>(res, (_) {});
   }
 
   static Future<LoadingState<String?>> liveMedalName(Object uid) async {
@@ -759,6 +697,7 @@ abstract final class LiveHttp {
       Api.liveMasterInfo,
       queryParameters: {'uid': uid},
     );
+    // 成功分支带 try/catch 降级通传，保留手写。
     if (res.data['code'] == 0) {
       try {
         // 链式解包补 null-aware：`data`/`medal_name` 缺一个都不能抛 TypeError（B4-13）。
@@ -805,6 +744,7 @@ abstract final class LiveHttp {
         liveTraceEParams(traceReq: traceReq, csrf: heartbeat.csrf),
       ),
     );
+    // 成功分支带 seqId++ 副作用 + try/catch 降级，保留手写。
     if (res.data['code'] == 0) {
       try {
         traceReq.seqId++;
@@ -846,6 +786,7 @@ abstract final class LiveHttp {
         'csrf': heartbeat.csrf,
       }),
     );
+    // 成功分支带 seqId++ 副作用 + try/catch 降级，保留手写。
     if (res.data['code'] == 0) {
       try {
         traceReq.seqId++;
@@ -873,11 +814,7 @@ abstract final class LiveHttp {
         'target_id': ?targetId,
       },
     );
-    if (res.data['code'] == 0) {
-      return Success(FansMedalData.fromJson(res.data['data']));
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse(res, (body) => FansMedalData.fromJson(body['data']));
   }
 
   static Future<LoadingState<Medal>> userMedalInfo({
@@ -888,11 +825,7 @@ abstract final class LiveHttp {
       Api.userMedalInfo,
       queryParameters: {'uid': uid, 'up_uid': upId},
     );
-    if (res.data['code'] == 0) {
-      return Success(Medal.fromJson(res.data['data']));
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse(res, (body) => Medal.fromJson(body['data']));
   }
 
   static Future<LoadingState<void>> wearFansMedal({
@@ -910,11 +843,7 @@ abstract final class LiveHttp {
       },
       options: Options(contentType: Headers.formUrlEncodedContentType),
     );
-    if (res.data['code'] == 0) {
-      return const Success(null);
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse<void>(res, (_) {});
   }
 
   static Future<LoadingState<void>> takeOffFansMedal() async {
@@ -924,11 +853,7 @@ abstract final class LiveHttp {
       data: {'target_id': 0, 'room_id': 0, 'csrf_token': csrf, 'csrf': csrf},
       options: Options(contentType: Headers.formUrlEncodedContentType),
     );
-    if (res.data['code'] == 0) {
-      return const Success(null);
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse<void>(res, (_) {});
   }
 
   static Future<LoadingState<void>> delFansMedal({
@@ -940,20 +865,12 @@ abstract final class LiveHttp {
       data: {'medal_id': medalId, 'csrf_token': csrf, 'csrf': csrf},
       options: Options(contentType: Headers.formUrlEncodedContentType),
     );
-    if (res.data['code'] == 0) {
-      return const Success(null);
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse<void>(res, (_) {});
   }
 
   static Future<LoadingState<ConfigPlusData>> liveConfigPlugs() async {
     final res = await Request().get(Api.liveConfigPlugs);
-    if (res.data['code'] == 0) {
-      return Success(ConfigPlusData.fromJson(res.data['data']));
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse(res, (body) => ConfigPlusData.fromJson(body['data']));
   }
 
   static Future<LoadingState<void>> liveEditPlugs({
@@ -966,10 +883,6 @@ abstract final class LiveHttp {
       data: {'key': key, 'status': status, 'csrf_token': csrf, 'csrf': csrf},
       options: Options(contentType: Headers.formUrlEncodedContentType),
     );
-    if (res.data['code'] == 0) {
-      return const Success(null);
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse<void>(res, (_) {});
   }
 }

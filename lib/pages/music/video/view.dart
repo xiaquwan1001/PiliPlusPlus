@@ -1,13 +1,10 @@
-import 'package:piliplusplus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:piliplusplus/common/widgets/image/network_img_layer.dart';
-import 'package:piliplusplus/common/widgets/loading_widget/http_error.dart';
-import 'package:piliplusplus/http/loading_state.dart';
 import 'package:piliplusplus/models/common/image_type.dart';
 import 'package:piliplusplus/models_new/music/bgm_recommend_list.dart';
+import 'package:piliplusplus/pages/common/paged_grid_page.dart';
 import 'package:piliplusplus/pages/music/video/controller.dart';
 import 'package:piliplusplus/pages/music/widget/music_video_card_h.dart';
 import 'package:piliplusplus/utils/extension/get_ext.dart';
-import 'package:piliplusplus/utils/grid.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -18,8 +15,7 @@ class MusicRecommendPage extends StatefulWidget {
   State<MusicRecommendPage> createState() => _MusicRecommendPageState();
 }
 
-class _MusicRecommendPageState extends State<MusicRecommendPage>
-    with GridMixin {
+class _MusicRecommendPageState extends State<MusicRecommendPage> {
   final MusicRecommendController _controller = Get.putOrFind(
     MusicRecommendController.new,
     tag: (Get.arguments as MusicRecommendArgs).id,
@@ -31,46 +27,21 @@ class _MusicRecommendPageState extends State<MusicRecommendPage>
     final padding = MediaQuery.viewPaddingOf(context);
     return Material(
       color: theme.colorScheme.surface,
-      child: refreshIndicator(
-        onRefresh: _controller.onRefresh,
-        child: CustomScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          slivers: [
-            _buildAppBar(theme, padding),
-            SliverPadding(
-              padding: EdgeInsets.only(
-                top: 7,
-                left: padding.left,
-                right: padding.right,
-                bottom: padding.bottom + 100,
-              ),
-              sliver: Obx(
-                () => _buildBody(_controller.loadingState.value),
-              ),
-            ),
-          ],
+      child: PagedGridPage<BgmRecommend>(
+        controller: _controller,
+        leading: _buildAppBar(theme, padding),
+        padding: EdgeInsets.only(
+          top: 7,
+          left: padding.left,
+          right: padding.right,
+          bottom: padding.bottom + 100,
         ),
+        loadMoreOnLastItem: false,
+        wantKeepAlive: false,
+        itemBuilder: (context, item, index) =>
+            MusicVideoCardH(videoItem: item),
       ),
     );
-  }
-
-  Widget _buildBody(LoadingState<List<BgmRecommend>?> loadingState) {
-    return switch (loadingState) {
-      Loading() => gridSkeleton,
-      Success(:final response) =>
-        response != null && response.isNotEmpty
-            ? SliverGrid.builder(
-                gridDelegate: gridDelegate,
-                itemBuilder: (context, index) =>
-                    MusicVideoCardH(videoItem: response[index]),
-                itemCount: response.length,
-              )
-            : HttpError(onReload: _controller.onReload),
-      Error(:final errMsg) => HttpError(
-        errMsg: errMsg,
-        onReload: _controller.onReload,
-      ),
-    };
   }
 
   Widget _buildAppBar(ThemeData theme, EdgeInsets padding) {

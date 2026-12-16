@@ -6,7 +6,7 @@ class CustomToast extends StatelessWidget {
 
   final String msg;
 
-  static double toastOpacity = Pref.defaultToastOp;
+  static double get toastOpacity => Pref.defaultToastOp;
 
   @override
   Widget build(BuildContext context) {

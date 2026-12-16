@@ -29,7 +29,7 @@ final class EmptyCsrfError {
 class AccountManager extends Interceptor {
   AccountManager();
 
-  static String blockServer = Pref.blockServer;
+  static String get blockServer => Pref.blockServer;
 
   static String getCookies(List<Cookie> cookies) {
     // Sort cookies by path (longer path first).

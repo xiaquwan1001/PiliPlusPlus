@@ -35,6 +35,8 @@ class Request {
 
   /// 是否启用 HTTP/2 只在 `Request` 构造时读一次（适配器类型固定为
   /// `Http2Adapter`）：设置项的「启用HTTP/2」带 `needReboot: true`，重启后生效。
+  /// 这是启动期配置而非遗漏的静态快照，因此**有意保留 `static final`**，
+  /// 不改惰性 getter（每请求重读会让已构建的适配器与 headers/连接池不一致）。
   /// 代理配置改走 [_resetAdaptersForNetworkChange] 热重建连接池，不受此约束。
   static final _enableHttp2 = Pref.enableHttp2;
   static late final Dio dio;

@@ -2,10 +2,8 @@ import 'package:piliplusplus/common/skeleton/fav_pgc_item.dart';
 import 'package:piliplusplus/common/sliver_single_child_delegate.dart';
 import 'package:piliplusplus/common/widgets/button/icon_button.dart';
 import 'package:piliplusplus/common/widgets/dialog/dialog.dart';
-import 'package:piliplusplus/common/widgets/flutter/refresh_indicator.dart';
-import 'package:piliplusplus/common/widgets/loading_widget/http_error.dart';
-import 'package:piliplusplus/http/loading_state.dart';
 import 'package:piliplusplus/models_new/fav/fav_pgc/list.dart';
+import 'package:piliplusplus/pages/common/paged_grid_page.dart';
 import 'package:piliplusplus/pages/fav/pgc/controller.dart';
 import 'package:piliplusplus/pages/fav/pgc/pgc_layout.dart';
 import 'package:piliplusplus/pages/fav/pgc/widget/item.dart';
@@ -46,20 +44,45 @@ class _FavPgcChildPageState extends State<FavPgcChildPage>
     final theme = Theme.of(context);
     final padding = MediaQuery.viewPaddingOf(context);
     return PgcLayout(
-      body: refreshIndicator(
-        onRefresh: _favPgcController.onRefresh,
-        child: CustomScrollView(
-          controller: _favPgcController.scrollController,
-          physics: const AlwaysScrollableScrollPhysics(),
-          slivers: [
-            SliverPadding(
-              padding: EdgeInsets.only(bottom: padding.bottom + 100),
-              sliver: Obx(
-                () => _buildBody(_favPgcController.loadingState.value),
-              ),
-            ),
-          ],
+      body: PagedGridPage<FavPgcItemModel>(
+        controller: _favPgcController,
+        padding: EdgeInsets.only(bottom: padding.bottom + 100),
+        scrollController: _favPgcController.scrollController,
+        gridDelegate: gridDelegate,
+        skeleton: SliverGrid(
+          gridDelegate: gridDelegate,
+          delegate: const SliverSingleChildDelegate(
+            count: 10,
+            child: FavPgcItemSkeleton(),
+          ),
         ),
+        wantKeepAlive: false,
+        itemBuilder: (context, item, index) {
+          return FavPgcItem(
+            item: item,
+            ctr: _favPgcController,
+            onSelect: () => _favPgcController.onSelect(item),
+            onUpdateStatus: () => showPgcFollowDialog(
+              context: context,
+              type: widget.type == 0 ? '追番' : '追剧',
+              followStatus: widget.followStatus,
+              onUpdateStatus: (followStatus) {
+                if (followStatus == -1) {
+                  _favPgcController.pgcDel(
+                    index,
+                    item.seasonId,
+                  );
+                } else {
+                  _favPgcController.onUpdate(
+                    index,
+                    followStatus,
+                    item.seasonId,
+                  );
+                }
+              },
+            ),
+          );
+        },
       ),
       toolbar: Obx(
         () => AnimatedSlide(
@@ -158,59 +181,6 @@ class _FavPgcChildPageState extends State<FavPgcChildPage>
         ),
       ),
     );
-  }
-
-  Widget _buildBody(LoadingState<List<FavPgcItemModel>?> loadingState) {
-    return switch (loadingState) {
-      Loading() => SliverGrid(
-        gridDelegate: gridDelegate,
-        delegate: const SliverSingleChildDelegate(
-          count: 10,
-          child: FavPgcItemSkeleton(),
-        ),
-      ),
-      Success(:final response) =>
-        response != null && response.isNotEmpty
-            ? SliverGrid.builder(
-                gridDelegate: gridDelegate,
-                itemBuilder: (context, index) {
-                  if (index == response.length - 1) {
-                    _favPgcController.onLoadMore();
-                  }
-                  final item = response[index];
-                  return FavPgcItem(
-                    item: item,
-                    ctr: _favPgcController,
-                    onSelect: () => _favPgcController.onSelect(item),
-                    onUpdateStatus: () => showPgcFollowDialog(
-                      context: context,
-                      type: widget.type == 0 ? '追番' : '追剧',
-                      followStatus: widget.followStatus,
-                      onUpdateStatus: (followStatus) {
-                        if (followStatus == -1) {
-                          _favPgcController.pgcDel(
-                            index,
-                            item.seasonId,
-                          );
-                        } else {
-                          _favPgcController.onUpdate(
-                            index,
-                            followStatus,
-                            item.seasonId,
-                          );
-                        }
-                      },
-                    ),
-                  );
-                },
-                itemCount: response.length,
-              )
-            : HttpError(onReload: _favPgcController.onReload),
-      Error(:final errMsg) => HttpError(
-        errMsg: errMsg,
-        onReload: _favPgcController.onReload,
-      ),
-    };
   }
 
   @override

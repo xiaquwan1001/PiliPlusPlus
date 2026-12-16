@@ -1,14 +1,23 @@
+import 'dart:io' show File;
+import 'dart:ui' show Color;
+
+import 'package:piliplusplus/common/widgets/custom_toast.dart';
+import 'package:piliplusplus/common/widgets/image/network_img_layer.dart';
 import 'package:piliplusplus/common/widgets/image_grid/image_grid_view.dart';
 import 'package:piliplusplus/common/widgets/pendant_avatar.dart';
 import 'package:piliplusplus/grpc/reply.dart';
+import 'package:piliplusplus/http/constants.dart';
 import 'package:piliplusplus/models/common/member/tab_type.dart';
 import 'package:piliplusplus/models/common/video/cdn_type.dart';
 import 'package:piliplusplus/models/dynamics/result.dart'
     show DynamicsDataModel, ItemModulesModel;
 import 'package:piliplusplus/pages/common/slide/common_slide_page.dart';
+import 'package:piliplusplus/pages/setting/models/extra_settings.dart';
+import 'package:piliplusplus/pages/setting/models/model.dart' show SwitchModel;
 import 'package:piliplusplus/pages/video/reply/widgets/reply_item_grpc.dart'
     show ReplyItemGrpc;
 import 'package:piliplusplus/plugin/pl_player/utils/danmaku_options.dart';
+import 'package:piliplusplus/utils/accounts/account_manager/account_mgr.dart';
 import 'package:piliplusplus/utils/image_utils.dart';
 import 'package:piliplusplus/utils/recommend_filter.dart';
 import 'package:piliplusplus/utils/storage.dart';
@@ -70,6 +79,49 @@ void main() {
       setting.data[SettingBoxKey.showMemberShop] = false;
       expect(MemberTabType.contains('shop'), isFalse);
       expect(MemberTabType.contains('home'), isTrue);
+    });
+  });
+
+  group('外观/Toast/网络开关', () {
+    test('CustomToast.toastOpacity 跟随设置箱', () {
+      expect(CustomToast.toastOpacity, 1.0);
+      setting.data[SettingBoxKey.defaultToastOp] = 0.4;
+      expect(CustomToast.toastOpacity, 0.4);
+      setting.data[SettingBoxKey.defaultToastOp] = 0.9;
+      expect(CustomToast.toastOpacity, 0.9);
+    });
+
+    test('NetworkImgLayer.reduceLuxColor 跟随设置箱', () {
+      expect(NetworkImgLayer.reduceLuxColor, isNull);
+      const argb = 0xFF112233;
+      setting.data[SettingBoxKey.reduceLuxColor] = argb;
+      expect(NetworkImgLayer.reduceLuxColor, const Color(argb));
+      setting.data[SettingBoxKey.reduceLuxColor] = 0xFFFFFFFF;
+      expect(NetworkImgLayer.reduceLuxColor, isNull);
+      setting.data.remove(SettingBoxKey.reduceLuxColor);
+      expect(NetworkImgLayer.reduceLuxColor, isNull);
+    });
+
+    test('AccountManager.blockServer 跟随设置箱', () {
+      expect(AccountManager.blockServer, HttpString.sponsorBlockBaseUrl);
+      setting.data[SettingBoxKey.blockServer] = 'https://sb.example';
+      expect(AccountManager.blockServer, 'https://sb.example');
+      setting.data.remove(SettingBoxKey.blockServer);
+      expect(AccountManager.blockServer, HttpString.sponsorBlockBaseUrl);
+    });
+  });
+
+  group('启动期配置（非 getter）', () {
+    test('enableHttp2 属启动期配置：Request 保留 static final 快照', () {
+      final src = File('lib/http/init.dart').readAsStringSync();
+      expect(src, contains('static final _enableHttp2 = Pref.enableHttp2;'));
+    });
+
+    test('设置页「启用HTTP/2」标记 needReboot（重启生效）', () {
+      final model = extraSettings
+          .whereType<SwitchModel>()
+          .firstWhere((m) => m.setKey == SettingBoxKey.enableHttp2);
+      expect(model.needReboot, isTrue);
     });
   });
 

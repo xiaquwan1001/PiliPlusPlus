@@ -37,7 +37,7 @@ class NetworkImgLayer extends StatelessWidget {
   final Alignment alignment;
   final bool? cacheWidth;
 
-  static Color? reduceLuxColor = Pref.reduceLuxColor;
+  static Color? get reduceLuxColor => Pref.reduceLuxColor;
   static bool reduce = false;
 
   @override

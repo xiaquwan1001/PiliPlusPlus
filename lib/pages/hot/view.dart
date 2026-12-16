@@ -1,16 +1,13 @@
-import 'package:piliplusplus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:piliplusplus/common/widgets/image/network_img_layer.dart';
-import 'package:piliplusplus/common/widgets/loading_widget/http_error.dart';
 import 'package:piliplusplus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:piliplusplus/common/widgets/video_card/video_card_h.dart';
 import 'package:piliplusplus/common/widgets/view_safe_area.dart';
-import 'package:piliplusplus/http/loading_state.dart';
 import 'package:piliplusplus/models/common/home_tab_type.dart';
 import 'package:piliplusplus/models/model_hot_video_item.dart';
+import 'package:piliplusplus/pages/common/paged_grid_page.dart';
 import 'package:piliplusplus/pages/home/controller.dart';
 import 'package:piliplusplus/pages/hot/controller.dart';
 import 'package:piliplusplus/pages/rank/view.dart';
-import 'package:piliplusplus/utils/grid.dart';
 import 'package:piliplusplus/utils/storage_pref.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -23,7 +20,7 @@ class HotPage extends StatefulWidget {
 }
 
 class _HotPageState extends State<HotPage>
-    with AutomaticKeepAliveClientMixin, GridMixin {
+    with AutomaticKeepAliveClientMixin {
   final HotController controller = Get.put(HotController());
 
   @override
@@ -59,15 +56,14 @@ class _HotPageState extends State<HotPage>
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    return refreshIndicator(
-      key: controller.refreshKey,
-      onRefresh: controller.onRefresh,
-      child: CustomScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        controller: controller.scrollController,
-        slivers: [
-          if (Pref.showHotRcmd)
-            SliverToBoxAdapter(
+    return PagedGridPage<HotVideoItemModel>(
+      controller: controller,
+      padding: const EdgeInsets.only(top: 7, bottom: 100),
+      scrollController: controller.scrollController,
+      refreshKey: controller.refreshKey,
+      wantKeepAlive: false,
+      leading: Pref.showHotRcmd
+          ? SliverToBoxAdapter(
               child: Padding(
                 padding: const .only(left: 12, top: 12, right: 12),
                 child: Row(
@@ -108,43 +104,14 @@ class _HotPageState extends State<HotPage>
                   ],
                 ),
               ),
-            ),
-          SliverPadding(
-            padding: const EdgeInsets.only(top: 7, bottom: 100),
-            sliver: Obx(
-              () => _buildBody(controller.loadingState.value),
-            ),
-          ),
-        ],
+            )
+          : null,
+      itemBuilder: (context, item, index) => VideoCardH(
+        videoItem: item,
+        onRemove: () => controller.loadingState
+          ..value.dataOrNull?.removeAt(index)
+          ..refresh(),
       ),
     );
-  }
-
-  Widget _buildBody(LoadingState<List<HotVideoItemModel>?> loadingState) {
-    return switch (loadingState) {
-      Loading() => gridSkeleton,
-      Success(:final response) =>
-        response != null && response.isNotEmpty
-            ? SliverGrid.builder(
-                gridDelegate: gridDelegate,
-                itemBuilder: (context, index) {
-                  if (index == response.length - 1) {
-                    controller.onLoadMore();
-                  }
-                  return VideoCardH(
-                    videoItem: response[index],
-                    onRemove: () => controller.loadingState
-                      ..value.dataOrNull?.removeAt(index)
-                      ..refresh(),
-                  );
-                },
-                itemCount: response.length,
-              )
-            : HttpError(onReload: controller.onReload),
-      Error(:final errMsg) => HttpError(
-        errMsg: errMsg,
-        onReload: controller.onReload,
-      ),
-    };
   }
 }

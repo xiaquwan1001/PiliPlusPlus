@@ -1,13 +1,10 @@
 import 'package:piliplusplus/common/widgets/button/icon_button.dart';
 import 'package:piliplusplus/common/widgets/dialog/dialog.dart';
-import 'package:piliplusplus/common/widgets/flutter/refresh_indicator.dart';
-import 'package:piliplusplus/common/widgets/loading_widget/http_error.dart';
-import 'package:piliplusplus/http/loading_state.dart';
 import 'package:piliplusplus/models_new/fav/fav_note/list.dart';
+import 'package:piliplusplus/pages/common/paged_grid_page.dart';
 import 'package:piliplusplus/pages/fav/note/controller.dart';
 import 'package:piliplusplus/pages/fav/note/widget/item.dart';
 import 'package:piliplusplus/pages/fav/pgc/pgc_layout.dart';
-import 'package:piliplusplus/utils/grid.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -21,7 +18,7 @@ class FavNoteChildPage extends StatefulWidget {
 }
 
 class _FavNoteChildPageState extends State<FavNoteChildPage>
-    with AutomaticKeepAliveClientMixin, GridMixin {
+    with AutomaticKeepAliveClientMixin {
   late final FavNoteController _favNoteController;
 
   @override
@@ -39,19 +36,15 @@ class _FavNoteChildPageState extends State<FavNoteChildPage>
     final theme = Theme.of(context);
     final padding = MediaQuery.viewPaddingOf(context);
     return PgcLayout(
-      body: refreshIndicator(
-        onRefresh: _favNoteController.onRefresh,
-        child: CustomScrollView(
-          controller: _favNoteController.scrollController,
-          physics: const AlwaysScrollableScrollPhysics(),
-          slivers: [
-            SliverPadding(
-              padding: EdgeInsets.only(bottom: padding.bottom + 100),
-              sliver: Obx(
-                () => _buildBody(_favNoteController.loadingState.value),
-              ),
-            ),
-          ],
+      body: PagedGridPage<FavNoteItemModel>(
+        controller: _favNoteController,
+        padding: EdgeInsets.only(bottom: padding.bottom + 100),
+        scrollController: _favNoteController.scrollController,
+        wantKeepAlive: false,
+        itemBuilder: (context, item, index) => FavNoteItem(
+          item: item,
+          ctr: _favNoteController,
+          onSelect: () => _favNoteController.onSelect(item),
         ),
       ),
       toolbar: Obx(
@@ -132,34 +125,6 @@ class _FavNoteChildPageState extends State<FavNoteChildPage>
         ),
       ),
     );
-  }
-
-  Widget _buildBody(LoadingState<List<FavNoteItemModel>?> loadingState) {
-    return switch (loadingState) {
-      Loading() => gridSkeleton,
-      Success(:final response) =>
-        response != null && response.isNotEmpty
-            ? SliverGrid.builder(
-                gridDelegate: gridDelegate,
-                itemBuilder: (context, index) {
-                  if (index == response.length - 1) {
-                    _favNoteController.onLoadMore();
-                  }
-                  final item = response[index];
-                  return FavNoteItem(
-                    item: item,
-                    ctr: _favNoteController,
-                    onSelect: () => _favNoteController.onSelect(item),
-                  );
-                },
-                itemCount: response.length,
-              )
-            : HttpError(onReload: _favNoteController.onReload),
-      Error(:final errMsg) => HttpError(
-        errMsg: errMsg,
-        onReload: _favNoteController.onReload,
-      ),
-    };
   }
 
   @override

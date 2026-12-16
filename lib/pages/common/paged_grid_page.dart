@@ -37,6 +37,7 @@ class PagedGridPage<T> extends StatefulWidget {
     this.emptyAsError = true,
     this.headerOnEmpty = false,
     this.wantKeepAlive = true,
+    this.reverseItems = false,
   });
 
   final CommonListController<dynamic, T> controller;
@@ -78,6 +79,10 @@ class PagedGridPage<T> extends StatefulWidget {
 
   /// 是否申请 keep-alive；原页面未用 AutomaticKeepAliveClientMixin 时传 false。
   final bool wantKeepAlive;
+
+  /// 条目是否按倒序渲染（对齐 `SliverGridReverse`；只影响显示顺序，itemBuilder
+  /// 收到的 index 仍为数据原下标）。
+  final bool reverseItems;
 
   @override
   State<PagedGridPage<T>> createState() => _PagedGridPageState<T>();
@@ -155,7 +160,10 @@ class _PagedGridPageState<T> extends State<PagedGridPage<T>>
         if (widget.loadMoreOnLastItem && index == response.length - 1) {
           _controller.onLoadMore();
         }
-        return widget.itemBuilder(context, response[index], index);
+        final itemIndex = widget.reverseItems
+            ? response.length - 1 - index
+            : index;
+        return widget.itemBuilder(context, response[itemIndex], itemIndex);
       },
       itemCount: response.length,
     );

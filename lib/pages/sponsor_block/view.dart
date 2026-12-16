@@ -7,7 +7,6 @@ import 'package:piliplusplus/models/common/sponsor_block/segment_type.dart';
 import 'package:piliplusplus/models/common/sponsor_block/skip_type.dart';
 import 'package:piliplusplus/models_new/sponsor_block/user_info.dart';
 import 'package:piliplusplus/pages/setting/slide_color_picker.dart';
-import 'package:piliplusplus/utils/accounts/account_manager/account_mgr.dart';
 import 'package:piliplusplus/utils/filtering_text.dart';
 import 'package:piliplusplus/utils/page_utils.dart';
 import 'package:piliplusplus/utils/storage.dart';
@@ -329,7 +328,6 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
                     Get.back();
                     _blockServer = HttpString.sponsorBlockBaseUrl;
                     setting.put(SettingBoxKey.blockServer, _blockServer);
-                    AccountManager.blockServer = _blockServer;
                     (context as Element).markNeedsBuild();
                   },
                   child: const Text('重置'),
@@ -348,7 +346,6 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
                     Get.back();
                     _blockServer = _textController.text;
                     setting.put(SettingBoxKey.blockServer, _blockServer);
-                    AccountManager.blockServer = _blockServer;
                     _checkServerStatus();
                     _getUserInfo();
                     (context as Element).markNeedsBuild();

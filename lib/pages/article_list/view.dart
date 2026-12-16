@@ -1,14 +1,11 @@
-import 'package:piliplusplus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:piliplusplus/common/widgets/image/network_img_layer.dart';
-import 'package:piliplusplus/common/widgets/loading_widget/http_error.dart';
-import 'package:piliplusplus/common/widgets/sliver/sliver_reverse.dart';
 import 'package:piliplusplus/http/constants.dart';
-import 'package:piliplusplus/http/loading_state.dart';
 import 'package:piliplusplus/models/common/image_type.dart';
 import 'package:piliplusplus/models_new/article/article_list/article.dart';
 import 'package:piliplusplus/models_new/article/article_list/list.dart';
 import 'package:piliplusplus/pages/article_list/controller.dart';
 import 'package:piliplusplus/pages/article_list/widgets/item.dart';
+import 'package:piliplusplus/pages/common/paged_grid_page.dart';
 import 'package:piliplusplus/utils/date_utils.dart';
 import 'package:piliplusplus/utils/grid.dart';
 import 'package:piliplusplus/utils/num_utils.dart';
@@ -45,24 +42,20 @@ class _ArticleListPageState extends State<ArticleListPage> with GridMixin {
   Widget build(BuildContext context) {
     return Material(
       color: colorScheme.surface,
-      child: refreshIndicator(
-        onRefresh: _controller.onRefresh,
-        child: CustomScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          slivers: [
-            Obx(() => _buildHeader(_controller.list.value)),
-            SliverPadding(
-              padding: EdgeInsets.only(
-                left: padding.left,
-                right: padding.right,
-                bottom: padding.bottom + 100,
-              ),
-              sliver: Obx(
-                () => _buildBody(_controller.loadingState.value),
-              ),
-            ),
-          ],
+      child: PagedGridPage<ArticleListItemModel>(
+        controller: _controller,
+        leading: Obx(() => _buildHeader(_controller.list.value)),
+        padding: EdgeInsets.only(
+          left: padding.left,
+          right: padding.right,
+          bottom: padding.bottom + 100,
         ),
+        gridDelegate: gridDelegate,
+        skeleton: gridSkeleton,
+        reverseItems: _reverse,
+        loadMoreOnLastItem: false,
+        wantKeepAlive: false,
+        itemBuilder: (context, item, index) => ArticleListItem(item: item),
       ),
     );
   }
@@ -74,26 +67,6 @@ class _ArticleListPageState extends State<ArticleListPage> with GridMixin {
     ),
     sliver: super.gridSkeleton,
   );
-
-  Widget _buildBody(LoadingState<List<ArticleListItemModel>?> loadingState) {
-    return switch (loadingState) {
-      Loading() => gridSkeleton,
-      Success(:final response) =>
-        response != null && response.isNotEmpty
-            ? SliverGridReverse.builder(
-                gridDelegate: gridDelegate,
-                itemBuilder: (context, index) =>
-                    ArticleListItem(item: response[index]),
-                itemCount: response.length,
-                reverse: _reverse,
-              )
-            : HttpError(onReload: _controller.onReload),
-      Error(:final errMsg) => HttpError(
-        errMsg: errMsg,
-        onReload: _controller.onReload,
-      ),
-    };
-  }
 
   Widget _buildHeader(ArticleListInfo? item) {
     if (item == null) {

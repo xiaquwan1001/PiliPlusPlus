@@ -1,0 +1,152 @@
+// A1-F2 后续批次（W-N）的端到端契约：`lib/http/{user,fav,live,member}.dart`
+// 里从 `if (res.data['code'] == 0) ... else apiError(res.data)` 迁到
+// [wrapResponse] 的接口，`code != 0` 仍必须走 [apiError] 语义（码表文案 +
+// `Error.code`），`code == 0` 才进 parse；非 Map body 由传输层归一后降级成
+// Error，不得抛 TypeError。
+//
+// 每文件抽一个真实 wrapper 走 `Request()` 拦截链（adapter 脚本化，不联网）。
+import 'dart:io';
+
+import 'package:dio/dio.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hive_ce/hive.dart';
+import 'package:piliplusplus/http/error_msg.dart';
+import 'package:piliplusplus/http/fav.dart';
+import 'package:piliplusplus/http/init.dart';
+import 'package:piliplusplus/http/live.dart';
+import 'package:piliplusplus/http/loading_state.dart';
+import 'package:piliplusplus/http/member.dart';
+import 'package:piliplusplus/http/user.dart';
+import 'package:piliplusplus/utils/storage.dart';
+import 'package:piliplusplus/utils/storage_key.dart';
+
+import 'scripted_adapter.dart';
+
+void main() {
+  late Directory tempDir;
+  late Box<dynamic> setting;
+
+  setUpAll(() async {
+    tempDir = await Directory.systemTemp.createTemp('piliplus-f2-wrap-');
+    Hive.init(tempDir.path);
+    setting = await Hive.openBox<dynamic>('setting');
+    GStorage.setting = setting;
+    await setting.put(SettingBoxKey.retryCount, 0);
+    await setting.put(SettingBoxKey.enableHttp2, false);
+    Request(); // 触发 dio 单例构造
+  });
+
+  tearDownAll(() async {
+    await Hive.close();
+    await tempDir.delete(recursive: true);
+  });
+
+  void install(dynamic body) {
+    Request.dio.httpClientAdapter = ScriptedAdapter(
+      (_, _) => jsonBody(body as Map<String, dynamic>, 200),
+    );
+  }
+
+  void expectApiError(LoadingState<dynamic> state, {int? code}) {
+    expect(state, isA<Error>());
+    final err = state as Error;
+    expect(err.code, code ?? -352);
+    expect(err.errMsg, errorMsg[-352], reason: '码表文案优先于服务端 message');
+    expect(err.errMsg, isNot('服务端那句模糊的话'));
+    expect(err.alreadyToasted, isFalse);
+    expect(err.cancelled, isFalse);
+  }
+
+  const failureBody = {'code': -352, 'message': '服务端那句模糊的话'};
+
+  group('user.dart（getCoin）', () {
+    test('code == 0 解析 data.money', () async {
+      install({
+        'code': 0,
+        'data': {'money': 42},
+      });
+      final state = await UserHttp.getCoin();
+      expect(state, isA<Success>());
+      expect(state.dataOrNull, 42);
+    });
+
+    test('code != 0 走 apiError（code + 码表文案）', () async {
+      install(failureBody);
+      final state = await UserHttp.getCoin();
+      expectApiError(state);
+    });
+  });
+
+  group('fav.dart（userNoteList）', () {
+    test('code == 0 解析 data.list', () async {
+      install({
+        'code': 0,
+        'data': {
+          'list': [
+            {'title': 't1', 'note_id': 'n1'},
+          ],
+        },
+      });
+      final state = await FavHttp.userNoteList(page: 1);
+      expect(state, isA<Success>());
+      expect(state.dataOrNull, hasLength(1));
+      expect(state.dataOrNull!.single.title, 't1');
+    });
+
+    test('code != 0 走 apiError（code + 码表文案）', () async {
+      install(failureBody);
+      final state = await FavHttp.userNoteList(page: 1);
+      expectApiError(state);
+    });
+  });
+
+  group('live.dart（liveRoomInfoH5）', () {
+    test('code == 0 解析 data（空对象容错）', () async {
+      install({'code': 0, 'data': <String, dynamic>{}});
+      final state = await LiveHttp.liveRoomInfoH5(roomId: 1);
+      expect(state, isA<Success>());
+      expect(state.dataOrNull!.roomInfo, isNull);
+    });
+
+    test('code != 0 走 apiError（code + 码表文案）', () async {
+      install(failureBody);
+      final state = await LiveHttp.liveRoomInfoH5(roomId: 1);
+      expectApiError(state);
+    });
+  });
+
+  group('member.dart（memberStat）', () {
+    test('code == 0 直接返回 data', () async {
+      install({
+        'code': 0,
+        'data': {'follower': 7},
+      });
+      final state = await MemberHttp.memberStat();
+      expect(state, isA<Success>());
+      expect(state.dataOrNull, {'follower': 7});
+    });
+
+    test('code != 0 走 apiError（code + 码表文案）', () async {
+      install(failureBody);
+      final state = await MemberHttp.memberStat();
+      expectApiError(state);
+    });
+  });
+
+  test('非 Map body：经传输层归一后降级成 Error，不抛 TypeError', () async {
+    Request.dio.httpClientAdapter = ScriptedAdapter(
+      (_, _) => ResponseBody.fromString(
+        '[]',
+        200,
+        headers: {
+          Headers.contentTypeHeader: [Headers.jsonContentType],
+        },
+      ),
+    );
+    final state = await UserHttp.getCoin();
+    expect(state, isA<Error>());
+    final err = state as Error;
+    expect(err.code, -1);
+    expect(err.errMsg, '响应格式异常');
+  });
+}
