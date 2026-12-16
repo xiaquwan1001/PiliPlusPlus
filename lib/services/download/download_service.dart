@@ -90,6 +90,10 @@ class DownloadService extends GetxService {
   static const _indexFile = 'index.json';
   static const _maxDanmakuConcurrency = 4;
 
+  /// 音频失败后对同一条目自动重新发起请求的上限（用户裁定：不跳下一条，
+  /// 改为有界重请求；仍失败则停在失败态等用户手动重试）。
+  static const _maxAudioAutoRetries = 1;
+
   final _downloadLock = Lock();
 
   /// `entry.json` 的写锁。`_startDownload` 里的 `updateUgcSegments(entry)` 是不
@@ -115,6 +119,16 @@ class DownloadService extends GetxService {
 
   /// 队列连续失败次数：成功一次清零，一轮全失败就停下队列。
   int _consecutiveFailures = 0;
+
+  /// 每条条目已用掉的音频失败自动重请求次数。用户手动重试（`queueDownload`）
+  /// 或条目完成 / 失败释放后清掉。
+  final Map<int, int> _audioAutoRetryCount = <int, int>{};
+
+  /// 自动音频重请求进行中：`queueDownload` 不能把这轮预算又清掉。
+  bool _requestingAutoAudioRetry = false;
+
+  /// 本次 `_startDownload` 是否已把首个进度里的总长同步进 `totalBytes`。
+  bool _totalBytesSynced = false;
 
   void _updateCurStatus(DownloadStatus status) {
     final entry = curDownload.value;
@@ -422,7 +436,16 @@ class DownloadService extends GetxService {
   }
 
   Future<void> queueDownload(BiliDownloadEntryInfo entry) {
+    _resetAudioRetryBudgetIfManual(entry);
     return _downloadLock.synchronized(() => _prepareDownload(entry));
+  }
+
+  /// 用户手动重试才重置自动重请求预算；自动重请求自己调用 `queueDownload` 时
+  /// 不能把这一轮预算又清掉。
+  void _resetAudioRetryBudgetIfManual(BiliDownloadEntryInfo entry) {
+    if (!_requestingAutoAudioRetry) {
+      _audioAutoRetryCount.remove(entry.cid);
+    }
   }
 
   Future<void> _prepareDownload(BiliDownloadEntryInfo entry) async {
@@ -620,7 +643,11 @@ class DownloadService extends GetxService {
               .map((e) => e.toLocal(entry.entryDirPath))
               .toList();
           needsUpdate = true;
-          Future.wait(subtitles.map((sub) => _downloadSubtitle(entry, sub)));
+          // 必须等字幕真正落盘后再写 entry.json，否则重启后会出现
+          // 「entry 声明有字幕但字幕文件不存在」。
+          await Future.wait(
+            subtitles.map((sub) => _downloadSubtitle(entry, sub)),
+          );
         }
 
         if (needsUpdate) {
@@ -651,7 +678,7 @@ class DownloadService extends GetxService {
       if (bytes == null) return false;
       final file = File(sub.toPath(entry.entryDirPath));
       if (!file.existsSync()) await file.create(recursive: true);
-      file.writeAsBytes(bytes);
+      await file.writeAsBytes(bytes, flush: true);
       return true;
     } catch (e, s) {
       if (kDebugMode) debugPrint('$e\n\n$s');
@@ -739,6 +766,7 @@ class DownloadService extends GetxService {
     BiliDownloadEntryInfo entry,
     int generation,
   ) async {
+    _totalBytesSynced = false;
     // 每个 await 之后都要重查归属：期间可能被暂停 / 取消 / 替换。
     bool stale() => !downloadStillOwned(
       generation: generation,
@@ -880,8 +908,28 @@ class DownloadService extends GetxService {
     return false;
   }
 
+  /// 本地已落盘的媒体文件总字节数（完成时回填 `totalBytes` 用）。
+  int _localMediaBytes(BiliDownloadEntryInfo entry) {
+    final typeTag = entry.typeTag;
+    if (typeTag == null || typeTag.isEmpty) return 0;
+    final dirPath = path.join(entry.entryDirPath, typeTag);
+    var bytes = 0;
+    for (final name in const [
+      PathUtils.videoNameType1,
+      PathUtils.videoNameType2,
+      PathUtils.audioNameType2,
+    ]) {
+      final file = File(path.join(dirPath, name));
+      if (file.existsSync()) bytes += file.lengthSync();
+    }
+    return bytes;
+  }
+
   /// 释放当前条目：下一次 `_prepareDownload` 才能接手。
   void _releaseCurrent() {
+    if (curDownload.value case final entry?) {
+      _audioAutoRetryCount.remove(entry.cid);
+    }
     _curCid = null;
     curDownload.value = null;
     _downloadManager = null;
@@ -892,6 +940,14 @@ class DownloadService extends GetxService {
   @visibleForTesting
   void updateCurStatusForTest(DownloadStatus status) =>
       _updateCurStatus(status);
+
+  /// 单测入口：模拟 `queueDownload` 对音频自动重请求预算的重置语义（仅手动
+  /// 重试才清；自动重请求期间不清）。正式的 `queueDownload` 会真的去取流，
+  /// 单测用 spy 接管后走这里，避免假断言。
+  @visibleForTesting
+  void resetAudioAutoRetryBudgetForTest(BiliDownloadEntryInfo entry) {
+    _resetAudioRetryBudgetIfManual(entry);
+  }
 
   /// 单测入口：走一次失败路径（不触网、不推进真实下载），返回是否应继续下一条。
   @visibleForTesting
@@ -949,6 +1005,24 @@ class DownloadService extends GetxService {
     Subtitle sub,
   ) => _downloadSubtitle(entry, sub);
 
+  /// 单测入口：直接驱动一次进度回调，验证 `totalBytes` 首次同步。
+  @visibleForTesting
+  Future<void> onReceiveForTest(int progress, int total) =>
+      _onReceive(progress, total);
+
+  /// 单测入口：驱动「音频流结束」的收尾（含视频侧状态判定）。
+  @visibleForTesting
+  Future<void> audioDoneForTest({
+    Object? error,
+    DownloadStatus videoManagerStatus = DownloadStatus.completed,
+    DownloadStatus? audioManagerStatus,
+  }) => _onAudioDoneWith(
+    error,
+    _generation,
+    videoManagerStatus,
+    audioManagerStatus,
+  );
+
   /// 单测接缝：取播放地址要联网（`DownloadHttp.getVideoUrl`），替换掉才能驱动到
   /// 「取地址之后」的归属守卫；不设置时走真实实现。
   @visibleForTesting
@@ -970,17 +1044,34 @@ class DownloadService extends GetxService {
     });
   }
 
-  void _onReceive(int progress, int total) {
+  Future<void> _onReceive(int progress, int total) async {
     final entry = curDownload.value;
     // 暂停后旧 manager 可能还有缓冲区的进度回调：不得把状态改回「正在下载」。
     if (entry == null || !entry.status.isDownloading) return;
-    if (progress == 0 && total != 0) {
-      _updateBiliDownloadEntryJson(entry..totalBytes = total);
+    // 续传时首个回调的 progress 是已有字节（> 0），旧条件 `progress == 0`
+    // 永远不成立 ⇒ totalBytes 停在 0/旧值，完成时还会写出错误总量。
+    final resolvedTotal = total > progress ? total : progress;
+    var totalChanged = false;
+    if (!_totalBytesSynced && resolvedTotal > 0) {
+      _totalBytesSynced = true;
+      entry.totalBytes = resolvedTotal;
+      totalChanged = true;
+    } else if (_totalBytesSynced && resolvedTotal > entry.totalBytes) {
+      // 首次同步之后只有总长增长（如未知 Content-Length）才继续修正。
+      entry.totalBytes = resolvedTotal;
+      totalChanged = true;
     }
     entry
       ..downloadedBytes = progress
       ..status = DownloadStatus.downloading;
     curDownload.refresh();
+    if (totalChanged) {
+      try {
+        await _updateBiliDownloadEntryJson(entry);
+      } catch (e) {
+        if (kDebugMode) debugPrint('write entry.json failed: $e');
+      }
+    }
   }
 
   Future<void> _onDone(Object? error, int generation) {
@@ -1025,6 +1116,13 @@ class DownloadService extends GetxService {
       DownloadStatus.failDownload => DownloadStatus.failDownloadAudio,
       _ => videoStatus,
     };
+    if (status == DownloadStatus.failDownloadAudio) {
+      final entry = curDownload.value;
+      if (entry != null) {
+        await _handleAudioFailure(entry, generation, status);
+        return;
+      }
+    }
     _updateCurStatus(status);
 
     if (curDownload.value case final curEntryInfo?) {
@@ -1038,24 +1136,73 @@ class DownloadService extends GetxService {
     }
   }
 
-  void _onAudioDone(Object? error, int generation) {
+  Future<void> _onAudioDone(Object? error, int generation) {
+    return _onAudioDoneWith(
+      error,
+      generation,
+      _downloadManager?.status ??
+          (error != null ? DownloadStatus.failDownload : DownloadStatus.pause),
+      _audioDownloadManager?.status,
+    );
+  }
+
+  /// 音频流结束后的收尾。[videoStatus] / [audioStatus] 是生产路径里
+  /// `_downloadManager?.status` / `_audioDownloadManager?.status` 的等价物。
+  Future<void> _onAudioDoneWith(
+    Object? error,
+    int generation,
+    DownloadStatus videoStatus,
+    DownloadStatus? audioStatus,
+  ) async {
     if (generation != _generation) return;
-    if (_downloadManager?.status == DownloadStatus.completed) {
-      if (error == null) {
-        _completeDownload();
-      } else {
-        final status = _audioDownloadManager?.status ?? DownloadStatus.pause;
-        final entry = curDownload.value;
-        if (entry != null &&
-            _failAndAdvance(
-              entry,
-              status == DownloadStatus.failDownload
-                  ? DownloadStatus.failDownloadAudio
-                  : status,
-            )) {
-          nextDownload();
-        }
-      }
+    if (videoStatus != DownloadStatus.completed) return;
+    final entry = curDownload.value;
+    if (entry == null) return;
+    if (error == null) {
+      await _completeDownload();
+      return;
+    }
+    final rawStatus = audioStatus ?? DownloadStatus.failDownload;
+    if (rawStatus == DownloadStatus.pause) return;
+    final status = rawStatus == DownloadStatus.failDownload
+        ? DownloadStatus.failDownloadAudio
+        : rawStatus;
+    await _handleAudioFailure(entry, generation, status);
+  }
+
+  /// 音频失败：首次对同一条目重新发起下载请求（有界），仍失败则停在失败态，
+  /// 不跳到下一条，等用户手动重试。
+  Future<void> _handleAudioFailure(
+    BiliDownloadEntryInfo entry,
+    int generation,
+    DownloadStatus failureStatus,
+  ) async {
+    if (generation != _generation) return;
+    if (entry.status == DownloadStatus.pause) return;
+    final used = _audioAutoRetryCount[entry.cid] ?? 0;
+    final canRetry = used < _maxAudioAutoRetries;
+    if (canRetry) {
+      _audioAutoRetryCount[entry.cid] = used + 1;
+    }
+    entry.status = failureStatus;
+    curDownload.refresh();
+    try {
+      await _updateBiliDownloadEntryJson(entry);
+    } catch (e) {
+      if (kDebugMode) debugPrint('write entry.json failed: $e');
+    }
+    if (!canRetry) return;
+    // 等待落盘期间用户可能已暂停 / 取消 / 删除。
+    if (generation != _generation) return;
+    await _dispatchAutoAudioRetry(entry);
+  }
+
+  Future<void> _dispatchAutoAudioRetry(BiliDownloadEntryInfo entry) {
+    _requestingAutoAudioRetry = true;
+    try {
+      return queueDownload(entry);
+    } finally {
+      _requestingAutoAudioRetry = false;
     }
   }
 
@@ -1064,8 +1211,13 @@ class DownloadService extends GetxService {
     if (entry == null) {
       return;
     }
+    // 续传 416 直接完成时没有任何进度回调，`totalBytes` 可能还是 0 / 旧值：
+    // 完成时按本地媒体文件长度回填，避免写出错误总量。
+    final localBytes = _localMediaBytes(entry);
+    final resolvedTotal = localBytes > 0 ? localBytes : entry.totalBytes;
     entry
-      ..downloadedBytes = entry.totalBytes
+      ..totalBytes = resolvedTotal
+      ..downloadedBytes = resolvedTotal
       ..isCompleted = true;
     try {
       await _updateBiliDownloadEntryJson(entry);
@@ -1103,6 +1255,7 @@ class DownloadService extends GetxService {
     bool refresh = true,
     bool downloadNext = true,
   }) async {
+    _audioAutoRetryCount.remove(entry.cid);
     if (removeList) {
       downloadList.remove(entry);
     }
@@ -1121,6 +1274,33 @@ class DownloadService extends GetxService {
     );
     if (refresh) {
       flagNotifier.refresh();
+    }
+  }
+
+  /// 批量删除若干条目：只要这一批删掉了当前条目（无论进行中 / 暂停 / 失败），
+  /// 删完后统一按 `hadCurrent && curDownload == null` 接手队列下一条；
+  /// 当前条目没被删（还有别的在飞任务）就不抢队列。
+  Future<void> deleteDownloads(
+    Iterable<BiliDownloadEntryInfo> entries, {
+    bool removeList = false,
+    bool removeQueue = false,
+    bool refresh = true,
+  }) async {
+    final hadCurrent = curDownload.value != null;
+    for (final entry in entries) {
+      await deleteDownload(
+        entry: entry,
+        removeList: removeList,
+        removeQueue: removeQueue,
+        refresh: false,
+        downloadNext: false,
+      );
+    }
+    if (refresh) {
+      flagNotifier.refresh();
+    }
+    if (hadCurrent && curDownload.value == null) {
+      nextDownload();
     }
   }
 

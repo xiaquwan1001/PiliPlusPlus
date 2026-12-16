@@ -82,9 +82,6 @@ class _DownloadingPageState extends State<DownloadingPage>
                           onDelete: () => _downloadService.deleteDownload(
                             entry: entry,
                             removeQueue: true,
-                            downloadNext:
-                                isCurr &&
-                                entry.status == DownloadStatus.downloading,
                           ),
                           controller: this,
                         );
@@ -109,20 +106,10 @@ class _DownloadingPageState extends State<DownloadingPage>
       onConfirm: () async {
         SmartDialog.showLoading();
         final allChecked = this.allChecked.toSet();
-        final isDownloading =
-            _downloadService.curDownload.value?.status ==
-            DownloadStatus.downloading;
-        for (final entry in allChecked) {
-          await _downloadService.deleteDownload(
-            entry: entry,
-            refresh: false,
-            downloadNext: false,
-          );
-        }
-        _downloadService.waitDownloadQueue.removeWhere(allChecked.contains);
-        if (isDownloading && _downloadService.curDownload.value == null) {
-          _downloadService.nextDownload();
-        }
+        await _downloadService.deleteDownloads(
+          allChecked,
+          removeQueue: true,
+        );
         if (enableMultiSelect.value) {
           rxCount.value = 0;
           enableMultiSelect.value = false;

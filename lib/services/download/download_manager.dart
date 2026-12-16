@@ -71,7 +71,7 @@ class DownloadManager {
         cancelToken: _cancelToken,
       );
     } on DioException catch (e) {
-      await onError(e, delete: true);
+      await onError(e, delete: _shouldDeleteOnRequestError(e, received));
       return;
     }
     final data = response.data!;
@@ -113,8 +113,9 @@ class DownloadManager {
         ? null
         : received + data.contentLength;
 
-    if (received == 0 && expectedLength != null) {
-      onReceiveProgress?.call(0, expectedLength);
+    if (expectedLength != null) {
+      // 续传时首个回调就报「已有字节 / 总长」，否则 totalBytes 会停在 0/旧值。
+      onReceiveProgress?.call(received, expectedLength);
     }
 
     int? last;
@@ -142,6 +143,32 @@ class DownloadManager {
       await onError(e);
       return;
     }
+  }
+
+  /// 请求阶段的异常是否要删掉本地分片。
+  ///
+  /// 超时 / 断网 / 取消都只是暂时失败，已下字节必须保留（下次 Range 续传）；
+  /// 只有服务端明确给出无法续传的响应（按 [decideResume] 判成 fail）才删，
+  /// 同时保住 416 长度不符 / 坏文件仍会被清掉，避免坏分片无限重试。
+  bool _shouldDeleteOnRequestError(DioException e, int received) {
+    if (e.type == DioExceptionType.cancel) return false;
+    final response = e.response;
+    if (response == null) return false;
+    final statusCode = response.statusCode ?? 0;
+    // 408 超时 / 429 限流（含全局熔断拒绝）/ 5xx 都是暂时失败：保留分片。
+    if (statusCode == 408 || statusCode == 429) return false;
+    if (statusCode < 400 || statusCode >= 500) return false;
+    final data = response.data;
+    final contentLength = data is ResponseBody && data.contentLength >= 0
+        ? data.contentLength
+        : null;
+    return decideResume(
+          statusCode: statusCode,
+          received: received,
+          contentLength: contentLength,
+          contentRange: response.headers.value('content-range'),
+        ) ==
+        ResumeDecision.fail;
   }
 
   Future<void> cancel({required bool isDelete}) {
