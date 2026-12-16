@@ -209,7 +209,6 @@ class _Harness {
   _Harness(
     Uint8List body, {
     this.headers = const {},
-    this.statusCode = 200,
     Status? payload,
   }) : _payload = payload ?? Status(code: 0) {
     adapter = ScriptedAdapter((options, call) {
@@ -224,7 +223,7 @@ class _Harness {
   static const path = '/bilibili.test.v1.Test/Do';
 
   final Map<String, List<String>> headers;
-  final int statusCode;
+  final int statusCode = 200;
   final Status _payload;
   final requests = <RequestOptions>[];
 

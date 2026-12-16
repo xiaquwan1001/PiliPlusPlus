@@ -25,7 +25,6 @@ import 'package:piliplusplus/pages/live_area/controller.dart' show ensureTabCont
 import 'package:piliplusplus/pages/live_area_detail/controller.dart';
 import 'package:piliplusplus/pages/live_dm_block/controller.dart';
 import 'package:piliplusplus/pages/live_emote/controller.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 

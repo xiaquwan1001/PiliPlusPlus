@@ -24,9 +24,13 @@ import 'package:piliplusplus/http/reply.dart';
 import 'package:piliplusplus/http/search.dart';
 import 'package:piliplusplus/http/validate.dart';
 import 'package:piliplusplus/http/video.dart';
+import 'package:piliplusplus/models/common/account_type.dart';
+import 'package:piliplusplus/utils/accounts.dart';
 import 'package:piliplusplus/utils/accounts/account.dart';
+import 'package:piliplusplus/utils/global_data.dart';
 import 'package:piliplusplus/utils/storage.dart';
 import 'package:piliplusplus/utils/storage_key.dart';
+import 'package:piliplusplus/utils/storage_pref.dart';
 
 import 'scripted_adapter.dart';
 
@@ -82,6 +86,43 @@ void main() {
       install(failureBody);
       final state = await VideoHttp.onlineTotal(cid: 1, bvid: 'BV1xx411c7mD');
       expectApiError(state);
+    });
+  });
+
+  group('video.dart（pgcAdd）', () {
+    test('code == 0 取 result.toast（非 data）', () async {
+      install({
+        'code': 0,
+        'result': {'toast': '已追番'},
+      });
+      final state = await VideoHttp.pgcAdd(seasonId: 7);
+      expect(state, isA<Success>());
+      expect(state.dataOrNull, '已追番');
+    });
+  });
+
+  group('video.dart（relationMod）', () {
+    test('code != 0 时不写 Pref 黑名单（副作用只在成功 parse 内）', () async {
+      final original = Accounts.get(AccountType.main);
+      Accounts.accountMode[AccountType.main.index] = LoginAccount(
+        DefaultCookieJar(),
+        null,
+        null,
+      );
+      Pref.blackMids = <int>{};
+      try {
+        install(failureBody);
+        final state = await VideoHttp.relationMod(
+          mid: 12345,
+          act: 5,
+          reSrc: 1,
+        );
+        expectApiError(state);
+        expect(Pref.blackMids, isNot(contains(12345)));
+        expect(GlobalData().blackMids, isNot(contains(12345)));
+      } finally {
+        Accounts.accountMode[AccountType.main.index] = original;
+      }
     });
   });
 
@@ -188,6 +229,15 @@ void main() {
         id: 1,
       );
       expectApiError(state);
+    });
+  });
+
+  group('danmaku.dart（danmakuRecall）', () {
+    test('code == 0 取整 body 的 message（非 data）', () async {
+      install({'code': 0, 'message': '已撤回'});
+      final state = await DanmakuHttp.danmakuRecall(cid: 1, id: 1);
+      expect(state, isA<Success>());
+      expect(state.dataOrNull, '已撤回');
     });
   });
 

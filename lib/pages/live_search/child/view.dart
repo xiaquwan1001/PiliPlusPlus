@@ -2,15 +2,12 @@ import 'package:piliplusplus/common/skeleton/msg_feed_top.dart';
 import 'package:piliplusplus/common/skeleton/video_card_v.dart';
 import 'package:piliplusplus/common/sliver_single_child_delegate.dart';
 import 'package:piliplusplus/common/style.dart';
-import 'package:piliplusplus/common/widgets/flutter/refresh_indicator.dart';
-import 'package:piliplusplus/common/widgets/loading_widget/http_error.dart';
-import 'package:piliplusplus/http/loading_state.dart';
 import 'package:piliplusplus/models/common/live/live_search_type.dart';
+import 'package:piliplusplus/pages/common/paged_grid_page.dart';
 import 'package:piliplusplus/pages/live_search/child/controller.dart';
 import 'package:piliplusplus/pages/live_search/widgets/live_search_room.dart';
 import 'package:piliplusplus/pages/live_search/widgets/live_search_user.dart';
 import 'package:piliplusplus/utils/grid.dart';
-import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart'
     hide SliverGridDelegateWithMaxCrossAxisExtent;
 
@@ -35,24 +32,23 @@ class _LiveSearchChildPageState extends State<LiveSearchChildPage>
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    double padding = widget.searchType == LiveSearchType.room ? 12 : 0;
-    return refreshIndicator(
-      onRefresh: _controller.onRefresh,
-      child: CustomScrollView(
-        controller: _controller.scrollController,
-        physics: const AlwaysScrollableScrollPhysics(),
-        slivers: [
-          SliverPadding(
-            padding: EdgeInsets.only(
-              top: padding,
-              left: padding,
-              right: padding,
-              bottom: MediaQuery.viewPaddingOf(context).bottom + 100,
-            ),
-            sliver: Obx(() => _buildBody(_controller.loadingState.value)),
-          ),
-        ],
+    final double padding = widget.searchType == LiveSearchType.room ? 12 : 0;
+    return PagedGridPage<dynamic>(
+      controller: _controller,
+      padding: EdgeInsets.only(
+        top: padding,
+        left: padding,
+        right: padding,
+        bottom: MediaQuery.viewPaddingOf(context).bottom + 100,
       ),
+      gridDelegate: gridDelegate,
+      skeleton: _buildLoading,
+      scrollController: _controller.scrollController,
+      wantKeepAlive: false,
+      itemBuilder: (context, item, index) => switch (widget.searchType) {
+        LiveSearchType.room => LiveCardVSearch(item: item),
+        LiveSearchType.user => LiveSearchUserItem(item: item),
+      },
     );
   }
 
@@ -88,48 +84,9 @@ class _LiveSearchChildPageState extends State<LiveSearchChildPage>
     mainAxisExtent: 60,
   );
 
-  Widget _buildBody(LoadingState<List?> loadingState) {
-    return switch (loadingState) {
-      Loading() => _buildLoading,
-      Success(:final response) =>
-        response != null && response.isNotEmpty
-            ? Builder(
-                builder: (context) {
-                  return switch (widget.searchType) {
-                    LiveSearchType.room => SliverGrid.builder(
-                      gridDelegate: roomDelegate,
-                      itemBuilder: (context, index) {
-                        if (index == response.length - 1) {
-                          _controller.onLoadMore();
-                        }
-                        return LiveCardVSearch(
-                          item: response[index],
-                        );
-                      },
-                      itemCount: response.length,
-                    ),
-                    LiveSearchType.user => SliverGrid.builder(
-                      gridDelegate: userDelegate,
-                      itemBuilder: (context, index) {
-                        if (index == response.length - 1) {
-                          _controller.onLoadMore();
-                        }
-                        return LiveSearchUserItem(
-                          item: response[index],
-                        );
-                      },
-                      itemCount: response.length,
-                    ),
-                  };
-                },
-              )
-            : HttpError(onReload: _controller.onReload),
-      Error(:final errMsg) => HttpError(
-        errMsg: errMsg,
-        onReload: _controller.onReload,
-      ),
-    };
-  }
+  late final gridDelegate = widget.searchType == LiveSearchType.room
+      ? roomDelegate
+      : userDelegate;
 
   @override
   bool get wantKeepAlive => true;

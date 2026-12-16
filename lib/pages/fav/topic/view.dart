@@ -1,11 +1,9 @@
 import 'package:piliplusplus/common/style.dart';
 import 'package:piliplusplus/common/widgets/dialog/dialog.dart';
-import 'package:piliplusplus/common/widgets/flutter/refresh_indicator.dart';
-import 'package:piliplusplus/common/widgets/loading_widget/http_error.dart';
 import 'package:piliplusplus/common/widgets/loading_widget/loading_widget.dart'
     show m3eLoading;
-import 'package:piliplusplus/http/loading_state.dart';
 import 'package:piliplusplus/models_new/fav/fav_topic/topic_item.dart';
+import 'package:piliplusplus/pages/common/paged_grid_page.dart';
 import 'package:piliplusplus/pages/fav/topic/controller.dart';
 import 'package:piliplusplus/utils/grid.dart';
 import 'package:piliplusplus/utils/platform_utils.dart';
@@ -30,26 +28,63 @@ class _FavTopicPageState extends State<FavTopicPage>
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    final ThemeData theme = Theme.of(context);
-    return refreshIndicator(
-      onRefresh: _controller.onRefresh,
-      child: CustomScrollView(
-        controller: _controller.scrollController,
-        physics: const AlwaysScrollableScrollPhysics(),
-        slivers: [
-          SliverPadding(
-            padding: EdgeInsets.only(
-              left: Style.safeSpace,
-              right: Style.safeSpace,
-              top: Style.safeSpace,
-              bottom: MediaQuery.viewPaddingOf(context).bottom + 100,
+    final padding = MediaQuery.viewPaddingOf(context);
+    return PagedGridPage<FavTopicItem>(
+      controller: _controller,
+      padding: EdgeInsets.only(
+        left: Style.safeSpace,
+        right: Style.safeSpace,
+        top: Style.safeSpace,
+        bottom: padding.bottom + 100,
+      ),
+      gridDelegate: gridDelegate,
+      skeleton: const SliverToBoxAdapter(
+        child: SizedBox(
+          height: 125,
+          child: m3eLoading,
+        ),
+      ),
+      scrollController: _controller.scrollController,
+      wantKeepAlive: false,
+      itemBuilder: (context, item, index) {
+        final theme = Theme.of(context);
+
+        void onLongPress() => showConfirmDialog(
+          context: context,
+          title: const Text('确定取消收藏？'),
+          onConfirm: () => _controller.onRemove(index, item.id!),
+        );
+
+        return Material(
+          color: theme.colorScheme.onInverseSurface,
+          borderRadius: const BorderRadius.all(Radius.circular(6)),
+          child: InkWell(
+            onTap: () => Get.toNamed(
+              '/dynTopic',
+              parameters: {
+                'id': item.id!.toString(),
+                'name': item.name!,
+              },
             ),
-            sliver: Obx(
-              () => _buildBody(theme, _controller.loadingState.value),
+            onLongPress: onLongPress,
+            onSecondaryTap: PlatformUtils.isMobile ? null : onLongPress,
+            borderRadius: const BorderRadius.all(Radius.circular(6)),
+            child: Container(
+              alignment: Alignment.centerLeft,
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+              child: Text(
+                '# ${item.name}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 14,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
             ),
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 
@@ -59,78 +94,4 @@ class _FavTopicPageState extends State<FavTopicPage>
     maxCrossAxisExtent: Grid.smallCardWidth,
     mainAxisExtent: MediaQuery.textScalerOf(context).scale(30),
   );
-
-  Widget _buildBody(
-    ThemeData theme,
-    LoadingState<List<FavTopicItem>?> loadingState,
-  ) {
-    return switch (loadingState) {
-      Loading() => const SliverToBoxAdapter(
-        child: SizedBox(
-          height: 125,
-          child: m3eLoading,
-        ),
-      ),
-      Success(:final response) =>
-        response != null && response.isNotEmpty
-            ? SliverGrid.builder(
-                gridDelegate: gridDelegate,
-                itemBuilder: (context, index) {
-                  if (index == response.length - 1) {
-                    _controller.onLoadMore();
-                  }
-                  final item = response[index];
-
-                  void onLongPress() => showConfirmDialog(
-                    context: context,
-                    title: const Text('确定取消收藏？'),
-                    onConfirm: () => _controller.onRemove(index, item.id!),
-                  );
-
-                  return Material(
-                    color: theme.colorScheme.onInverseSurface,
-                    borderRadius: const BorderRadius.all(Radius.circular(6)),
-                    child: InkWell(
-                      onTap: () => Get.toNamed(
-                        '/dynTopic',
-                        parameters: {
-                          'id': item.id!.toString(),
-                          'name': item.name!,
-                        },
-                      ),
-                      onLongPress: onLongPress,
-                      onSecondaryTap: PlatformUtils.isMobile
-                          ? null
-                          : onLongPress,
-                      borderRadius: const BorderRadius.all(
-                        Radius.circular(6),
-                      ),
-                      child: Container(
-                        alignment: Alignment.centerLeft,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 11,
-                          vertical: 5,
-                        ),
-                        child: Text(
-                          '# ${item.name}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
-                },
-                itemCount: response.length,
-              )
-            : HttpError(onReload: _controller.onReload),
-      Error(:final errMsg) => HttpError(
-        errMsg: errMsg,
-        onReload: _controller.onReload,
-      ),
-    };
-  }
 }

@@ -1,6 +1,4 @@
 import 'package:piliplusplus/common/style.dart';
-import 'package:piliplusplus/common/widgets/flutter/refresh_indicator.dart';
-import 'package:piliplusplus/common/widgets/loading_widget/http_error.dart';
 import 'package:piliplusplus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:piliplusplus/common/widgets/scroll_physics.dart'
     show ReloadScrollPhysics;
@@ -9,6 +7,7 @@ import 'package:piliplusplus/http/loading_state.dart';
 import 'package:piliplusplus/models/common/member/contribute_type.dart';
 import 'package:piliplusplus/models_new/space/space_archive/item.dart';
 import 'package:piliplusplus/pages/common/fab_mixin.dart';
+import 'package:piliplusplus/pages/common/paged_grid_page.dart';
 import 'package:piliplusplus/pages/member/controller.dart';
 import 'package:piliplusplus/pages/member_video/controller.dart';
 import 'package:piliplusplus/pages/member_video/widgets/video_card_h_member_video.dart';
@@ -100,6 +99,18 @@ class _MemberVideoState extends State<MemberVideo>
   }
 
   Future<void> _onRefresh() {
+    // 保留迁移前的通知拦截语义（`NotificationListener` 曾先于外层
+    // `RefreshIndicator` 吞掉滚动通知）：定位模式下只有「有上一页」才允许
+    // 下拉加载上一页，否则短距离下拉不触发全量刷新。
+    if (_controller.isLocating) {
+      if (_controller.hasPrev == true) {
+        if (!_controller.isLoadPrevious) {
+          _controller.isLoadPrevious = true;
+        }
+        return _loadPrevAndKeepPos();
+      }
+      return Future.value();
+    }
     if (_controller.isLoadPrevious) {
       return _loadPrevAndKeepPos();
     }
@@ -138,16 +149,22 @@ class _MemberVideoState extends State<MemberVideo>
     super.build(context);
     final theme = Theme.of(context);
     final padding = MediaQuery.viewPaddingOf(context);
-    Widget child = CustomScrollView(
+    Widget child = PagedGridPage<SpaceArchiveItem>(
+      controller: _controller,
+      padding: EdgeInsets.only(bottom: padding.bottom + 100),
+      gridDelegate: gridDelegate,
+      skeleton: gridSkeleton,
+      header: () => _buildHeader(theme),
       physics: ReloadScrollPhysics(controller: _controller),
-      slivers: [
-        SliverPadding(
-          padding: EdgeInsets.only(bottom: padding.bottom + 100),
-          sliver: Obx(
-            () => _buildBody(theme, _controller.loadingState.value),
-          ),
-        ),
-      ],
+      refreshKey: _controller.refreshKey,
+      isClampingScrollPhysics: true,
+      onRefresh: _onRefresh,
+      loadMoreOnLastItem: widget.type != .season,
+      wantKeepAlive: false,
+      itemBuilder: (context, item, index) => VideoCardHMemberVideo(
+        videoItem: item,
+        fromViewAid: _controller.fromViewAid,
+      ),
     );
     if (_controller.isVideo && _controller.fromViewAid?.isNotEmpty == true) {
       child = ScaffoldLayout(
@@ -194,12 +211,7 @@ class _MemberVideoState extends State<MemberVideo>
         ),
       );
     }
-    return refreshIndicator(
-      key: _controller.refreshKey,
-      isClampingScrollPhysics: true,
-      onRefresh: _onRefresh,
-      child: child,
-    );
+    return child;
   }
 
   @override
@@ -207,41 +219,6 @@ class _MemberVideoState extends State<MemberVideo>
     padding: widget.isSingle ? const EdgeInsets.only(top: 7) : EdgeInsets.zero,
     sliver: super.gridSkeleton,
   );
-
-  Widget _buildBody(
-    ThemeData theme,
-    LoadingState<List<SpaceArchiveItem>?> loadingState,
-  ) {
-    return switch (loadingState) {
-      Loading() => gridSkeleton,
-      Success(:final response) =>
-        response != null && response.isNotEmpty
-            ? SliverMainAxisGroup(
-                slivers: [
-                  _buildHeader(theme),
-                  SliverGrid.builder(
-                    gridDelegate: gridDelegate,
-                    itemBuilder: (context, index) {
-                      if (widget.type != .season &&
-                          index == response.length - 1) {
-                        _controller.onLoadMore();
-                      }
-                      return VideoCardHMemberVideo(
-                        videoItem: response[index],
-                        fromViewAid: _controller.fromViewAid,
-                      );
-                    },
-                    itemCount: response.length,
-                  ),
-                ],
-              )
-            : HttpError(onReload: _controller.onReload),
-      Error(:final errMsg) => HttpError(
-        errMsg: errMsg,
-        onReload: _controller.onReload,
-      ),
-    };
-  }
 
   Widget _buildHeader(ThemeData theme) {
     return SliverFloatingHeaderWidget(

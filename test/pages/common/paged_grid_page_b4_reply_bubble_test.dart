@@ -90,7 +90,9 @@ void main() {
 
   tearDown(Get.reset);
 
-  testWidgets('BubblePage 走 PagedGridPage 三态并保留骨架/scrollController', (tester) async {
+  testWidgets('BubblePage 走 PagedGridPage 三态并保留骨架/scrollController', (
+    tester,
+  ) async {
     final controller = _ProbeBubbleController('c1');
     Get.put<BubbleController>(controller, tag: 'c1');
 
@@ -162,7 +164,9 @@ void main() {
     expect(probe.reloadCalls, 1);
   });
 
-  testWidgets('ReplySearchChildPage Success 渲染条目且仅末项触发一次 onLoadMore', (tester) async {
+  testWidgets('ReplySearchChildPage Success 渲染条目且仅末项触发一次 onLoadMore', (
+    tester,
+  ) async {
     final probe = _ProbeReplySearchChildController(ReplySearchController(1, 1));
     addTearDown(probe.dispose);
     probe.loadingState.value = Success([

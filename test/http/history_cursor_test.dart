@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:io';
 
 import 'package:piliplusplus/http/init.dart';
@@ -8,7 +7,6 @@ import 'package:piliplusplus/pages/history/controller.dart'
     show historyCursorShouldStop;
 import 'package:piliplusplus/utils/storage.dart';
 import 'package:piliplusplus/utils/storage_key.dart';
-import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 

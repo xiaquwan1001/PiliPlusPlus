@@ -38,6 +38,7 @@ class PagedGridPage<T> extends StatefulWidget {
     this.headerOnEmpty = false,
     this.wantKeepAlive = true,
     this.reverseItems = false,
+    this.onRefresh,
   });
 
   final CommonListController<dynamic, T> controller;
@@ -84,6 +85,10 @@ class PagedGridPage<T> extends StatefulWidget {
   /// 收到的 index 仍为数据原下标）。
   final bool reverseItems;
 
+  /// 可选：覆盖 RefreshIndicator 的 `onRefresh`（如 member_video 的「加载上一页并
+  /// 保持位置」分支）；为空时用 `controller.onRefresh`。
+  final Future<void> Function()? onRefresh;
+
   @override
   State<PagedGridPage<T>> createState() => _PagedGridPageState<T>();
 }
@@ -121,7 +126,7 @@ class _PagedGridPageState<T> extends State<PagedGridPage<T>>
     return refreshIndicator(
       key: widget.refreshKey,
       isClampingScrollPhysics: widget.isClampingScrollPhysics,
-      onRefresh: _controller.onRefresh,
+      onRefresh: widget.onRefresh ?? _controller.onRefresh,
       child: scrollView,
     );
   }
