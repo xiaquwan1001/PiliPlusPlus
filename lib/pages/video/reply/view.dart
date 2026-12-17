@@ -14,6 +14,8 @@ import 'package:piliplusplus/pages/common/reply/vote/reply_vote_item.dart';
 import 'package:piliplusplus/pages/video/reply/controller.dart';
 import 'package:piliplusplus/pages/video/reply/widgets/reply_item_grpc.dart';
 import 'package:piliplusplus/utils/feed_back.dart';
+import 'package:piliplusplus/utils/storage_key.dart';
+import 'package:piliplusplus/utils/storage_pref.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -86,11 +88,14 @@ class _VideoReplyPanelState extends State<VideoReplyPanel>
                   child: Obx(() {
                     final sortType = controller.sortType.value;
                     return Row(
-                      mainAxisAlignment: .spaceBetween,
                       children: [
-                        Text(
-                          sortType.desc,
-                          style: const TextStyle(fontSize: 13),
+                        Expanded(
+                          child: Text(
+                            sortType.desc,
+                            maxLines: 1,
+                            overflow: .ellipsis,
+                            style: const TextStyle(fontSize: 13),
+                          ),
                         ),
                         TextButton.icon(
                           style: Style.buttonStyle,
@@ -102,6 +107,30 @@ class _VideoReplyPanelState extends State<VideoReplyPanel>
                           ),
                           label: Text(
                             sortType.descShort,
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: colorScheme.secondary,
+                            ),
+                          ),
+                        ),
+                        TextButton.icon(
+                          style: Style.buttonStyle,
+                          onPressed: () async {
+                            await Pref.write(
+                              SettingBoxKey.defaultShowComment,
+                              !Pref.defaultShowComment,
+                            );
+                            if (mounted) setState(() {});
+                          },
+                          icon: Icon(
+                            Pref.defaultShowComment
+                                ? Icons.check_box
+                                : Icons.check_box_outline_blank,
+                            size: 16,
+                            color: colorScheme.secondary,
+                          ),
+                          label: Text(
+                            '默认展示评论区',
                             style: TextStyle(
                               fontSize: 13,
                               color: colorScheme.secondary,

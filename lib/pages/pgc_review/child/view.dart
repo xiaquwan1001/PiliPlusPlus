@@ -205,7 +205,6 @@ class _PgcReviewChildPageState extends State<PgcReviewChildPage>
                 behavior: HitTestBehavior.opaque,
                 onTap: () => Get.toNamed('/member?mid=${author.mid}'),
                 child: Row(
-                  mainAxisSize: MainAxisSize.min,
                   children: [
                     NetworkImgLayer(
                       height: 34,
@@ -214,65 +213,71 @@ class _PgcReviewChildPageState extends State<PgcReviewChildPage>
                       type: ImageType.avatar,
                     ),
                     const SizedBox(width: 10),
-                    Column(
-                      spacing: 2,
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          spacing: 6,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              author.uname!,
-                              style: TextStyle(
-                                color:
-                                    author.vip != null &&
-                                        author.vip!.status > 0 &&
-                                        author.vip!.type == 2
-                                    ? theme.colorScheme.vipColor
-                                    : theme.colorScheme.outline,
-                                fontSize: 13,
-                              ),
-                            ),
-                            BiliUtils.levelPicture(
-                              author.level!,
-                              height: 11,
-                            ),
-                          ],
-                        ),
-                        Row(
-                          children: [
-                            if (item.pushTimeStr != null) ...[
-                              Text(
-                                item.pushTimeStr!,
-                                style: TextStyle(
-                                  color: theme.colorScheme.outline,
-                                  fontSize: 12,
+                    Expanded(
+                      child: Column(
+                        spacing: 2,
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            spacing: 6,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  author.uname!,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color:
+                                        author.vip != null &&
+                                            author.vip!.status > 0 &&
+                                            author.vip!.type == 2
+                                        ? theme.colorScheme.vipColor
+                                        : theme.colorScheme.outline,
+                                    fontSize: 13,
+                                  ),
                                 ),
                               ),
-                              const SizedBox(width: 10),
+                              BiliUtils.levelPicture(
+                                author.level!,
+                                height: 11,
+                              ),
                             ],
-                            ...List.generate(
-                              5,
-                              (index) {
-                                if (index <= item.score - 1) {
+                          ),
+                          Row(
+                            children: [
+                              if (item.pushTimeStr != null) ...[
+                                Text(
+                                  item.pushTimeStr!,
+                                  style: TextStyle(
+                                    color: theme.colorScheme.outline,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                              ],
+                              ...List.generate(
+                                5,
+                                (index) {
+                                  if (index <= item.score - 1) {
+                                    return const Icon(
+                                      CustomIcons.star_favorite_solid,
+                                      size: 13,
+                                      color: Color(0xFFFFAD35),
+                                    );
+                                  }
                                   return const Icon(
-                                    CustomIcons.star_favorite_solid,
-                                    size: 13,
-                                    color: Color(0xFFFFAD35),
+                                    CustomIcons.star_favorite_line,
+                                    size: 14,
+                                    color: Colors.grey,
                                   );
-                                }
-                                return const Icon(
-                                  CustomIcons.star_favorite_line,
-                                  size: 14,
-                                  color: Colors.grey,
-                                );
-                              },
-                            ),
-                          ],
-                        ),
-                      ],
+                                },
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),

@@ -1,5 +1,6 @@
 import 'package:piliplusplus/pages/setting/models/model.dart';
 import 'package:piliplusplus/pages/setting/models/play_settings.dart';
+import 'package:piliplusplus/pages/setting/models/reply_settings.dart';
 import 'package:piliplusplus/utils/storage_key.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -25,6 +26,23 @@ const Set<String> quickPlayPopupTitles = <String>{
   '底部进度条展示',
 };
 
+/// 播放器「更多设置」里第二组视频相关快捷开关：观看人数 + 评论显示开关。
+///
+/// 键来自两个模型源：`enableOnlineTotal` 在 `playSettings`，
+/// `showVideoReply`/`showBangumiReply` 在 `replySettings`；
+/// 这里只按 key 选，不复制模型或开关组件。
+const Set<String> quickPlayExtraSwitchKeys = <String>{
+  SettingBoxKey.enableOnlineTotal,
+  SettingBoxKey.showVideoReply,
+  SettingBoxKey.showBangumiReply,
+};
+
+/// 第二组快捷开关的模型来源，交给 [QuickPlaySettingsSection.sources]。
+List<List<SettingsModel>> get quickPlayExtraSources => [
+  playSettings,
+  replySettings,
+];
+
 /// 从 [source] 里按 key 挑出快捷播放设置项：`SwitchModel` 按 `setKey` 命中，
 /// `PopupModel` 按 `title` 命中，其余类型丢弃。
 List<SettingsModel> selectQuickPlaySettings(
@@ -41,6 +59,22 @@ List<SettingsModel> selectQuickPlaySettings(
   }).toList();
 }
 
+/// 从多个模型源里按 key/title 选出快捷设置项，保持源顺序。
+List<SettingsModel> selectQuickPlaySettingsFrom(
+  Iterable<List<SettingsModel>> sources, {
+  required Set<String> switchKeys,
+  Set<String> popupTitles = const {},
+}) {
+  return [
+    for (final source in sources)
+      ...selectQuickPlaySettings(
+        source,
+        switchKeys: switchKeys,
+        popupTitles: popupTitles,
+      ),
+  ];
+}
+
 /// 播放器「更多设置」面板内的播放设置快捷分组。
 ///
 /// 直接渲染 `playSettings` 模型的 `widget`（即 `SetSwitchItem`/`PopupListTile`），
@@ -48,17 +82,20 @@ List<SettingsModel> selectQuickPlaySettings(
 class QuickPlaySettingsSection extends StatelessWidget {
   const QuickPlaySettingsSection({
     super.key,
+    this.sources,
     this.switchKeys = quickPlaySwitchKeys,
     this.popupTitles = quickPlayPopupTitles,
   });
 
+  /// 模型来源；为 `null` 时只用 [playSettings]（默认调用兼容）。
+  final List<List<SettingsModel>>? sources;
   final Set<String> switchKeys;
   final Set<String> popupTitles;
 
   @override
   Widget build(BuildContext context) {
-    final items = selectQuickPlaySettings(
-      playSettings,
+    final items = selectQuickPlaySettingsFrom(
+      sources ?? [playSettings],
       switchKeys: switchKeys,
       popupTitles: popupTitles,
     );

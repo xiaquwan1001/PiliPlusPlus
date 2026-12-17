@@ -1,4 +1,4 @@
-import 'dart:async' show FutureOr, Timer;
+import 'dart:async' show FutureOr, StreamSubscription, Timer;
 
 import 'package:piliplusplus/http/fav.dart';
 import 'package:piliplusplus/http/loading_state.dart';
@@ -68,10 +68,11 @@ abstract class CommonIntroController extends GetxController
 
   void onChangeEpisode(BaseEpisodeItem episode);
 
-  // 同时观看
-  final bool isShowOnlineTotal = Pref.enableOnlineTotal;
+  // 同时观看：现读 Pref，不缓存启动快照；快捷开关改了立即生效。
+  bool get isShowOnlineTotal => Pref.enableOnlineTotal;
   late final RxString total = '1'.obs;
   Timer? timer;
+  StreamSubscription<dynamic>? _onlineTotalSub;
 
   @override
   void onInit() {
@@ -84,6 +85,18 @@ abstract class CommonIntroController extends GetxController
 
     queryVideoIntro();
     startTimer();
+    _onlineTotalSub = GStorage.setting
+        .watch(key: SettingBoxKey.enableOnlineTotal)
+        .listen(
+          (_) {
+            if (isShowOnlineTotal) {
+              startTimer();
+            } else {
+              cancelTimer();
+            }
+          },
+          onError: (_) {},
+        );
   }
 
   void startTimer() {
@@ -117,6 +130,7 @@ abstract class CommonIntroController extends GetxController
 
   @override
   void onClose() {
+    _onlineTotalSub?.cancel();
     cancelTimer();
     super.onClose();
   }

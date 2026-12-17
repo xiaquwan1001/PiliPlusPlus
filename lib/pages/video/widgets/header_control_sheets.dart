@@ -264,6 +264,20 @@ extension HeaderControlSheetsExt on HeaderControlState {
                   ),
                 ),
                 const QuickPlaySettingsSection(),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                  child: Text(
+                    '评论与观看人数',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      color: theme.colorScheme.primary,
+                    ),
+                  ),
+                ),
+                QuickPlaySettingsSection(
+                  sources: quickPlayExtraSources,
+                  switchKeys: quickPlayExtraSwitchKeys,
+                  popupTitles: const {},
+                ),
                 if (PlatformUtils.isMobile)
                   if (plPlayerController.videoPlayerController
                       case final player?)
@@ -1114,7 +1128,11 @@ extension HeaderControlSheetsExt on HeaderControlState {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text('字体粗细 ${subtitleFontWeight + 1}（可能无法精确调节）'),
+                        Flexible(
+                          child: Text(
+                            '字体粗细 ${subtitleFontWeight + 1}（可能无法精确调节）',
+                          ),
+                        ),
                         resetBtn(theme, 6, () => updateFontWeight(5)),
                       ],
                     ),

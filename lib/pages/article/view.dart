@@ -13,8 +13,10 @@ import 'package:piliplusplus/common/widgets/scroll_physics.dart'
 import 'package:piliplusplus/common/widgets/sliver/sliver_to_box_adapter.dart';
 import 'package:piliplusplus/models/common/dynamic/article_type.dart';
 import 'package:piliplusplus/models/common/image_preview_type.dart';
-import 'package:piliplusplus/models/dynamics/article_content_model.dart' show Pic;
-import 'package:piliplusplus/models/dynamics/result.dart' show DynamicStat, Tribee;
+import 'package:piliplusplus/models/dynamics/article_content_model.dart'
+    show Pic;
+import 'package:piliplusplus/models/dynamics/result.dart'
+    show DynamicStat, Tribee;
 import 'package:piliplusplus/pages/article/controller.dart';
 import 'package:piliplusplus/pages/article/widgets/article_ops.dart';
 import 'package:piliplusplus/pages/article/widgets/html_render.dart';
@@ -34,6 +36,8 @@ import 'package:piliplusplus/utils/num_utils.dart';
 import 'package:piliplusplus/utils/page_utils.dart';
 import 'package:piliplusplus/utils/reply_scheme_helper.dart';
 import 'package:piliplusplus/utils/share_utils.dart';
+import 'package:piliplusplus/utils/storage_key.dart';
+import 'package:piliplusplus/utils/storage_pref.dart';
 import 'package:piliplusplus/utils/utils.dart';
 import 'package:cached_network_image_ce/cached_network_image.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -393,6 +397,22 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
               ],
             ),
           ),
+          PopupMenuItem(
+            onTap: _toggleDynActionBar,
+            child: Row(
+              spacing: 10,
+              mainAxisSize: .min,
+              children: [
+                Icon(
+                  Pref.showDynActionBar
+                      ? Icons.check_box
+                      : Icons.check_box_outline_blank,
+                  size: 19,
+                ),
+                const Text('展示底部操作栏'),
+              ],
+            ),
+          ),
           if (controller.commentType == 12 &&
               controller.stats.value != null &&
               controller.opusData?.modules.moduleBlocked == null)
@@ -438,8 +458,19 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
     ],
   );
 
+  /// 切换后当前页立即重绘；首次开启且尚未拉过统计时补拉一次（
+  /// 加载时按旧值 `false` 跳过了 stats 请求）。
+  Future<void> _toggleDynActionBar() async {
+    final value = !Pref.showDynActionBar;
+    await Pref.write(SettingBoxKey.showDynActionBar, value);
+    if (value && controller.isLoaded.value && controller.stats.value == null) {
+      await controller.getArticleInfo();
+    }
+    if (mounted) setState(() {});
+  }
+
   Widget _buildBottom() {
-    if (!controller.showDynActionBar) {
+    if (!Pref.showDynActionBar) {
       return fabButton;
     }
 

@@ -1,5 +1,7 @@
 import 'package:piliplusplus/models_new/live/live_config_plugs/data.dart';
 import 'package:piliplusplus/pages/fans_medal/controller.dart';
+import 'package:piliplusplus/utils/storage_key.dart';
+import 'package:piliplusplus/utils/storage_pref.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -51,6 +53,27 @@ mixin MedalSettingMixin<T extends StatefulWidget> on State<T> {
               onChanged: (value) => !config.closeSpaceMedal
                   ? onChanged(ConfigPlusData.kOnlyShowWearingKey, value)
                   : SmartDialog.showToast('需先开启"个人空间公开显示佩戴的粉丝勋章"'),
+            ),
+            // 读取点：live_room/controller_mixin/medal.dart 仅在直播间初始化
+            // （`isInit`）时读该键，故改完需重进直播间生效。
+            SwitchListTile(
+              dense: true,
+              controlAffinity: .trailing,
+              title: const Text(
+                '自动佩戴直播间粉丝牌',
+                style: TextStyle(fontSize: 14),
+              ),
+              subtitle: const Text('重新进入直播间后生效'),
+              value: Pref.autoWearMedal,
+              onChanged: (value) =>
+                  Pref.write(
+                    SettingBoxKey.autoWearMedal,
+                    value,
+                  ).then((_) {
+                    if (context.mounted) {
+                      (context as Element).markNeedsBuild();
+                    }
+                  }),
             ),
           ],
         );
