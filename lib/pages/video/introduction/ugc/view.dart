@@ -1,3 +1,5 @@
+import 'dart:async' show StreamSubscription;
+
 import 'package:piliplusplus/common/assets.dart';
 import 'package:piliplusplus/common/constants.dart';
 import 'package:piliplusplus/common/style.dart';
@@ -42,6 +44,7 @@ import 'package:piliplusplus/utils/num_utils.dart';
 import 'package:piliplusplus/utils/page_utils.dart';
 import 'package:piliplusplus/utils/platform_utils.dart';
 import 'package:piliplusplus/utils/request_utils.dart';
+import 'package:piliplusplus/utils/storage.dart';
 import 'package:piliplusplus/utils/storage_key.dart';
 import 'package:piliplusplus/utils/storage_pref.dart';
 import 'package:piliplusplus/utils/utils.dart';
@@ -79,6 +82,7 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
   late final UgcIntroController introController;
   late final VideoDetailController videoDetailCtr =
       Get.find<VideoDetailController>(tag: widget.heroTag);
+  StreamSubscription<dynamic>? _argueMsgSub;
 
   @override
   void initState() {
@@ -87,6 +91,22 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
       UgcIntroController.new,
       tag: widget.heroTag,
     );
+    // 设置页/播放器面板切换「显示视频警告/争议信息」后，当前视频简介卡即时显示/隐藏。
+    _argueMsgSub = GStorage.setting
+        .watch(key: SettingBoxKey.showArgueMsg)
+        .listen(
+          (_) {
+            if (mounted) setState(() {});
+          },
+          onError: (_) {},
+        );
+  }
+
+  @override
+  void dispose() {
+    _argueMsgSub?.cancel();
+    _argueMsgSub = null;
+    super.dispose();
   }
 
   @override

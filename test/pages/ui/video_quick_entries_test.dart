@@ -51,13 +51,17 @@ void main() {
   });
 
   group('纯函数：多 source 快捷选择', () {
-    test('第二组键覆盖观看人数 + 视频/番剧评论，默认播放键保持 7 个', () {
+    test('第二组键覆盖观看人数 + 视频/番剧评论，默认播放键保持 8 个', () {
       expect(quickPlayExtraSwitchKeys, {
         SettingBoxKey.enableOnlineTotal,
         SettingBoxKey.showVideoReply,
         SettingBoxKey.showBangumiReply,
       });
-      expect(quickPlaySwitchKeys, hasLength(7));
+      expect(quickPlaySwitchKeys, hasLength(8));
+      expect(
+        quickPlaySwitchKeys,
+        contains(SettingBoxKey.showArgueMsg),
+      );
       expect(
         quickPlaySwitchKeys,
         isNot(contains(SettingBoxKey.enableOnlineTotal)),
@@ -243,6 +247,20 @@ void main() {
       );
       expect(introSrc, contains('_onlineTotalSub?.cancel()'));
       expect(introSrc, contains('if (!isShowOnlineTotal)'));
+    });
+
+    test('ugc 简介订阅 showArgueMsg 箱变更并在 dispose 取消', () {
+      const ugcViewFile = 'lib/pages/video/introduction/ugc/view.dart';
+      final ugcViewSrc = read(ugcViewFile);
+      expect(
+        ugcViewSrc,
+        contains('.watch(key: SettingBoxKey.showArgueMsg)'),
+        reason: '播放器面板切 showArgueMsg 后当前简介卡不会重建',
+      );
+      expect(ugcViewSrc, contains('_argueMsgSub?.cancel()'));
+      // 阴性对照：只 watch 不取消的合成片段不命中取消断言。
+      const leaked = ".watch(key: SettingBoxKey.showArgueMsg).listen((_) {});";
+      expect(leaked, isNot(contains('_argueMsgSub?.cancel()')));
     });
 
     test('视频页评论 controller 首次需要时注册（打开评论后不 LateInitializationError）', () {

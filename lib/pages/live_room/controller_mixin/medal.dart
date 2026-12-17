@@ -4,16 +4,41 @@ mixin _LiveMedalMixin on GetxController, _LiveDataMixin {
   late bool hasMedal = false;
   late final medal = Rxn<UinfoMedal>();
   late final FansMedalController medalController;
+  StreamSubscription<dynamic>? _autoWearMedalSub;
+
+  @override
+  void onInit() {
+    super.onInit();
+    // 直播间内切换「自动佩戴直播间粉丝牌」即时生效：仅在切到开启时补一次佩戴。
+    _autoWearMedalSub = GStorage.setting
+        .watch(key: SettingBoxKey.autoWearMedal)
+        .listen(
+          (event) {
+            if (isClosed || mid == 0 || ruid == null) return;
+            if (event.value == true) {
+              getUserMedal(isInit: true);
+            }
+          },
+          onError: (_) {},
+        );
+  }
+
+  @override
+  void onClose() {
+    _autoWearMedalSub?.cancel();
+    _autoWearMedalSub = null;
+    super.onClose();
+  }
 
   late final String fansPanelUrl =
       'https://live.bilibili.com/p/html/live-app-fanspanel/index.html?roomId=$roomId&anchorId=$ruid&room_id=$roomId&anchor_id=$ruid';
 
-  Future<bool> getUserMedal() async {
+  Future<bool> getUserMedal({bool isInit = false}) async {
     if (isClosed) return false;
 
     final res = await LiveHttp.userMedalInfo(uid: mid, upId: ruid!);
     if (res case Success(:final response)) {
-      _handleMedalInfo(response);
+      _handleMedalInfo(response, isInit: isInit);
       return true;
     } else {
       return false;

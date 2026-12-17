@@ -34,6 +34,10 @@ List<SettingsModel> _sample() => [
     setKey: SettingBoxKey.showBatteryLevel,
   ),
   const SwitchModel(
+    title: '显示视频警告/争议信息',
+    setKey: SettingBoxKey.showArgueMsg,
+  ),
+  const SwitchModel(
     title: '不在快捷分组里的开关',
     setKey: SettingBoxKey.autoPlayEnable,
   ),
@@ -65,25 +69,27 @@ List<String> _titles(List<SettingsModel> models) =>
     models.map((e) => e.effectiveTitle).toList();
 
 void main() {
-  test('默认键全部命中：7 个开关 + 1 个弹窗项，按 source 顺序保留', () {
+  test('默认键全部命中：8 个开关 + 1 个弹窗项，按 source 顺序保留', () {
     final picked = selectQuickPlaySettings(
       _sample(),
       switchKeys: quickPlaySwitchKeys,
       popupTitles: quickPlayPopupTitles,
     );
 
-    expect(quickPlaySwitchKeys, hasLength(7));
+    expect(quickPlaySwitchKeys, hasLength(8));
     expect(quickPlayPopupTitles, {'底部进度条展示'});
     expect(_titles(picked), [
       '播放器设置仅对当前生效',
       '全屏显示锁定按钮',
       '全屏显示电池电量',
+      '显示视频警告/争议信息',
       '底部进度条展示',
     ]);
     expect(picked.whereType<SwitchModel>().map((e) => e.setKey), [
       SettingBoxKey.tempPlayerConf,
       SettingBoxKey.showFsLockBtn,
       SettingBoxKey.showBatteryLevel,
+      SettingBoxKey.showArgueMsg,
     ]);
   });
 
@@ -148,7 +154,7 @@ void main() {
     expect(picked, isEmpty);
   });
 
-  testWidgets('分组直接渲染 playSettings 的 widget（7 开关 + 1 弹窗项）', (
+  testWidgets('分组直接渲染 playSettings 的 widget（8 开关 + 1 弹窗项）', (
     tester,
   ) async {
     GStorage.setting = FakeBox<dynamic>('setting');
@@ -165,9 +171,10 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.byType(SetSwitchItem), findsNWidgets(7));
+    expect(find.byType(SetSwitchItem), findsNWidgets(8));
     expect(find.text('播放器设置仅对当前生效'), findsOneWidget);
     expect(find.text('竖屏扩大展示'), findsOneWidget);
+    expect(find.text('显示视频警告/争议信息'), findsOneWidget);
     expect(find.text('底部进度条展示'), findsOneWidget);
     // 「播放顺序」在面板里另有专用入口（保留 tempPlayerConf 语义），不重复出。
     expect(find.text('播放顺序'), findsNothing);

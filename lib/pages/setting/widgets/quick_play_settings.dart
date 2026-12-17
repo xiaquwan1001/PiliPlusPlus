@@ -16,6 +16,7 @@ const Set<String> quickPlaySwitchKeys = <String>{
   SettingBoxKey.showFSActionItem,
   SettingBoxKey.showDmChart,
   SettingBoxKey.enableVerticalExpand,
+  SettingBoxKey.showArgueMsg,
 };
 
 /// 播放器「更多设置」面板里「播放设置」分组默认覆盖的弹窗项（按 title 命中）。

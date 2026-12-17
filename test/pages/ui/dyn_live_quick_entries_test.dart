@@ -28,6 +28,7 @@ void main() {
   final dynView = read('lib/pages/dynamics_detail/view.dart');
   final articleView = read('lib/pages/article/view.dart');
   final medalMixin = read('lib/pages/fans_medal/medal_setting_mixin.dart');
+  final liveMedal = read('lib/pages/live_room/controller_mixin/medal.dart');
 
   final showDynWriteRe = RegExp(
     r'Pref\.write\(\s*SettingBoxKey\.showDynActionBar\s*,',
@@ -94,8 +95,28 @@ void main() {
       }
     });
 
-    test('注明重读点：文案说明需重进直播间生效', () {
-      expect(medalMixin.contains('重新进入直播间后生效'), isTrue);
+    test('直播间内即时生效：副标题不再要求重进直播间', () {
+      expect(medalMixin.contains('当前直播间即时生效'), isTrue);
+      expect(medalMixin.contains('重新进入直播间后生效'), isFalse);
+    });
+
+    test('_LiveMedalMixin 监听 autoWearMedal 并在 onClose 取消', () {
+      expect(
+        liveMedal.contains('.watch(key: SettingBoxKey.autoWearMedal)'),
+        isTrue,
+        reason: '直播间内开 autoWearMedal 未监听设置箱',
+      );
+      expect(liveMedal.contains('getUserMedal(isInit: true)'), isTrue);
+      expect(
+        liveMedal.contains('if (isClosed || mid == 0 || ruid == null)'),
+        isTrue,
+      );
+      expect(liveMedal.contains('_autoWearMedalSub?.cancel()'), isTrue);
+      // 阴性对照：只在开启时触发，关掉不再自动佩戴。
+      expect(liveMedal.contains('if (event.value == true)'), isTrue);
+      const noGuard =
+          '.watch(key: SettingBoxKey.autoWearMedal).listen((_) {});';
+      expect(noGuard.contains('_autoWearMedalSub?.cancel()'), isFalse);
     });
   });
 

@@ -205,6 +205,7 @@ class _PgcReviewChildPageState extends State<PgcReviewChildPage>
                 behavior: HitTestBehavior.opaque,
                 onTap: () => Get.toNamed('/member?mid=${author.mid}'),
                 child: Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     NetworkImgLayer(
                       height: 34,
@@ -213,7 +214,7 @@ class _PgcReviewChildPageState extends State<PgcReviewChildPage>
                       type: ImageType.avatar,
                     ),
                     const SizedBox(width: 10),
-                    Expanded(
+                    Flexible(
                       child: Column(
                         spacing: 2,
                         mainAxisSize: MainAxisSize.min,

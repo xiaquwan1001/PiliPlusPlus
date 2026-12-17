@@ -41,6 +41,12 @@ void main() {
   bool hasEllipsis(String src) =>
       src.contains('overflow: TextOverflow.ellipsis');
 
+  final rowMainAxisMinRe = RegExp(
+    r'Row\(\s*mainAxisSize:\s*MainAxisSize\.min,',
+  );
+  final flexColumnRe = RegExp(r'Flexible\s*\(\s*child:\s*Column\s*\(');
+  final expandedColumnRe = RegExp(r'Expanded\s*\(\s*child:\s*Column\s*\(');
+
   void expectProtected(
     String file,
     String marker, {
@@ -145,7 +151,7 @@ void main() {
   });
 
   group('A-6 番剧点评作者名 Row', () {
-    test('作者名包在 Flexible 里并 ellipsis，外层 Column 有界', () {
+    test('作者名包在 Flexible 里并 ellipsis，外层 Row 收窄到内容宽度', () {
       const file = 'lib/pages/pgc_review/child/view.dart';
       expectProtected(file, 'author.uname!', before: 28, after: 18);
       final window = windowAround(
@@ -155,9 +161,19 @@ void main() {
         after: 18,
       );
       expect(
-        RegExp(r'Expanded\s*\(\s*child:\s*Column\s*\(').hasMatch(window),
+        rowMainAxisMinRe.hasMatch(window),
         isTrue,
-        reason: '外层 Row 的非弹性 Column 需 Expanded，否则内层 Flexible 在无界宽约束下无效',
+        reason: '外层 Row 需 mainAxisSize.min，避免点作者行右侧空白也触发跳转',
+      );
+      expect(
+        flexColumnRe.hasMatch(window),
+        isTrue,
+        reason: 'Column 需 Flexible（非 Expanded）以获得有界宽且不撑满整行',
+      );
+      expect(
+        expandedColumnRe.hasMatch(window),
+        isFalse,
+        reason: 'Expanded 会撑满整行，把右侧空白也纳入作者行点击区',
       );
       // 等级图标保持存在。
       expect(window.contains('BiliUtils.levelPicture'), isTrue);
@@ -241,6 +257,25 @@ Row(
 )
 ''';
       expect(flexibleTextGuard.hasMatch(legacyFullscreenTitle), isFalse);
+    });
+
+    test('旧式 Expanded(child: Column) 作者行片段不被收窄断言认可', () {
+      const legacyAuthorRow = '''
+Row(
+  children: [
+    NetworkImgLayer(height: 34, width: 34, src: author.avatar),
+    const SizedBox(width: 10),
+    Expanded(
+      child: Column(
+        children: [Flexible(child: Text(author.uname!))],
+      ),
+    ),
+  ],
+)
+''';
+      expect(rowMainAxisMinRe.hasMatch(legacyAuthorRow), isFalse);
+      expect(expandedColumnRe.hasMatch(legacyAuthorRow), isTrue);
+      expect(flexColumnRe.hasMatch(legacyAuthorRow), isFalse);
     });
 
     test('旧的横向滚动排序条会被横向滚动检测器命中', () {

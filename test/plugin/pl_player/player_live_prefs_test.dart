@@ -111,6 +111,25 @@ void main() {
       expect(viewSource, contains('livePrefsRevision.listen'));
       expect(viewSource, contains('_livePrefsListener?.cancel()'));
     });
+
+    test('pages/video/view.dart：initState 订阅 livePrefsRevision，dispose 取消', () {
+      final liveViewSource = File(
+        'lib/pages/video/view.dart',
+      ).readAsStringSync();
+      final initState = RegExp(
+        r'void initState\(\)\s*\{(.*?)\n  \}',
+        dotAll: true,
+      ).firstMatch(liveViewSource)?.group(1);
+      final dispose = RegExp(
+        r'void dispose\(\)\s*\{(.*?)\n  \}',
+        dotAll: true,
+      ).firstMatch(liveViewSource)?.group(1);
+      expect(initState, isNotNull, reason: '未找到 initState');
+      expect(dispose, isNotNull, reason: '未找到 dispose');
+      expect(initState, contains('livePrefsRevision'));
+      expect(initState, contains('.listen('));
+      expect(dispose, contains('_livePrefsSub?.cancel()'));
+    });
   });
 
   group('行为：改箱即生效', () {

@@ -54,8 +54,8 @@ mixin MedalSettingMixin<T extends StatefulWidget> on State<T> {
                   ? onChanged(ConfigPlusData.kOnlyShowWearingKey, value)
                   : SmartDialog.showToast('需先开启"个人空间公开显示佩戴的粉丝勋章"'),
             ),
-            // 读取点：live_room/controller_mixin/medal.dart 仅在直播间初始化
-            // （`isInit`）时读该键，故改完需重进直播间生效。
+            // live_room/controller_mixin/medal.dart 监听该键：在直播间内切到
+            // 开启会立即补一次自动佩戴，关闭后不再佩戴。
             SwitchListTile(
               dense: true,
               controlAffinity: .trailing,
@@ -63,7 +63,7 @@ mixin MedalSettingMixin<T extends StatefulWidget> on State<T> {
                 '自动佩戴直播间粉丝牌',
                 style: TextStyle(fontSize: 14),
               ),
-              subtitle: const Text('重新进入直播间后生效'),
+              subtitle: const Text('当前直播间即时生效'),
               value: Pref.autoWearMedal,
               onChanged: (value) =>
                   Pref.write(
