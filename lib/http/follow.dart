@@ -1,7 +1,7 @@
 import 'package:piliplusplus/http/api.dart';
-import 'package:piliplusplus/http/error_msg.dart';
 import 'package:piliplusplus/http/init.dart';
 import 'package:piliplusplus/http/loading_state.dart';
+import 'package:piliplusplus/http/response_wrap.dart';
 import 'package:piliplusplus/models_new/follow/data.dart';
 import 'package:piliplusplus/utils/accounts.dart';
 import 'package:dio/dio.dart' show Options, Headers;
@@ -24,11 +24,7 @@ abstract final class FollowHttp {
         'order_type': orderType,
       },
     );
-    if (res.data['code'] == 0) {
-      return Success(FollowData.fromJson(res.data['data']));
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse(res, (body) => FollowData.fromJson(body['data']));
   }
 
   static Future<LoadingState<void>> sortFollowTag({
@@ -43,10 +39,6 @@ abstract final class FollowHttp {
       data: {'tagids': tagids, 'csrf': Accounts.main.csrf},
       options: Options(contentType: Headers.formUrlEncodedContentType),
     );
-    if (res.data['code'] == 0) {
-      return const Success(null);
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse<void>(res, (_) {});
   }
 }

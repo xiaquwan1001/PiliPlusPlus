@@ -1,7 +1,7 @@
 import 'package:piliplusplus/http/api.dart';
-import 'package:piliplusplus/http/error_msg.dart';
 import 'package:piliplusplus/http/init.dart';
 import 'package:piliplusplus/http/loading_state.dart';
+import 'package:piliplusplus/http/response_wrap.dart';
 import 'package:piliplusplus/models_new/blacklist/data.dart';
 
 abstract final class BlackHttp {
@@ -20,10 +20,6 @@ abstract final class BlackHttp {
         // 日志 / 代理日志，而该接口也不需要它（B4-15）。
       },
     );
-    if (res.data['code'] == 0) {
-      return Success(BlackListData.fromJson(res.data['data']));
-    } else {
-      return apiError(res.data);
-    }
+    return wrapResponse(res, (body) => BlackListData.fromJson(body['data']));
   }
 }
