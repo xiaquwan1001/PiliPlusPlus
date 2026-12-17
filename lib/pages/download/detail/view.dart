@@ -99,6 +99,59 @@ class _DownloadDetailPageState extends State<DownloadDetailPage>
 
   @override
   Widget build(BuildContext context) {
+    final body = CustomScrollView(
+      slivers: [
+        ViewSliverSafeArea(
+          sliver: Obx(() {
+            // DetailItem 在 build 中读取 enableMultiSelect（点击/长按语义），
+            // 因此列表网格随多选开关刷新；外层 Obx 只包 popScope 与 AppBar。
+            final _ = enableMultiSelect.value;
+            if (_downloadItems.isNotEmpty) {
+              return SliverGrid.builder(
+                gridDelegate: gridDelegate,
+                itemBuilder: (context, index) {
+                  final entry = _downloadItems[index];
+                  return DetailItem(
+                    entry: entry,
+                    progress: widget.progress,
+                    downloadService: downloadService,
+                    showTitle: false,
+                    onDelete: () async {
+                      if (_downloadItems.length == 1) {
+                        await _closeSub();
+                        // 只删这一页：父目录（avid）下可能还有同视频的另一个 P
+                        // 正在下载 / 排队，删组目录会把它连带删掉（B2-07）。
+                        await downloadService.deleteDownload(
+                          entry: entry,
+                          removeList: true,
+                          removeQueue: true,
+                        );
+                        if (mounted) {
+                          Get.back();
+                        }
+                      } else {
+                        downloadService.deleteDownload(
+                          entry: entry,
+                          removeList: true,
+                        );
+                      }
+                      WatchProgressStore.delete(
+                        GStorage.watchProgress,
+                        mid: Accounts.video.mid,
+                        cids: [entry.cid],
+                      );
+                    },
+                    controller: this,
+                  );
+                },
+                itemCount: _downloadItems.length,
+              );
+            }
+            return const HttpError();
+          }),
+        ),
+      ],
+    );
     return Obx(() {
       final enableMultiSelect = this.enableMultiSelect.value;
       return popScope(
@@ -130,56 +183,7 @@ class _DownloadDetailPageState extends State<DownloadDetailPage>
               ],
             ),
           ),
-          body: CustomScrollView(
-            slivers: [
-              ViewSliverSafeArea(
-                sliver: Obx(() {
-                  if (_downloadItems.isNotEmpty) {
-                    return SliverGrid.builder(
-                      gridDelegate: gridDelegate,
-                      itemBuilder: (context, index) {
-                        final entry = _downloadItems[index];
-                        return DetailItem(
-                          entry: entry,
-                          progress: widget.progress,
-                          downloadService: downloadService,
-                          showTitle: false,
-                          onDelete: () async {
-                            if (_downloadItems.length == 1) {
-                              await _closeSub();
-                              // 只删这一页：父目录（avid）下可能还有同视频的另一个 P
-                              // 正在下载 / 排队，删组目录会把它连带删掉（B2-07）。
-                              await downloadService.deleteDownload(
-                                entry: entry,
-                                removeList: true,
-                                removeQueue: true,
-                              );
-                              if (mounted) {
-                                Get.back();
-                              }
-                            } else {
-                              downloadService.deleteDownload(
-                                entry: entry,
-                                removeList: true,
-                              );
-                            }
-                            WatchProgressStore.delete(
-                              GStorage.watchProgress,
-                              mid: Accounts.video.mid,
-                              cids: [entry.cid],
-                            );
-                          },
-                          controller: this,
-                        );
-                      },
-                      itemCount: _downloadItems.length,
-                    );
-                  }
-                  return const HttpError();
-                }),
-              ),
-            ],
-          ),
+          body: body,
         ),
       );
     });

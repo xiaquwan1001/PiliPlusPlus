@@ -21,6 +21,7 @@ abstract class CommonSearchPageState<S extends StatefulWidget, R, T>
   @override
   Widget build(BuildContext context) {
     if (controller case final MultiSelectBase multiCtr) {
+      final body = _buildScaffoldBody();
       return Obx(() {
         final enableMultiSelect = multiCtr.enableMultiSelect.value;
         return popScope(
@@ -30,7 +31,10 @@ abstract class CommonSearchPageState<S extends StatefulWidget, R, T>
               multiCtr.handleSelect();
             }
           },
-          child: _build(true),
+          child: SimpleScaffold(
+            appBar: _buildBar(true),
+            body: body,
+          ),
         );
       });
     }
@@ -40,16 +44,27 @@ abstract class CommonSearchPageState<S extends StatefulWidget, R, T>
   Widget _build(bool multiSelect) {
     return SimpleScaffold(
       appBar: _buildBar(multiSelect),
-      body: ViewInsetsSafeArea(
-        child: CustomScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          controller: controller.scrollController,
-          slivers: [
-            ViewSliverSafeArea(
-              sliver: Obx(() => _buildBody(controller.loadingState.value)),
-            ),
-          ],
-        ),
+      body: _buildScaffoldBody(),
+    );
+  }
+
+  Widget _buildScaffoldBody() {
+    return ViewInsetsSafeArea(
+      child: CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        controller: controller.scrollController,
+        slivers: [
+          ViewSliverSafeArea(
+            sliver: Obx(() {
+              // 列表项在 build 中读取 controller.enableMultiSelect（点击/长按语义），
+              // 因此网格随多选开关刷新；外层 Obx 只包 popScope 与 AppBar。
+              if (controller case final MultiSelectBase multiCtr) {
+                final _ = multiCtr.enableMultiSelect.value;
+              }
+              return _buildBody(controller.loadingState.value);
+            }),
+          ),
+        ],
       ),
     );
   }

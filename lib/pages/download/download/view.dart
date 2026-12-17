@@ -163,6 +163,143 @@ class _DownloadPageState extends State<DownloadPage>
   @override
   Widget build(BuildContext context) {
     final padding = MediaQuery.viewPaddingOf(context);
+    final body = Padding(
+      padding: EdgeInsets.only(left: padding.left, right: padding.right),
+      child: CustomScrollView(
+        slivers: [
+          Obx(() {
+            // DetailItem 在 build 中读取 enableMultiSelect（点击/长按语义），
+            // 因此「正在缓存」卡片随多选开关刷新；外层 Obx 只包 popScope 与 AppBar。
+            final _ = _controller.enableMultiSelect.value;
+            final entry =
+                downloadService.waitDownloadQueue.firstWhereOrNull(
+                  (e) => e.cid == downloadService.curCid,
+                ) ??
+                downloadService.waitDownloadQueue.firstOrNull;
+            if (entry != null) {
+              return SliverMainAxisGroup(
+                slivers: [
+                  SliverPadding(
+                    padding: const EdgeInsets.only(left: 12, bottom: 7),
+                    sliver: SliverToBoxAdapter(
+                      child: Text(
+                        '正在缓存 (${downloadService.waitDownloadQueue.length})',
+                      ),
+                    ),
+                  ),
+                  SliverToBoxAdapter(
+                    child: SizedBox(
+                      height: 110,
+                      child: DetailItem(
+                        entry: entry,
+                        progress: _progress,
+                        downloadService: downloadService,
+                        showTitle: true,
+                        isCurr: true,
+                        controller: _controller,
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            }
+            return const SliverToBoxAdapter();
+          }),
+          Obx(() {
+            // 列表项（SeasonInfoItem / PageInfoItem / DetailItem）在 build 中读取
+            // enableMultiSelect，因此已缓存网格随多选开关刷新。
+            final enableMultiSelect = _controller.enableMultiSelect.value;
+            if (_controller.seasons.isNotEmpty) {
+              return SliverMainAxisGroup(
+                slivers: [
+                  SliverPadding(
+                    padding: EdgeInsets.only(
+                      left: 12,
+                      bottom: 7,
+                      top: downloadService.waitDownloadQueue.isEmpty ? 0 : 7,
+                    ),
+                    sliver: const SliverToBoxAdapter(
+                      child: Text('已缓存视频'),
+                    ),
+                  ),
+                  SliverGrid.builder(
+                    gridDelegate: gridDelegate,
+                    itemBuilder: (context, index) {
+                      final season = _controller.seasons[index];
+                      final seasonInfo = season.seasonInfo;
+                      final pages = season.pages;
+
+                      if (seasonInfo != null && pages.length > 1) {
+                        return SeasonInfoItem(
+                          controller: _controller,
+                          downloadService: downloadService,
+                          seasonInfo: seasonInfo,
+                          season: season,
+                          enableMultiSelect: enableMultiSelect,
+                          progress: _progress,
+                          updateSeasonDm: _updateSeasonDm,
+                          updateSeasonSeg: _updateSeasonSeg,
+                          updateSeasonVolume: _updateSeasonVolume,
+                          updateSeasonPlayInfo: _updateSeasonPlayInfo,
+                          updateSeasonSeasonInfo: _updateSeasonSeasonInfo,
+                        );
+                      }
+
+                      final page = pages.first;
+                      if (pages.length == 1 && page.entries.length == 1) {
+                        final entry = page.entries.first;
+                        return DetailItem(
+                          entry: entry,
+                          progress: _progress,
+                          downloadService: downloadService,
+                          showTitle: true,
+                          onDelete: () {
+                            downloadService.deleteDownload(
+                              entry: entry,
+                              removeList: true,
+                            );
+                            WatchProgressStore.delete(
+                              GStorage.watchProgress,
+                              mid: Accounts.video.mid,
+                              cids: [entry.cid],
+                            );
+                          },
+                          checked: season.checked,
+                          onSelect: (_) => _controller.onSelect(season),
+                          controller: _controller,
+                        );
+                      }
+
+                      return PageInfoItem(
+                        controller: _controller,
+                        downloadService: downloadService,
+                        seasonInfo: season,
+                        pageInfo: page,
+                        enableMultiSelect: enableMultiSelect,
+                        progress: _progress,
+                        updatePageDm: updatePageDm,
+                        updatePageSeg: updatePageSeg,
+                        updatePageVolume: updatePageVolume,
+                        updatePagePlayInfo: updatePagePlayInfo,
+                        updatePageSeasonInfo: updatePageSeasonInfo,
+                      );
+                    },
+                    itemCount: _controller.seasons.length,
+                  ),
+                ],
+              );
+            }
+            if (downloadService.waitDownloadQueue.isNotEmpty) {
+              return const SliverToBoxAdapter();
+            }
+            return const HttpError();
+          }),
+          SliverToBoxAdapter(
+            child: SizedBox(height: padding.bottom + 100),
+          ),
+        ],
+      ),
+    );
     return Obx(() {
       final enableMultiSelect = _controller.enableMultiSelect.value;
       return popScope(
@@ -203,139 +340,7 @@ class _DownloadPageState extends State<DownloadPage>
               ],
             ),
           ),
-          body: Padding(
-            padding: EdgeInsets.only(left: padding.left, right: padding.right),
-            child: CustomScrollView(
-              slivers: [
-                Obx(() {
-                  final entry =
-                      downloadService.waitDownloadQueue.firstWhereOrNull(
-                        (e) => e.cid == downloadService.curCid,
-                      ) ??
-                      downloadService.waitDownloadQueue.firstOrNull;
-                  if (entry != null) {
-                    return SliverMainAxisGroup(
-                      slivers: [
-                        SliverPadding(
-                          padding: const EdgeInsets.only(left: 12, bottom: 7),
-                          sliver: SliverToBoxAdapter(
-                            child: Text(
-                              '正在缓存 (${downloadService.waitDownloadQueue.length})',
-                            ),
-                          ),
-                        ),
-                        SliverToBoxAdapter(
-                          child: SizedBox(
-                            height: 110,
-                            child: DetailItem(
-                              entry: entry,
-                              progress: _progress,
-                              downloadService: downloadService,
-                              showTitle: true,
-                              isCurr: true,
-                              controller: _controller,
-                            ),
-                          ),
-                        ),
-                      ],
-                    );
-                  }
-                  return const SliverToBoxAdapter();
-                }),
-                Obx(() {
-                  if (_controller.seasons.isNotEmpty) {
-                    return SliverMainAxisGroup(
-                      slivers: [
-                        SliverPadding(
-                          padding: EdgeInsets.only(
-                            left: 12,
-                            bottom: 7,
-                            top: downloadService.waitDownloadQueue.isEmpty
-                                ? 0
-                                : 7,
-                          ),
-                          sliver: const SliverToBoxAdapter(
-                            child: Text('已缓存视频'),
-                          ),
-                        ),
-                        SliverGrid.builder(
-                          gridDelegate: gridDelegate,
-                          itemBuilder: (context, index) {
-                            final season = _controller.seasons[index];
-                            final seasonInfo = season.seasonInfo;
-                            final pages = season.pages;
-
-                            if (seasonInfo != null && pages.length > 1) {
-                              return SeasonInfoItem(
-                                controller: _controller,
-                                downloadService: downloadService,
-                                seasonInfo: seasonInfo,
-                                season: season,
-                                enableMultiSelect: enableMultiSelect,
-                                progress: _progress,
-                                updateSeasonDm: _updateSeasonDm,
-                                updateSeasonSeg: _updateSeasonSeg,
-                                updateSeasonVolume: _updateSeasonVolume,
-                                updateSeasonPlayInfo: _updateSeasonPlayInfo,
-                                updateSeasonSeasonInfo: _updateSeasonSeasonInfo,
-                              );
-                            }
-
-                            final page = pages.first;
-                            if (pages.length == 1 && page.entries.length == 1) {
-                              final entry = page.entries.first;
-                              return DetailItem(
-                                entry: entry,
-                                progress: _progress,
-                                downloadService: downloadService,
-                                showTitle: true,
-                                onDelete: () {
-                                  downloadService.deleteDownload(
-                                    entry: entry,
-                                    removeList: true,
-                                  );
-                                  WatchProgressStore.delete(
-                                    GStorage.watchProgress,
-                                    mid: Accounts.video.mid,
-                                    cids: [entry.cid],
-                                  );
-                                },
-                                checked: season.checked,
-                                onSelect: (_) => _controller.onSelect(season),
-                                controller: _controller,
-                              );
-                            }
-
-                            return PageInfoItem(
-                              controller: _controller,
-                              downloadService: downloadService,
-                              seasonInfo: season,
-                              pageInfo: page,
-                              enableMultiSelect: enableMultiSelect,
-                              progress: _progress,
-                              updatePageDm: updatePageDm,
-                              updatePageSeg: updatePageSeg,
-                              updatePageVolume: updatePageVolume,
-                              updatePagePlayInfo: updatePagePlayInfo,
-                              updatePageSeasonInfo: updatePageSeasonInfo,
-                            );
-                          },
-                          itemCount: _controller.seasons.length,
-                        ),
-                      ],
-                    );
-                  }
-                  if (downloadService.waitDownloadQueue.isNotEmpty) {
-                    return const SliverToBoxAdapter();
-                  }
-                  return const HttpError();
-                }),
-                SliverToBoxAdapter(
-                  child: SizedBox(height: padding.bottom + 100),
-                ),
-              ],
-            ),
-          ),
+          body: body,
         ),
       );
     });

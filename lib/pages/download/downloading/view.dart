@@ -33,6 +33,39 @@ class _DownloadingPageState extends State<DownloadingPage>
 
   @override
   Widget build(BuildContext context) {
+    final body = CustomScrollView(
+      slivers: [
+        ViewSliverSafeArea(
+          sliver: Obx(() {
+            // DetailItem 在 build 中读取 enableMultiSelect（点击/长按语义），
+            // 因此列表网格随多选开关刷新；外层 Obx 只包 popScope 与 AppBar。
+            final _ = enableMultiSelect.value;
+            if (_waitDownloadQueue.isNotEmpty) {
+              return SliverGrid.builder(
+                gridDelegate: gridDelegate,
+                itemCount: _waitDownloadQueue.length,
+                itemBuilder: (context, index) {
+                  final entry = _waitDownloadQueue[index];
+                  final isCurr = entry.cid == _downloadService.curCid;
+                  return DetailItem(
+                    entry: entry,
+                    downloadService: _downloadService,
+                    showTitle: true,
+                    isCurr: isCurr,
+                    onDelete: () => _downloadService.deleteDownload(
+                      entry: entry,
+                      removeQueue: true,
+                    ),
+                    controller: this,
+                  );
+                },
+              );
+            }
+            return const HttpError();
+          }),
+        ),
+      ],
+    );
     return Obx(() {
       final enableMultiSelect = this.enableMultiSelect.value;
       return popScope(
@@ -63,36 +96,7 @@ class _DownloadingPageState extends State<DownloadingPage>
               ],
             ),
           ),
-          body: CustomScrollView(
-            slivers: [
-              ViewSliverSafeArea(
-                sliver: Obx(() {
-                  if (_waitDownloadQueue.isNotEmpty) {
-                    return SliverGrid.builder(
-                      gridDelegate: gridDelegate,
-                      itemCount: _waitDownloadQueue.length,
-                      itemBuilder: (context, index) {
-                        final entry = _waitDownloadQueue[index];
-                        final isCurr = entry.cid == _downloadService.curCid;
-                        return DetailItem(
-                          entry: entry,
-                          downloadService: _downloadService,
-                          showTitle: true,
-                          isCurr: isCurr,
-                          onDelete: () => _downloadService.deleteDownload(
-                            entry: entry,
-                            removeQueue: true,
-                          ),
-                          controller: this,
-                        );
-                      },
-                    );
-                  }
-                  return const HttpError();
-                }),
-              ),
-            ],
-          ),
+          body: body,
         ),
       );
     });

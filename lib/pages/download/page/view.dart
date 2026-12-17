@@ -143,6 +143,63 @@ class _DownloadPagePageState extends State<DownloadPagePage>
 
   @override
   Widget build(BuildContext context) {
+    final body = CustomScrollView(
+      slivers: [
+        ViewSliverSafeArea(
+          sliver: Obx(() {
+            // 列表项在 build 中读取 enableMultiSelect（含 PageInfoItem 入参），
+            // 因此网格随多选开关刷新；外层 Obx 只包 popScope 与 AppBar。
+            final enableMultiSelect = this.enableMultiSelect.value;
+            if (_pages.isNotEmpty) {
+              return SliverGrid.builder(
+                gridDelegate: gridDelegate,
+                itemBuilder: (context, index) {
+                  final page = list[index];
+                  if (page.entries.length == 1) {
+                    final entry = page.entries.first;
+                    return DetailItem(
+                      entry: entry,
+                      progress: widget.progress,
+                      downloadService: downloadService,
+                      showTitle: true,
+                      onDelete: () {
+                        downloadService.deleteDownload(
+                          entry: entry,
+                          removeList: true,
+                        );
+                        WatchProgressStore.delete(
+                          GStorage.watchProgress,
+                          mid: Accounts.video.mid,
+                          cids: [entry.cid],
+                        );
+                      },
+                      checked: page.checked,
+                      onSelect: (_) => onSelect(page),
+                      controller: this,
+                    );
+                  }
+                  return PageInfoItem(
+                    controller: this,
+                    downloadService: downloadService,
+                    seasonInfo: page,
+                    pageInfo: page,
+                    enableMultiSelect: enableMultiSelect,
+                    progress: widget.progress,
+                    updatePageDm: updatePageDm,
+                    updatePageSeg: updatePageSeg,
+                    updatePageVolume: updatePageVolume,
+                    updatePagePlayInfo: updatePagePlayInfo,
+                    updatePageSeasonInfo: updatePageSeasonInfo,
+                  );
+                },
+                itemCount: _pages.length,
+              );
+            }
+            return const HttpError();
+          }),
+        ),
+      ],
+    );
     return Obx(() {
       final enableMultiSelect = this.enableMultiSelect.value;
       return popScope(
@@ -174,60 +231,7 @@ class _DownloadPagePageState extends State<DownloadPagePage>
               ],
             ),
           ),
-          body: CustomScrollView(
-            slivers: [
-              ViewSliverSafeArea(
-                sliver: Obx(() {
-                  if (_pages.isNotEmpty) {
-                    return SliverGrid.builder(
-                      gridDelegate: gridDelegate,
-                      itemBuilder: (context, index) {
-                        final page = list[index];
-                        if (page.entries.length == 1) {
-                          final entry = page.entries.first;
-                          return DetailItem(
-                            entry: entry,
-                            progress: widget.progress,
-                            downloadService: downloadService,
-                            showTitle: true,
-                            onDelete: () {
-                              downloadService.deleteDownload(
-                                entry: entry,
-                                removeList: true,
-                              );
-                              WatchProgressStore.delete(
-                                GStorage.watchProgress,
-                                mid: Accounts.video.mid,
-                                cids: [entry.cid],
-                              );
-                            },
-                            checked: page.checked,
-                            onSelect: (_) => onSelect(page),
-                            controller: this,
-                          );
-                        }
-                        return PageInfoItem(
-                          controller: this,
-                          downloadService: downloadService,
-                          seasonInfo: page,
-                          pageInfo: page,
-                          enableMultiSelect: enableMultiSelect,
-                          progress: widget.progress,
-                          updatePageDm: updatePageDm,
-                          updatePageSeg: updatePageSeg,
-                          updatePageVolume: updatePageVolume,
-                          updatePagePlayInfo: updatePagePlayInfo,
-                          updatePageSeasonInfo: updatePageSeasonInfo,
-                        );
-                      },
-                      itemCount: _pages.length,
-                    );
-                  }
-                  return const HttpError();
-                }),
-              ),
-            ],
-          ),
+          body: body,
         ),
       );
     });
