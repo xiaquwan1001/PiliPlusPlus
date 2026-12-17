@@ -1,9 +1,7 @@
 import 'package:piliplusplus/common/widgets/button/icon_button.dart';
 import 'package:piliplusplus/common/widgets/dialog/dialog.dart';
 import 'package:piliplusplus/common/widgets/flutter/pop_scope.dart';
-import 'package:piliplusplus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:piliplusplus/common/widgets/image/network_img_layer.dart';
-import 'package:piliplusplus/common/widgets/loading_widget/http_error.dart';
 import 'package:piliplusplus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:piliplusplus/http/fav.dart';
 import 'package:piliplusplus/http/loading_state.dart';
@@ -12,11 +10,11 @@ import 'package:piliplusplus/models_new/fav/fav_detail/data.dart';
 import 'package:piliplusplus/models_new/fav/fav_detail/media.dart';
 import 'package:piliplusplus/models_new/fav/fav_folder/list.dart';
 import 'package:piliplusplus/pages/common/page_order/page_order_btn_mixin.dart';
+import 'package:piliplusplus/pages/common/paged_grid_page.dart';
 import 'package:piliplusplus/pages/dynamics_repost/view.dart';
 import 'package:piliplusplus/pages/fav_detail/controller.dart';
 import 'package:piliplusplus/pages/fav_detail/widget/fav_video_card.dart';
 import 'package:piliplusplus/utils/bili_utils.dart';
-import 'package:piliplusplus/utils/grid.dart';
 import 'package:piliplusplus/utils/request_utils.dart';
 import 'package:piliplusplus/utils/share_utils.dart';
 import 'package:piliplusplus/utils/utils.dart';
@@ -32,9 +30,7 @@ class FavDetailPage extends StatefulWidget {
 }
 
 class _FavDetailPageState extends State<FavDetailPage>
-    with
-        GridMixin,
-        PageOrderBtnMixin<FavDetailPage, FavDetailData, FavDetailItemModel> {
+    with PageOrderBtnMixin<FavDetailPage, FavDetailData, FavDetailItemModel> {
   @override
   late final FavDetailController controller;
   late String mediaId;
@@ -101,28 +97,27 @@ class _FavDetailPageState extends State<FavDetailPage>
                     : const SizedBox.shrink(),
               ),
             ),
-            body: refreshIndicator(
-              onRefresh: controller.onRefresh,
-              child: CustomScrollView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                controller: controller.scrollController,
-                slivers: [
-                  _buildHeader(enableMultiSelect, theme),
-                  SliverPadding(
-                    padding: EdgeInsets.only(
-                      left: padding.left,
-                      right: padding.right,
-                      bottom: padding.bottom + 100,
-                    ),
-                    sliver: Obx(
-                      () => _buildBody(
-                        enableMultiSelect,
-                        theme,
-                        controller.loadingState.value,
-                      ),
-                    ),
+            body: PagedGridPage<FavDetailItemModel>(
+              controller: controller,
+              scrollController: controller.scrollController,
+              padding: EdgeInsets.only(
+                left: padding.left,
+                right: padding.right,
+                bottom: padding.bottom + 100,
+              ),
+              leading: _buildHeader(enableMultiSelect, theme),
+              itemBuilder: (context, item, index) =>
+                  FavVideoCardH(item: item, index: index, ctr: controller),
+              tail: (context) => Container(
+                height: 60,
+                alignment: Alignment.center,
+                child: Text(
+                  controller.isEnd ? '没有更多了' : '加载中...',
+                  style: TextStyle(
+                    color: theme.colorScheme.outline,
+                    fontSize: 13,
                   ),
-                ],
+                ),
               ),
             ),
           ),
@@ -468,48 +463,5 @@ class _FavDetailPageState extends State<FavDetailPage>
         ),
       ),
     );
-  }
-
-  Widget _buildBody(
-    bool enableMultiSelect,
-    ThemeData theme,
-    LoadingState<List<FavDetailItemModel>?> loadingState,
-  ) {
-    return switch (loadingState) {
-      Loading() => gridSkeleton,
-      Success(:final response) =>
-        response != null && response.isNotEmpty
-            ? SliverGrid.builder(
-                gridDelegate: gridDelegate,
-                itemBuilder: (context, index) {
-                  if (index == response.length) {
-                    controller.onLoadMore();
-                    return Container(
-                      height: 60,
-                      alignment: Alignment.center,
-                      child: Text(
-                        controller.isEnd ? '没有更多了' : '加载中...',
-                        style: TextStyle(
-                          color: theme.colorScheme.outline,
-                          fontSize: 13,
-                        ),
-                      ),
-                    );
-                  }
-                  FavDetailItemModel item = response[index];
-                  return FavVideoCardH(
-                    item: item,
-                    index: index,
-                    ctr: controller,
-                  );
-                },
-                itemCount: response.length + 1,
-              )
-            : HttpError(onReload: controller.onReload),
-      Error(:final errMsg) => HttpError(
-        errMsg: errMsg,
-        onReload: controller.onReload,
-      ),
-    };
   }
 }

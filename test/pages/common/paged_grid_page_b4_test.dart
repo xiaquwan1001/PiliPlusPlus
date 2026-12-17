@@ -164,6 +164,7 @@ void main() {
     bool loadMoreOnLastItem = true,
     bool emptyAsError = true,
     bool headerOnEmpty = false,
+    PagedGridTailBuilder? tail,
   }) async {
     final controller = _ProbeListController();
     if (state != null) {
@@ -183,6 +184,7 @@ void main() {
           loadMoreOnLastItem: loadMoreOnLastItem,
           emptyAsError: emptyAsError,
           headerOnEmpty: headerOnEmpty,
+          tail: tail,
           itemBuilder: (context, item, index) => SizedBox(
             key: ValueKey('item-$index'),
             height: 40,
@@ -231,7 +233,9 @@ void main() {
       expect(scrollView.physics, isA<NeverScrollableScrollPhysics>());
     });
 
-    testWidgets('loadMoreOnLastItem: false → 末项不再触发 onLoadMore', (tester) async {
+    testWidgets('loadMoreOnLastItem: false → 末项不再触发 onLoadMore', (
+      tester,
+    ) async {
       final controller = await pumpPagedGrid(
         tester,
         state: const Success(['a', 'b']),
@@ -243,7 +247,9 @@ void main() {
       expect(controller.loadMoreCalls, 0);
     });
 
-    testWidgets('emptyAsError: false → 空 Success 渲染空网格而非 HttpError', (tester) async {
+    testWidgets('emptyAsError: false → 空 Success 渲染空网格而非 HttpError', (
+      tester,
+    ) async {
       final controller = await pumpPagedGrid(
         tester,
         state: const Success(<String>[]),
@@ -255,28 +261,60 @@ void main() {
       expect(controller.loadMoreCalls, 0);
     });
 
-    testWidgets('headerOnEmpty: true → 空 Success 保留 header + HttpError；Error 不带 header', (
+    testWidgets(
+      'headerOnEmpty: true → 空 Success 保留 header + HttpError；Error 不带 header',
+      (
+        tester,
+      ) async {
+        final controller = await pumpPagedGrid(
+          tester,
+          state: const Success(<String>[]),
+          header: () => const SliverToBoxAdapter(child: Text('header')),
+          headerOnEmpty: true,
+        );
+
+        expect(find.text('header'), findsOneWidget);
+        expect(find.text('没有数据'), findsOneWidget);
+
+        controller.loadingState.value = const Error('加载失败');
+        await tester.pump();
+        expect(find.text('header'), findsNothing);
+        expect(find.text('加载失败'), findsOneWidget);
+      },
+    );
+
+    testWidgets('tail → 数据项之后渲染尾项，且在主线程触发 onLoadMore 一次', (tester) async {
+      final controller = await pumpPagedGrid(
+        tester,
+        state: const Success(['a', 'b']),
+        tail: (context) => const SizedBox(height: 40, child: Text('tail')),
+      );
+
+      expect(find.text('a'), findsOneWidget);
+      expect(find.text('b'), findsOneWidget);
+      expect(find.text('tail'), findsOneWidget);
+      expect(controller.loadMoreCalls, 1);
+    });
+
+    testWidgets('tail + loadMoreOnLastItem:false → 尾项仍渲染但不触发 onLoadMore', (
       tester,
     ) async {
       final controller = await pumpPagedGrid(
         tester,
-        state: const Success(<String>[]),
-        header: () => const SliverToBoxAdapter(child: Text('header')),
-        headerOnEmpty: true,
+        state: const Success(['a']),
+        loadMoreOnLastItem: false,
+        tail: (context) => const SizedBox(height: 40, child: Text('tail-off')),
       );
 
-      expect(find.text('header'), findsOneWidget);
-      expect(find.text('没有数据'), findsOneWidget);
-
-      controller.loadingState.value = const Error('加载失败');
-      await tester.pump();
-      expect(find.text('header'), findsNothing);
-      expect(find.text('加载失败'), findsOneWidget);
+      expect(find.text('tail-off'), findsOneWidget);
+      expect(controller.loadMoreCalls, 0);
     });
   });
 
   group('迁移页面接线（探针 controller，无网络、不渲染图片 item）', () {
-    testWidgets('HistoryPage（子标签，type != null）走 PagedGridPage 三态', (tester) async {
+    testWidgets('HistoryPage（子标签，type != null）走 PagedGridPage 三态', (
+      tester,
+    ) async {
       final controller = _ProbeHistoryController();
       Get.put<HistoryController>(controller, tag: 'archive');
 
@@ -398,6 +436,14 @@ void main() {
       controller.loadingState.value = const Error('订阅加载失败');
       await tester.pump();
       expect(find.text('订阅加载失败'), findsOneWidget);
+    });
+
+    test('FavDetailPage 接线：走 PagedGridPage + tail（随即机 heroTag 无法注入探针）', () {
+      final src = File('lib/pages/fav_detail/view.dart').readAsStringSync();
+      expect(src, contains('PagedGridPage<FavDetailItemModel>'));
+      expect(src, contains('tail: (context)'));
+      expect(src, contains("controller.isEnd ? '没有更多了' : '加载中...'"));
+      expect(src.contains('refreshIndicator('), isFalse);
     });
   });
 }

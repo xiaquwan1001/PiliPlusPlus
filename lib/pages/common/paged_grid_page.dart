@@ -12,6 +12,8 @@ typedef PagedGridItemBuilder<T> = Widget Function(
   int index,
 );
 
+typedef PagedGridTailBuilder = Widget Function(BuildContext context);
+
 /// member 从属列表页 / fav 列表页 / history / later / 榜单等共用的三态网格页骨架。
 ///
 /// 只收口模板：refreshIndicator + CustomScrollView + SliverPadding + Obx 三态
@@ -39,6 +41,7 @@ class PagedGridPage<T> extends StatefulWidget {
     this.wantKeepAlive = true,
     this.reverseItems = false,
     this.onRefresh,
+    this.tail,
   });
 
   final CommonListController<dynamic, T> controller;
@@ -88,6 +91,10 @@ class PagedGridPage<T> extends StatefulWidget {
   /// 可选：覆盖 RefreshIndicator 的 `onRefresh`（如 member_video 的「加载上一页并
   /// 保持位置」分支）；为空时用 `controller.onRefresh`。
   final Future<void> Function()? onRefresh;
+
+  /// 可选：所有数据项之后的额外网格尾项（如收藏夹详情页的「没有更多了/加载中...」）。
+  /// 存在时 `loadMoreOnLastItem` 在尾项渲染时触发（与旧 `index == response.length` 一致）。
+  final PagedGridTailBuilder? tail;
 
   @override
   State<PagedGridPage<T>> createState() => _PagedGridPageState<T>();
@@ -159,10 +166,19 @@ class _PagedGridPageState<T> extends State<PagedGridPage<T>>
   }
 
   Widget _buildSuccess(List<T> response) {
+    final tail = widget.tail;
     final grid = SliverGrid.builder(
       gridDelegate: widget.gridDelegate ?? gridDelegate,
       itemBuilder: (context, index) {
-        if (widget.loadMoreOnLastItem && index == response.length - 1) {
+        if (tail != null && index == response.length) {
+          if (widget.loadMoreOnLastItem) {
+            _controller.onLoadMore();
+          }
+          return tail(context);
+        }
+        if (tail == null &&
+            widget.loadMoreOnLastItem &&
+            index == response.length - 1) {
           _controller.onLoadMore();
         }
         final itemIndex = widget.reverseItems
@@ -170,7 +186,7 @@ class _PagedGridPageState<T> extends State<PagedGridPage<T>>
             : index;
         return widget.itemBuilder(context, response[itemIndex], itemIndex);
       },
-      itemCount: response.length,
+      itemCount: response.length + (tail != null ? 1 : 0),
     );
     if (widget.header case final header?) {
       return SliverMainAxisGroup(slivers: [header(), grid]);
