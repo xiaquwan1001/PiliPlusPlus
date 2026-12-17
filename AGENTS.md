@@ -30,6 +30,13 @@
 - **P40 Pro（`MDX5T20730009849`）是专用测试机，无用户数据，允许测试时随意卸载/重装**（用户 2026-12-12 确认）；跨 Release 签名不一致（CI 临时 debug keystore）时直接 `adb uninstall` 再装，不用等人工。
 - 版本号一律取 CI 产物名（本仓 shallow，本地 `rev-list --count` 偏小）；tag 用 `arm64-<version>` / `android-<version>`，Release 正文写 run id + sha256。
 
+## 任务板（pi-taskboard）
+
+- 机械任务队列：`create / claim / progress / done`，入口 = 工具 `taskboard`、CLI `taskboard`、`/board`；板键按 cwd 自动派生 = `pili-e9c512c5`。
+- 与现有 handoff / `.pi/plans` 分工：同一工作不双写——未入板可留原路径，已入板只走板。
+- 指针：`.pi/taskboard-pointer.md`（生成块由板自动刷新，块外不动）；收尾校验 `taskboard index --check --board pili-e9c512c5`（漂移 exit 1）。
+- pump 自动派发未启用（仅手工 claim）。
+
 ## 禁项 / 已知坑
 
 - **动态验证只有一条路：CI**。`.github/workflows/ci.yml`（Batch9 建立，`on.push.branches: ['**']`）会
