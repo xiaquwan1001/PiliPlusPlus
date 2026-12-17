@@ -3,7 +3,8 @@ import 'dart:math' as math;
 import 'dart:math';
 
 import 'package:piliplusplus/common/widgets/button/icon_button.dart';
-import 'package:piliplusplus/common/widgets/scroll_physics.dart' show ReloadMixin;
+import 'package:piliplusplus/common/widgets/scroll_physics.dart'
+    show ReloadMixin;
 import 'package:piliplusplus/http/api.dart';
 import 'package:piliplusplus/http/constants.dart';
 import 'package:piliplusplus/http/init.dart';
@@ -60,7 +61,8 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
   // 是否点踩
   final RxBool hasDislike = false.obs;
 
-  late final showArgueMsg = Pref.showArgueMsg;
+  // 现读 Pref，不在启动期缓存：简介警告卡「不再显示」后当前页立即隐藏。
+  bool get showArgueMsg => Pref.showArgueMsg;
   late final enableAi = Pref.enableAi;
   late final horizontalMemberPage = Pref.horizontalMemberPage;
 

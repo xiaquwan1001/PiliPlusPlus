@@ -196,7 +196,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
 
   StreamSubscription? _controlsListener;
 
-  /// 快捷设置（全屏按钮/进度条样式/高能进度条等）变了就重建当前播放视图。
+  /// 快捷设置（全屏按钮/进度条样式/高能进度条/点击弹幕等）变了就重建当前播放视图。
   StreamSubscription? _livePrefsListener;
   void _onControlChanged(bool val) {
     final visible = val && !plPlayerController.controlsLock.value;
@@ -261,7 +261,9 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
       _onControlChanged,
     );
     _livePrefsListener = plPlayerController.livePrefsRevision.listen((_) {
-      if (mounted) setState(() {});
+      if (!mounted) return;
+      _syncTapDmRecognizer();
+      setState(() {});
     });
 
     _transformationController = TransformationController();
@@ -304,24 +306,14 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
       });
     }
 
-    if (plPlayerController.enableTapDm) {
-      _tapGestureRecognizer = ImmediateTapGestureRecognizer(
-        onTapDown: plPlayerController.enableShowDanmakuAdaptive.value
-            ? _onTapDown
-            : null,
-        onTapUp: _onTapUp,
-        onTapCancel: _removeDmAction,
-      );
-
-      _danmakuListener = plPlayerController.enableShowDanmakuAdaptive.listen((
-        value,
-      ) {
-        if (!value) _removeDmAction();
-        _tapGestureRecognizer.onTapDown = value ? _onTapDown : null;
-      });
-    } else {
-      _tapGestureRecognizer = ImmediateTapGestureRecognizer(onTapUp: _onTapUp);
-    }
+    _tapGestureRecognizer = ImmediateTapGestureRecognizer(
+      onTapUp: _onTapUp,
+      onTapCancel: _removeDmAction,
+    );
+    _syncTapDmRecognizer();
+    _danmakuListener = plPlayerController.enableShowDanmakuAdaptive.listen(
+      (_) => _syncTapDmRecognizer(),
+    );
 
     _doubleTapGestureRecognizer = DoubleTapGestureRecognizer()
       ..onDoubleTapDown = _onDoubleTapDown;
@@ -1157,6 +1149,16 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
     }
   }
 
+  /// 运行中切换「启用点击弹幕」或自适应开关后同步 onTapDown。
+  void _syncTapDmRecognizer() {
+    if (!mounted) return;
+    final enabled =
+        plPlayerController.enableTapDm &&
+        plPlayerController.enableShowDanmakuAdaptive.value;
+    if (!enabled) _removeDmAction();
+    _tapGestureRecognizer.onTapDown = enabled ? _onTapDown : null;
+  }
+
   void _onTapDown(TapDownDetails details) {
     final ctr = plPlayerController.danmakuController;
     if (ctr != null) {
@@ -1969,15 +1971,14 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                                   padding: const EdgeInsets.only(top: 4),
                                   child: Text(
                                     switch ((
-                                      plPlayerController
-                                          .lastPlayerError
-                                          .value,
+                                      plPlayerController.lastPlayerError.value,
                                       plPlayerController.stallEta.value,
                                     )) {
                                       // 看门狗已动作：文案与实际动作一致
                                       (final error?, _) =>
                                         '卡住 ${stalledSecs}s，$error，点按重试',
-                                      (_, final eta?) when eta > Duration.zero =>
+                                      (_, final eta?)
+                                          when eta > Duration.zero =>
                                         '卡住 ${stalledSecs}s，预计还需${LoadStats.formatWait(eta)}',
                                       _ => '卡住 ${stalledSecs}s，点按重试',
                                     },

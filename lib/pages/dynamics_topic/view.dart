@@ -17,6 +17,8 @@ import 'package:piliplusplus/models_new/dynamic/dyn_topic_top/top_details.dart';
 import 'package:piliplusplus/pages/common/fab_mixin.dart';
 import 'package:piliplusplus/pages/dynamics/widgets/dynamic_panel.dart';
 import 'package:piliplusplus/pages/dynamics_create/view.dart';
+import 'package:piliplusplus/pages/dynamics_tab/view.dart'
+    show DynLayoutToggleButton;
 import 'package:piliplusplus/pages/dynamics_topic/controller.dart';
 import 'package:piliplusplus/utils/extension/num_ext.dart';
 import 'package:piliplusplus/utils/extension/theme_ext.dart';
@@ -313,6 +315,7 @@ class _DynTopicPageState extends State<DynTopicPage>
           ),
         ),
         actions: [
+          DynLayoutToggleButton(onChanged: () => setState(() {})),
           IconButton(
             onPressed: () => ShareUtils.shareText(
               '${_controller.topicName} https://m.bilibili.com/topic-detail?topic_id=${_controller.topicId}',
@@ -350,6 +353,9 @@ class _DynTopicPageState extends State<DynTopicPage>
       _ => SliverAppBar(
         pinned: true,
         title: Text(_controller.topicName),
+        actions: [
+          DynLayoutToggleButton(onChanged: () => setState(() {})),
+        ],
       ),
     };
   }

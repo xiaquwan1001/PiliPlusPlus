@@ -4,6 +4,8 @@ import 'package:piliplusplus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:piliplusplus/http/loading_state.dart';
 import 'package:piliplusplus/models/dynamics/result.dart';
 import 'package:piliplusplus/pages/dynamics/widgets/dynamic_panel.dart';
+import 'package:piliplusplus/pages/dynamics_tab/view.dart'
+    show DynLayoutToggleButton;
 import 'package:piliplusplus/pages/member_dynamics/controller.dart';
 import 'package:piliplusplus/utils/global_data.dart';
 import 'package:piliplusplus/utils/utils.dart';
@@ -46,7 +48,12 @@ class _MemberDynamicsPageState extends State<MemberDynamicsPage>
     final padding = MediaQuery.viewPaddingOf(context);
     return widget.mid == null
         ? SimpleScaffold(
-            appBar: AppBar(title: const Text('我的动态')),
+            appBar: AppBar(
+              title: const Text('我的动态'),
+              actions: [
+                DynLayoutToggleButton(onChanged: () => setState(() {})),
+              ],
+            ),
             body: Padding(
               padding: EdgeInsets.only(
                 left: padding.left,
@@ -64,6 +71,19 @@ class _MemberDynamicsPageState extends State<MemberDynamicsPage>
     child: CustomScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
       slivers: [
+        // mid != null 时嵌在用户主页 Tab 内、没有自己的 AppBar，列表上方补切换入口。
+        if (widget.mid != null)
+          SliverToBoxAdapter(
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: Padding(
+                padding: EdgeInsets.only(right: 8 + padding.right, top: 4),
+                child: DynLayoutToggleButton(
+                  onChanged: () => setState(() {}),
+                ),
+              ),
+            ),
+          ),
         SliverPadding(
           padding: EdgeInsets.only(bottom: padding.bottom + 100),
           sliver: buildPage(

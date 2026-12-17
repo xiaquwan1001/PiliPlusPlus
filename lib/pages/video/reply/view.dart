@@ -137,6 +137,26 @@ class _VideoReplyPanelState extends State<VideoReplyPanel>
                             ),
                           ),
                         ),
+                        // 评论区关键词搜索：写 SettingBoxKey.enableWordRe，
+                        // 当前评论列表 setState 重建后关键词链接即时生效。
+                        IconButton(
+                          tooltip: '评论区搜索关键词',
+                          visualDensity: VisualDensity.compact,
+                          onPressed: () async {
+                            await Pref.write(
+                              SettingBoxKey.enableWordRe,
+                              !Pref.enableWordRe,
+                            );
+                            if (mounted) setState(() {});
+                          },
+                          icon: Icon(
+                            Pref.enableWordRe ? Icons.search : Icons.search_off,
+                            size: 18,
+                            color: Pref.enableWordRe
+                                ? colorScheme.primary
+                                : colorScheme.outline,
+                          ),
+                        ),
                       ],
                     );
                   }),

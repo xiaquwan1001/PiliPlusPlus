@@ -1,4 +1,5 @@
-import 'package:piliplusplus/common/widgets/scroll_physics.dart' show tabBarView;
+import 'package:piliplusplus/common/widgets/scroll_physics.dart'
+    show tabBarView;
 import 'package:piliplusplus/http/loading_state.dart';
 import 'package:piliplusplus/models/common/dynamic/dynamics_type.dart';
 import 'package:piliplusplus/models/common/dynamic/up_panel_position.dart';
@@ -198,7 +199,14 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
                 },
               ),
             ),
-            actions,
+            // 动态 tab 瀑布流/列视图切换（与话题页、用户动态页共用同一控件）。
+            Row(
+              mainAxisSize: .min,
+              children: [
+                DynLayoutToggleButton(onChanged: () => setState(() {})),
+                actions,
+              ],
+            ),
           ],
         ),
       ),

@@ -42,6 +42,8 @@ import 'package:piliplusplus/utils/num_utils.dart';
 import 'package:piliplusplus/utils/page_utils.dart';
 import 'package:piliplusplus/utils/platform_utils.dart';
 import 'package:piliplusplus/utils/request_utils.dart';
+import 'package:piliplusplus/utils/storage_key.dart';
+import 'package:piliplusplus/utils/storage_pref.dart';
 import 'package:piliplusplus/utils/utils.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
@@ -216,24 +218,46 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
   }
 
   Widget _buildArgueInfo(String argueMsg) {
-    return Text.rich(
-      TextSpan(
-        children: [
-          WidgetSpan(
-            alignment: .middle,
-            child: Padding(
-              padding: const .only(right: 2),
-              child: Icon(
-                size: 13,
-                Icons.error_outline,
-                color: colorScheme.outline,
-              ),
+    return Row(
+      crossAxisAlignment: .start,
+      children: [
+        Expanded(
+          child: Text.rich(
+            TextSpan(
+              children: [
+                WidgetSpan(
+                  alignment: .middle,
+                  child: Padding(
+                    padding: const .only(right: 2),
+                    child: Icon(
+                      size: 13,
+                      Icons.error_outline,
+                      color: colorScheme.outline,
+                    ),
+                  ),
+                ),
+                TextSpan(text: argueMsg),
+              ],
+            ),
+            style: TextStyle(fontSize: 12, color: colorScheme.outline),
+          ),
+        ),
+        // 就地「不再显示」：写 SettingBoxKey.showArgueMsg，设置页开关可再切回。
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () async {
+            await Pref.write(SettingBoxKey.showArgueMsg, false);
+            if (mounted) setState(() {});
+          },
+          child: Padding(
+            padding: const .only(left: 8),
+            child: Text(
+              '不再显示',
+              style: TextStyle(fontSize: 12, color: colorScheme.primary),
             ),
           ),
-          TextSpan(text: argueMsg),
-        ],
-      ),
-      style: TextStyle(fontSize: 12, color: colorScheme.outline),
+        ),
+      ],
     );
   }
 

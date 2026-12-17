@@ -1,9 +1,11 @@
 import 'package:piliplusplus/common/widgets/button/icon_button.dart';
+import 'package:piliplusplus/pages/setting/widgets/switch_item.dart';
 import 'package:piliplusplus/pages/video/introduction/ugc/widgets/menu_row.dart';
 import 'package:piliplusplus/plugin/pl_player/controller.dart';
 import 'package:piliplusplus/plugin/pl_player/utils/danmaku_options.dart';
 import 'package:piliplusplus/utils/extension/num_ext.dart';
 import 'package:piliplusplus/utils/page_utils.dart';
+import 'package:piliplusplus/utils/platform_utils.dart';
 import 'package:piliplusplus/utils/storage_key.dart';
 import 'package:piliplusplus/utils/storage_pref.dart';
 import 'package:get/get.dart';
@@ -285,6 +287,22 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
                         ],
                       ),
                     ),
+                    const SetSwitchItem(
+                      title: '合并弹幕',
+                      subtitle: '合并一段时间内获取到的相同弹幕',
+                      setKey: SettingBoxKey.mergeDanmaku,
+                      leading: Icon(Icons.merge),
+                      contentPadding: EdgeInsets.zero,
+                    ),
+                    if (PlatformUtils.isMobile)
+                      const SetSwitchItem(
+                        title: '启用点击弹幕',
+                        subtitle: '点击弹幕悬停，支持点赞、复制、举报操作',
+                        setKey: SettingBoxKey.enableTapDm,
+                        defaultVal: true,
+                        leading: Icon(Icons.touch_app_outlined),
+                        contentPadding: EdgeInsets.zero,
+                      ),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [

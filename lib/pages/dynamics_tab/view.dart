@@ -10,6 +10,8 @@ import 'package:piliplusplus/pages/dynamics/widgets/dynamic_panel.dart';
 import 'package:piliplusplus/pages/dynamics_tab/controller.dart';
 import 'package:piliplusplus/utils/extension/get_ext.dart';
 import 'package:piliplusplus/utils/global_data.dart';
+import 'package:piliplusplus/utils/storage_key.dart';
+import 'package:piliplusplus/utils/storage_pref.dart';
 import 'package:piliplusplus/utils/waterfall.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:get/get.dart';
@@ -104,6 +106,35 @@ class _DynamicsTabPageState extends State<DynamicsTabPage>
       onRemove: (idStr) => controller.onRemove(index, idStr),
       onBlock: () => controller.onBlock(index),
       onUnfold: () => controller.onUnfold(item, index),
+    );
+  }
+}
+
+/// 动态列表页（动态 tab / 话题页 / 用户动态页）共用的列视图 ⇄ 瀑布流切换入口。
+///
+/// 写 `SettingBoxKey.dynamicsWaterfallFlow`；`GlobalData().dynamicsWaterfallFlow`
+/// 是惰性读 Pref 的 getter，[onChanged] 由调用页传入（通常是 `setState`）
+/// 以重建当前列表布局。
+class DynLayoutToggleButton extends StatelessWidget {
+  const DynLayoutToggleButton({super.key, required this.onChanged});
+
+  final VoidCallback onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final isWaterfall = GlobalData().dynamicsWaterfallFlow;
+    return IconButton(
+      tooltip: isWaterfall ? '切换为列视图' : '切换为瀑布流',
+      onPressed: () async {
+        await Pref.write(
+          SettingBoxKey.dynamicsWaterfallFlow,
+          !isWaterfall,
+        );
+        onChanged();
+      },
+      icon: Icon(
+        isWaterfall ? Icons.view_agenda_outlined : Icons.grid_view_outlined,
+      ),
     );
   }
 }
