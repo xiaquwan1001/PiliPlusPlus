@@ -254,6 +254,16 @@ extension HeaderControlSheetsExt on HeaderControlState {
                   descPosType: .subtitle,
                   descStyle: HeaderControlState.subTitleStyle,
                 ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                  child: Text(
+                    '播放设置',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      color: theme.colorScheme.primary,
+                    ),
+                  ),
+                ),
+                const QuickPlaySettingsSection(),
                 if (PlatformUtils.isMobile)
                   if (plPlayerController.videoPlayerController
                       case final player?)

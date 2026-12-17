@@ -18,6 +18,7 @@ import 'package:piliplusplus/models/video/play/url.dart';
 import 'package:piliplusplus/models_new/video/video_shot/data.dart';
 import 'package:piliplusplus/pages/danmaku/danmaku_model.dart';
 import 'package:piliplusplus/pages/sponsor_block/block_mixin.dart';
+import 'package:piliplusplus/plugin/pl_player/models/bottom_progress_behavior.dart';
 import 'package:piliplusplus/plugin/pl_player/models/data_source.dart';
 import 'package:piliplusplus/plugin/pl_player/models/data_status.dart';
 import 'package:piliplusplus/plugin/pl_player/models/double_tap_type.dart';
@@ -517,7 +518,9 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   late int subtitleFontWeight = Pref.subtitleFontWeight;
 
   // settings
-  late final showFSActionItem = Pref.showFSActionItem;
+  // 播放器面板 / 设置页能改的键不缓存：getter 现读 Pref，箱一变就自增
+  // [livePrefsRevision]，读侧据此重建（2026-12-17-play-quick-settings B1）。
+  bool get showFSActionItem => Pref.showFSActionItem;
   late final enableShrinkVideoSize = Pref.enableShrinkVideoSize;
   late final enableSlideVolumeBrightness = Pref.enableSlideVolumeBrightness;
   late final enableSlideFS = Pref.enableSlideFS;
@@ -535,20 +538,21 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   late final showBangumiReply = Pref.showBangumiReply;
   late final reverseFromFirst = Pref.reverseFromFirst;
   late final horizontalPreview = Pref.horizontalPreview;
-  late final showDmChart = Pref.showDmChart;
+  bool get showDmChart => Pref.showDmChart;
   late final showViewPoints = Pref.showViewPoints;
-  late final showFsScreenshotBtn = Pref.showFsScreenshotBtn;
-  late final showFsLockBtn = Pref.showFsLockBtn;
+  bool get showFsScreenshotBtn => Pref.showFsScreenshotBtn;
+  bool get showFsLockBtn => Pref.showFsLockBtn;
   late final keyboardControl = Pref.keyboardControl;
   late final uiScale = Pref.uiScale;
 
   late final bool autoEnterFullScreen = Pref.autoEnterFullScreen;
   late final bool autoExitFullscreen = Pref.autoExitFullscreen;
   late final bool autoPlayEnable = Pref.autoPlayEnable;
-  late final bool enableVerticalExpand = Pref.enableVerticalExpand;
+  bool get enableVerticalExpand => Pref.enableVerticalExpand;
   late final bool pipNoDanmaku = Pref.pipNoDanmaku;
 
-  late final bool tempPlayerConf = Pref.tempPlayerConf;
+  /// 写守卫语义不变：为真时面板里的写入只在本实例生效。
+  bool get tempPlayerConf => Pref.tempPlayerConf;
 
   late int? cacheVideoQa = PlatformUtils.isMobile || Platform.isLinux
       ? null
@@ -557,9 +561,9 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   bool enableHeart = true;
   late final String? hwdec = Pref.enableHA ? Pref.hardwareDecoding : null;
 
-  late final progressType = Pref.btmProgressBehavior;
-  late final enableQuickDouble = Pref.enableQuickDouble;
-  late final fullScreenGestureReverse = Pref.fullScreenGestureReverse;
+  BtmProgressBehavior get progressType => Pref.btmProgressBehavior;
+  bool get enableQuickDouble => Pref.enableQuickDouble;
+  bool get fullScreenGestureReverse => Pref.fullScreenGestureReverse;
 
   late final isRelative = Pref.useRelativeSlide;
   late final offset = isRelative
@@ -569,7 +573,46 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   num get sliderScale => isRelative ? durationInMilliseconds * offset : offset;
 
   // 播放顺序相关
-  late PlayRepeat playRepeat = Pref.playRepeat;
+  /// `tempPlayerConf` 为真时只在本实例生效的播放顺序，不落盘。
+  PlayRepeat? _tempPlayRepeat;
+
+  PlayRepeat get playRepeat =>
+      (tempPlayerConf ? _tempPlayRepeat : null) ?? Pref.playRepeat;
+
+  /// 本批快捷设置的变更版本号：`setting`/`video` 箱里相关键一变就自增，
+  /// 读侧（`view.dart` / `header_time_battery_mixin.dart`）订阅后重建。
+  final RxInt livePrefsRevision = RxInt(0);
+
+  /// 会触发重建的 `setting` 箱键（`playRepeat` 在 `video` 箱，单独监听）。
+  static const livePrefsSettingKeys = <String>{
+    SettingBoxKey.showFsLockBtn,
+    SettingBoxKey.showFsScreenshotBtn,
+    SettingBoxKey.showBatteryLevel,
+    SettingBoxKey.showFSActionItem,
+    SettingBoxKey.showDmChart,
+    SettingBoxKey.enableVerticalExpand,
+    SettingBoxKey.tempPlayerConf,
+    SettingBoxKey.fullScreenGestureReverse,
+    SettingBoxKey.enableQuickDouble,
+    SettingBoxKey.btmProgressBehavior,
+  };
+
+  StreamSubscription<BoxEvent>? _livePrefsSettingSub;
+  StreamSubscription<BoxEvent>? _livePrefsVideoSub;
+
+  void _watchLivePrefs() {
+    _livePrefsSettingSub = setting.watch().listen(
+      (event) {
+        if (livePrefsSettingKeys.contains(event.key)) {
+          livePrefsRevision.value++;
+        }
+      },
+      onError: (_) {},
+    );
+    _livePrefsVideoSub = video
+        .watch(key: VideoBoxKey.playRepeat)
+        .listen((_) => livePrefsRevision.value++, onError: (_) {});
+  }
 
   TextStyle get subTitleStyle => TextStyle(
     height: 1.5,
@@ -757,6 +800,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
 
   // 添加一个私有构造函数
   PlPlayerController._() {
+    _watchLivePrefs();
     if (PlatformUtils.isMobile && !DeviceUtils.isChromeOS) {
       _orientationListener = NativeDeviceOrientationPlatform.instance
           .onOrientationChanged(
@@ -2308,8 +2352,12 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   }
 
   void setPlayRepeat(PlayRepeat type) {
-    playRepeat = type;
-    if (!tempPlayerConf) video.put(VideoBoxKey.playRepeat, type.index);
+    if (tempPlayerConf) {
+      _tempPlayRepeat = type;
+    } else {
+      _tempPlayRepeat = null;
+      video.put(VideoBoxKey.playRepeat, type.index);
+    }
   }
 
   void putSubtitleSettings() {
@@ -2373,6 +2421,8 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
       showSystemBar();
     }
     danmakuController = null;
+    _livePrefsSettingSub?.cancel();
+    _livePrefsVideoSub?.cancel();
     _stopOrientationListener();
     _disableAutoEnterPip();
     setPlayCallBack(null);

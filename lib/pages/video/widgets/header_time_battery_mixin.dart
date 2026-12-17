@@ -1,4 +1,4 @@
-import 'dart:async' show Timer;
+import 'dart:async' show StreamSubscription, Timer;
 
 import 'package:battery_plus/battery_plus.dart';
 import 'package:easy_debounce/easy_throttle.dart';
@@ -30,7 +30,20 @@ mixin TimeBatteryMixin<T extends StatefulWidget> on State<T> {
   static final _format = DateFormat('HH:mm');
 
   @override
+  void initState() {
+    super.initState();
+    // 电池开关等快捷设置变了就重建头部控制条，不用重进视频页。
+    _livePrefsSub = plPlayerController.livePrefsRevision.listen((_) {
+      if (!mounted) return;
+      // 刚打开电池开关时若控制条正显示，补一次取电量（否则首帧只有空白）。
+      getBatteryLevelIfNeeded();
+      setState(() {});
+    });
+  }
+
+  @override
   void dispose() {
+    _livePrefsSub?.cancel();
     stopClock();
     super.dispose();
   }
@@ -64,7 +77,10 @@ mixin TimeBatteryMixin<T extends StatefulWidget> on State<T> {
 
   late final _battery = Battery();
   late final RxnInt _batteryLevel = RxnInt();
-  late final _showBatteryLevel = Pref.showBatteryLevel;
+  StreamSubscription<int>? _livePrefsSub;
+
+  /// 现读设置箱，不再启动时缓存（`2026-12-17-play-quick-settings` B1）。
+  bool get _showBatteryLevel => Pref.showBatteryLevel;
   void getBatteryLevelIfNeeded() {
     if (!_showCurrTime || !_showBatteryLevel) return;
     EasyThrottle.throttle(

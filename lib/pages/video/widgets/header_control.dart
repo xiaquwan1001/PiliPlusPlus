@@ -24,6 +24,7 @@ import 'package:piliplusplus/pages/danmaku/danmaku_model.dart';
 import 'package:piliplusplus/pages/setting/models/play_settings.dart'
     show showPlayerVolumeDialog;
 import 'package:piliplusplus/pages/setting/widgets/popup_item.dart';
+import 'package:piliplusplus/pages/setting/widgets/quick_play_settings.dart';
 import 'package:piliplusplus/pages/setting/widgets/select_dialog.dart';
 import 'package:piliplusplus/pages/video/controller.dart';
 import 'package:piliplusplus/pages/video/introduction/local/controller.dart';
@@ -65,7 +66,6 @@ import 'package:material_design_icons_flutter/material_design_icons_flutter.dart
 import 'package:material_ui/material_ui.dart' hide showBottomSheet;
 import 'package:media_kit/media_kit.dart' show NativePlayer;
 import 'package:piliplusplus/pages/video/widgets/header_time_battery_mixin.dart';
-
 
 export 'package:piliplusplus/pages/video/widgets/header_time_battery_mixin.dart';
 
@@ -259,7 +259,6 @@ class HeaderControlState extends State<HeaderControl>
     BuildContext context, {
     required NativePlayer player,
   }) => _showPlayerInfoDialog(context, player: player);
-
 
   Widget? _buildDanmakuList(List<DanmakuItem<DanmakuExtra>> list) {
     if (list.isEmpty) return null;

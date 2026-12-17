@@ -195,6 +195,9 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
   }
 
   StreamSubscription? _controlsListener;
+
+  /// 快捷设置（全屏按钮/进度条样式/高能进度条等）变了就重建当前播放视图。
+  StreamSubscription? _livePrefsListener;
   void _onControlChanged(bool val) {
     final visible = val && !plPlayerController.controlsLock.value;
 
@@ -257,6 +260,9 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
     _controlsListener = plPlayerController.showControls.listen(
       _onControlChanged,
     );
+    _livePrefsListener = plPlayerController.livePrefsRevision.listen((_) {
+      if (mounted) setState(() {});
+    });
 
     _transformationController = TransformationController();
 
@@ -386,6 +392,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
     _brightnessListener?.cancel();
     _resetSubPaddingIfNeeded();
     _controlsListener?.cancel();
+    _livePrefsListener?.cancel();
     _animationController.dispose();
     _transformationController.dispose();
     _removeDmAction();

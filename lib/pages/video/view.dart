@@ -1,3 +1,4 @@
+import 'dart:async' show StreamSubscription;
 import 'dart:io' show Platform;
 import 'dart:math';
 
@@ -95,6 +96,8 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
   late final VideoReplyController _videoReplyController;
   PlPlayerController? plPlayerController;
 
+  StreamSubscription<dynamic>? _livePrefsSub;
+
   // intro ctr
   late final CommonIntroController introController;
   late final UgcIntroController ugcIntroController;
@@ -151,6 +154,13 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     super.initState();
 
     videoDetailController = Get.put(VideoDetailController(), tag: heroTag);
+
+    // 隐藏式快捷设置（如「竖屏扩大展示」）改了即时重建本页，无需重进视频。
+    _livePrefsSub = videoDetailController.plPlayerController.livePrefsRevision
+        .listen((_) {
+          if (!mounted) return;
+          setState(() {});
+        });
 
     introController = _initIntroCtr();
 
@@ -336,6 +346,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
 
   @override
   void dispose() {
+    _livePrefsSub?.cancel();
     plPlayerController
       ?..removeStatusLister(playerListener)
       ..removePositionListener(positionListener);
