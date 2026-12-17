@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:piliplusplus/http/loading_state.dart';
+import 'package:piliplusplus/models_new/blacklist/list.dart';
 import 'package:piliplusplus/pages/blacklist/controller.dart';
 import 'package:piliplusplus/utils/global_data.dart';
 import 'package:piliplusplus/utils/storage.dart';
@@ -13,7 +15,8 @@ import '../../utils/fake_box.dart';
 /// - 屏蔽页增删只改内存 Set（不走 `Pref.setBlackMid/removeBlackMid` 写箱）：
 ///   第一/二组「动作后箱内立即含/移除该 mid」红；
 /// - `Pref.blackMids` setter 只 put 箱、不赋值 `GlobalData().blackMids`：
-///   最后一组「setter 同步内存引用」红。
+///   最后一组「setter 同步内存引用」红；
+/// - 清空后 `onClose` 仍从在线列表回填：新增 `onClose` 用例变红。
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -68,6 +71,68 @@ void main() {
 
     expect(boxedMids(), {1, 2, 3});
     expect(GlobalData().blackMids, {1, 2, 3});
+  });
+
+  test('清空本机黑名单：删箱键并清空内存集合', () async {
+    controller
+      ..blockMid(1)
+      ..blockMid(2);
+    expect(boxedMids(), {1, 2});
+
+    await controller.clearLocalBlackMids();
+
+    expect(
+      localCache.containsKey(LocalCacheKey.blackMids),
+      isFalse,
+      reason: 'A3-01 清空当刻即删箱键，不留空集合占位',
+    );
+    expect(boxedMids(), isEmpty);
+    expect(GlobalData().blackMids, isEmpty);
+    expect(controller.blackMids, isEmpty);
+  });
+
+  test('清空后 onClose 不再从在线列表回填本地黑名单', () async {
+    controller
+      ..blockMid(1)
+      ..loadingState.value = Success([
+        BlackListItem(mid: 7, uname: '云端用户'),
+      ]);
+
+    await controller.clearLocalBlackMids();
+    controller.onClose();
+
+    expect(
+      GlobalData().blackMids,
+      isEmpty,
+      reason: 'onClose 不得把云端列表并回已清空的本地名单',
+    );
+    expect(boxedMids(), isEmpty);
+    expect(
+      localCache.containsKey(LocalCacheKey.blackMids),
+      isFalse,
+      reason: '清空且未新增时 onClose 不应写回空集合占位',
+    );
+  });
+
+  test('清空后 blockMid 再 onClose 仍正常落盘', () async {
+    controller.loadingState.value = Success([BlackListItem(mid: 7)]);
+    await controller.clearLocalBlackMids();
+    controller.blockMid(9);
+    controller.onClose();
+
+    expect(GlobalData().blackMids, {9});
+    expect(boxedMids(), {9}, reason: '清空后的新增不得被 onClose 吞掉');
+    expect(boxedMids(), isNot(contains(7)), reason: '仍不得把云端条目回填');
+  });
+
+  test('Pref.clearBlackMids 幂等不抛', () async {
+    controller.blockMid(5);
+    await Pref.clearBlackMids();
+    await Pref.clearBlackMids();
+
+    expect(boxedMids(), isEmpty);
+    expect(GlobalData().blackMids, isEmpty);
+    expect(Pref.blackMids, isEmpty);
   });
 
   test('Pref.blackMids setter 同步 GlobalData().blackMids', () {

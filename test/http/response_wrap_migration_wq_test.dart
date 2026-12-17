@@ -104,6 +104,7 @@ void main() {
   group('video.dart（relationMod）', () {
     test('code != 0 时不写 Pref 黑名单（副作用只在成功 parse 内）', () async {
       final original = Accounts.get(AccountType.main);
+      final oldBlackMids = {...Pref.blackMids};
       Accounts.accountMode[AccountType.main.index] = LoginAccount(
         DefaultCookieJar(),
         null,
@@ -122,6 +123,7 @@ void main() {
         expect(GlobalData().blackMids, isNot(contains(12345)));
       } finally {
         Accounts.accountMode[AccountType.main.index] = original;
+        Pref.blackMids = oldBlackMids;
       }
     });
   });

@@ -81,6 +81,13 @@ abstract final class Pref {
   static RuleFilter get danmakuFilterRule =>
       DanmakuRuleStore.read(_localCache);
 
+  /// 清空本机黑名单（A3-01）：置空进程内集合后删除本地缓存键。
+  /// 纯本地操作，不清云端黑名单。
+  static Future<void> clearBlackMids() {
+    GlobalData().blackMids = <int>{};
+    return _localCache.delete(LocalCacheKey.blackMids);
+  }
+
   static void setBlackMid(int mid) => _localCache.put(
     LocalCacheKey.blackMids,
     GlobalData().blackMids..add(mid),

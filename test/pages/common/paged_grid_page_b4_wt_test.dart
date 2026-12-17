@@ -141,10 +141,16 @@ class _ProbeMemberVideoCtr extends MemberVideoCtr {
   int loadMoreCalls = 0;
   int reloadCalls = 0;
   int refreshCalls = 0;
+  int queryDataCalls = 0;
 
   @override
   // ignore: must_call_super
   void onInit() {}
+
+  @override
+  Future<void> queryData([bool isRefresh = true]) async {
+    queryDataCalls++;
+  }
 
   @override
   Future<void> onRefresh() async {
@@ -505,6 +511,17 @@ void main() {
       await tester.tap(find.text('点击重试'));
       await tester.pump();
       expect(probe.reloadCalls, 1);
+
+      // 定位模式（REVIEW-B5 P2-2）：下拉走 _loadPrevAndKeepPos 的 queryData，
+      // 而不是 controller.onRefresh()。
+      probe.refreshCalls = 0;
+      probe.loadingState.value = const Success(<SpaceArchiveItem>[]);
+      probe
+        ..isLoadPrevious = true
+        ..hasPrev = true;
+      await paged.onRefresh!.call();
+      expect(probe.queryDataCalls, 1);
+      expect(probe.refreshCalls, 0, reason: '保留上一页分支不得再调 onRefresh');
     });
 
     testWidgets('Success 渲染条目 + header 且仅末项触发一次 onLoadMore', (tester) async {

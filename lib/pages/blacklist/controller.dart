@@ -35,6 +35,17 @@ class BlackListController
     Pref.blackMids = merged;
   }
 
+  /// 清空本机屏蔽列表（A3-01）：仅删本地缓存键，不影响云端黑名单。
+  ///
+  /// 记一次性标记，避免离开页面时 `onClose` 把已拉取的云端列表又并回本地
+  /// （那会让登录用户觉得「清空」没生效）。
+  bool _clearedLocal = false;
+
+  Future<void> clearLocalBlackMids() {
+    _clearedLocal = true;
+    return Pref.clearBlackMids();
+  }
+
   @override
   void onInit() {
     super.onInit();
@@ -84,9 +95,14 @@ class BlackListController
   @override
   void onClose() {
     super.onClose();
-    if (loadingState.value case Success(:final response?)) {
-      blackMids.addAll(response.map((e) => e.mid!));
+    if (!_clearedLocal) {
+      if (loadingState.value case Success(:final response?)) {
+        blackMids.addAll(response.map((e) => e.mid!));
+      }
     }
-    Pref.blackMids = blackMids;
+    // 清空后没有再新增时不再写回空集合，保留「删键」语义。
+    if (!_clearedLocal || blackMids.isNotEmpty) {
+      Pref.blackMids = blackMids;
+    }
   }
 }

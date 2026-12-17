@@ -150,6 +150,22 @@ class _BlackListPageState extends State<BlackListPage>
     );
   }
 
+  void _showClearLocalBlackMidsDialog() {
+    if (_blackListController.blackMids.isEmpty) {
+      SmartDialog.showToast('本地黑名单为空');
+      return;
+    }
+    showConfirmDialog(
+      context: context,
+      title: const Text('确定清空本地黑名单？'),
+      content: const Text('仅清空本机屏蔽列表，不影响云端黑名单'),
+      onConfirm: () {
+        _blackListController.clearLocalBlackMids();
+        setState(() {});
+      },
+    );
+  }
+
   void _showImportExportDialog() {
     showImportExportDialog<List>(
       context,
@@ -175,6 +191,11 @@ class _BlackListPageState extends State<BlackListPage>
           spacing: kFloatingActionButtonMargin,
           mainAxisSize: .min,
           children: [
+            FloatingActionButton(
+              tooltip: '清空本地黑名单',
+              onPressed: _showClearLocalBlackMidsDialog,
+              child: const Icon(Icons.delete_sweep_outlined),
+            ),
             FloatingActionButton(
               tooltip: '导入/导出',
               onPressed: _showImportExportDialog,
