@@ -251,6 +251,27 @@ extension _VideoDetailPageVStatePlayerParts on _VideoDetailPageVState {
           onTap: videoDetailController.toAudioPage,
           child: const Text('听音频'),
         ),
+      if (PlatformUtils.isMobile)
+        PopupMenuItem(
+          onTap: videoDetailController
+              .plPlayerController
+              .setContinuePlayInBackground,
+          child: Row(
+            spacing: 8,
+            children: [
+              Icon(
+                videoDetailController
+                        .plPlayerController
+                        .continuePlayInBackground
+                        .value
+                    ? Icons.check_box
+                    : Icons.check_box_outline_blank,
+                size: 18,
+              ),
+              const Text('后台播放'),
+            ],
+          ),
+        ),
       PopupMenuItem(
         onTap: () {
           if (!Accounts.main.isLogin) {
