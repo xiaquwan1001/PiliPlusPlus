@@ -311,19 +311,30 @@ class ReplyActionBar extends StatelessWidget {
       spacing: 2,
       children: [
         if (!noPad) const SizedBox(width: 36),
-        ...leftButtons,
-        for (final button in flexButtons) Flexible(child: button),
-        if (cardLabels.isNotEmpty)
-          Flexible(
-            child: Text(
-              cardLabels.join('  '),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              softWrap: false,
-              style: cardLabelsStyle,
-            ),
+        // 左侧可收缩区单独成 Row 并整体 Expanded：若 Flexible 直接留在外层
+        // Row，它会和 Spacer 平分剩余宽度（各 flex 1），「查看对话」被压成
+        // 「查...」（262dp 机实测）。去掉 Spacer、左侧 Expanded 吃满
+        // rightButton 以外的宽度，Flexible 只在自身超宽时才截断。
+        Expanded(
+          child: Row(
+            spacing: 2,
+            children: [
+              ...leftButtons,
+              for (final button in flexButtons) Flexible(child: button),
+              if (cardLabels.isNotEmpty)
+                Flexible(
+                  child: Text(
+                    cardLabels.join('  '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    softWrap: false,
+                    style: cardLabelsStyle,
+                  ),
+                ),
+            ],
           ),
-        if (rightButton != null) ...[const Spacer(), rightButton!],
+        ),
+        if (rightButton != null) rightButton!,
         const SizedBox(width: 5),
       ],
     );

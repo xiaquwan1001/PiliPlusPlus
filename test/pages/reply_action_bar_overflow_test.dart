@@ -1,6 +1,7 @@
 import 'package:piliplusplus/main.dart';
 import 'package:piliplusplus/pages/video/reply/widgets/reply_item_grpc.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// 上游缺陷 #17（fork 修复）：楼中楼操作行上游为裸 `Row + ...leftButtons +
@@ -30,13 +31,13 @@ void main() {
           ),
           onPressed: () {},
           child: icon == null
-              ? Text(label, style: const TextStyle(height: 1, fontSize: 12))
+              ? Text(label, style: const TextStyle(height: 1, fontSize: 12), maxLines: 1, overflow: TextOverflow.ellipsis)
               : Row(
                   spacing: 3,
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     icon,
-                    Text(label, style: const TextStyle(height: 1, fontSize: 12)),
+                    Text(label, style: const TextStyle(height: 1, fontSize: 12), maxLines: 1, overflow: TextOverflow.ellipsis),
                   ],
                 ),
         ),
@@ -124,6 +125,51 @@ void main() {
 
   testWidgets('正对照：411dp 无 cardLabels 时布局与旧行为一致', (tester) async {
     await pumpAndAssert(tester, 411, withCardLabels: false);
+  });
+
+  // ---- 回归：flexButtons 与 Spacer 平分剩余宽，被压成「查...」 ----
+  //
+  // 262dp 机评论详情操作行可用宽 ≈230dp：回复(≈48) + zan(≈85) 之后剩 ≈90dp，
+  // Flexible(查看对话) 与 Spacer 各 flex 1 ⇒ 按钮仅得 ≈45dp < 文案宽，
+  // 截断成「查...」。修复后左侧整体 Expanded、不再有 Spacer 平分。
+  testWidgets('窄屏：查看对话不被 Spacer 饿死截断', (tester) async {
+    tester.view.physicalSize = const Size(215, 600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: 215,
+              height: 32,
+              child: ReplyActionBar(
+                noPad: true,
+                leftButtons: [
+                  actionButton('回复', icon: const Icon(Icons.reply, size: 18)),
+                ],
+                flexButtons: [actionButton('查看对话')],
+                cardLabels: const [],
+                cardLabelsStyle: const TextStyle(
+                  height: 1,
+                  fontSize: 12,
+                  color: Color(0xFF6D6D6D),
+                ),
+                rightButton: zanStandIn(),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(tester.takeException(), isNull, reason: '不应有 RenderFlex overflow');
+    final paragraph =
+        tester.renderObject<RenderParagraph>(find.text('查看对话'));
+    expect(paragraph.didExceedMaxLines, isFalse,
+        reason: '「查看对话」被截断');
+    expect(tester.getRect(find.byKey(zanKey)).right, lessThanOrEqualTo(215));
   });
 
   // ---- UIAUDIT-A §1 A2 残余：toggleCollapse 分支「展开 N 条评论」 ----
