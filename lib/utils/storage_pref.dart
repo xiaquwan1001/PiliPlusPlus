@@ -612,6 +612,9 @@ abstract final class Pref {
   static bool get showDynActionBar =>
       _setting.get(SettingBoxKey.showDynActionBar, defaultValue: true);
 
+  static bool get darkVideoPage =>
+      _setting.get(SettingBoxKey.darkVideoPage, defaultValue: false);
+
   static bool get enableSlideVolumeBrightness => _setting.get(
     SettingBoxKey.enableSlideVolumeBrightness,
     defaultValue: true,
@@ -755,13 +758,10 @@ abstract final class Pref {
   static double get defaultTextScale =>
       _setting.get(SettingBoxKey.defaultTextScale, defaultValue: 1.0);
 
-  /// 读取时 clamp 到 `[minSupportedUiScale, fixedMaxUiScale]`（存量越界值如 3.0
-  /// 在读路径收口，不强行改写 Hive；写回由设置页保存时发生）。
+  /// 读取时 clamp 到 `[minSupportedUiScale, fixedMaxUiScale]`（上限 2.0；存量
+  /// 越界值如 3.0 在读路径收口，不强行改写 Hive；写回由设置页保存时发生）。
   static double get uiScale => DeviceUtils.clampUiScale(
-    _setting.get(
-      SettingBoxKey.uiScale,
-      defaultValue: DeviceUtils.defaultUiScale,
-    ),
+    _setting.get(SettingBoxKey.uiScale, defaultValue: 1.0),
   );
 
   static bool get dynamicsWaterfallFlow => _setting.get(
@@ -788,15 +788,11 @@ abstract final class Pref {
   static bool get enableSearchWord =>
       _setting.get(SettingBoxKey.enableSearchWord, defaultValue: false);
 
-  static bool get useSideBar => _setting.get(
-    SettingBoxKey.useSideBar,
-    defaultValue: DeviceUtils.isLinuxTablet,
-  );
+  static bool get useSideBar =>
+      _setting.get(SettingBoxKey.useSideBar, defaultValue: false);
 
-  static bool get hideSideBarLabel => _setting.get(
-    SettingBoxKey.hideSideBarLabel,
-    defaultValue: DeviceUtils.isLinuxTablet,
-  );
+  static bool get hideSideBarLabel =>
+      _setting.get(SettingBoxKey.hideSideBarLabel, defaultValue: false);
 
   static bool get dynamicsShowAllFollowedUp => _setting.get(
     SettingBoxKey.dynamicsShowAllFollowedUp,
@@ -1121,10 +1117,8 @@ abstract final class Pref {
   static bool get pauseOnMinimize =>
       _setting.get(SettingBoxKey.pauseOnMinimize, defaultValue: false);
 
-  static bool get showWindowTitleBar => _setting.get(
-    SettingBoxKey.showWindowTitleBar,
-    defaultValue: !Platform.isLinux,
-  );
+  static bool get showWindowTitleBar =>
+      _setting.get(SettingBoxKey.showWindowTitleBar, defaultValue: true);
 
   static double get desktopVolume =>
       _setting.get(SettingBoxKey.desktopVolume, defaultValue: 1.0);

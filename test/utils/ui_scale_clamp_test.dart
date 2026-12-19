@@ -10,13 +10,13 @@ import 'package:hive_ce/hive.dart';
 
 /// `Pref.uiScale` 读取 clamp 与 `DeviceUtils` 缩放上下限（全局缩放口径）。
 ///
-/// 用户裁定（2026-12-12）：界面缩放回到**全局**（binding 的 ViewConfiguration +
-/// MediaQuery 同源折算），上限固定 **1.75**、下限 0.5；高倍率只弹警告、不做
-/// 兼容性适配，不再按「有效宽 ≥260 dp」把窄屏卡在 1.15。
+/// R-03 最小回退：界面缩放回到**全局**（binding 的 ViewConfiguration +
+/// MediaQuery 同源折算），上限恢复上游 **2.0**、下限 0.5；保留读侧 clamp 与
+/// 即时生效基建，不再按「有效宽 ≥260 dp」把窄屏卡在 1.15。
 ///
 /// 阴性对照（改回旧实现 → 本文件变红）：
 /// - 恢复 `maxUiScaleFor(width)` 相对上限（300 dp ⇒ 1.15）：clamp 组红；
-/// - `fixedMaxUiScale` 改回 1.5：上限组红；
+/// - `fixedMaxUiScale` 改回 1.75 / 1.5：上限组红；
 /// - `Pref.uiScale` 去掉 clamp：存量越界组红；
 /// - 设置页滑块/提示脱钩：上限单一来源组的源码断言红。
 void main() {
@@ -43,24 +43,17 @@ void main() {
   });
 
   group('缩放上下限（固定口径，与硬件宽无关）', () {
-    test('上限 1.75、下限 0.5', () {
-      expect(DeviceUtils.fixedMaxUiScale, 1.75);
+    test('上限 2.0、下限 0.5（上游口径）', () {
+      expect(DeviceUtils.fixedMaxUiScale, 2.0);
       expect(DeviceUtils.minSupportedUiScale, 0.5);
     });
 
     test('clampUiScale：越界收口、界内透传', () {
-      expect(DeviceUtils.clampUiScale(3.0), 1.75);
+      expect(DeviceUtils.clampUiScale(3.0), 2.0);
+      expect(DeviceUtils.clampUiScale(2.0), 2.0);
       expect(DeviceUtils.clampUiScale(1.75), 1.75);
       expect(DeviceUtils.clampUiScale(0.4), 0.5);
       expect(DeviceUtils.clampUiScale(1.15), 1.15);
-    });
-
-    test('警告线在可调上限之下（只警告不拦截）', () {
-      expect(
-        DeviceUtils.warnUiScaleAbove,
-        lessThan(DeviceUtils.fixedMaxUiScale),
-        reason: '超过警告线的倍率必须仍然可选',
-      );
     });
   });
 
@@ -71,12 +64,20 @@ void main() {
       addTearDown(tester.view.reset);
     }
 
-    testWidgets('300 dp 屏存 2.0 ⇒ 读 1.75（不再被 260 dp 相对上限卡成 1.15）', (
+    testWidgets('300 dp 屏存 2.0 ⇒ 读 2.0（不再被相对上限/1.75 封顶卡住）', (
       tester,
     ) async {
       usePhone(tester);
       await tester.runAsync(() => setting.put(SettingBoxKey.uiScale, 2.0));
-      expect(Pref.uiScale, 1.75);
+      expect(Pref.uiScale, 2.0);
+    });
+
+    testWidgets('300 dp 屏存 3.0 ⇒ 读 2.0（越界仍 clamp 到上游上限）', (
+      tester,
+    ) async {
+      usePhone(tester);
+      await tester.runAsync(() => setting.put(SettingBoxKey.uiScale, 3.0));
+      expect(Pref.uiScale, 2.0);
     });
 
     testWidgets('300 dp 屏存 1.5 ⇒ 读 1.5（窄屏不再收紧）', (tester) async {
@@ -119,8 +120,8 @@ void main() {
       );
       expect(
         src.contains('DeviceUtils.warnUiScaleAbove'),
-        isTrue,
-        reason: '高倍率警告必须引用 DeviceUtils.warnUiScaleAbove',
+        isFalse,
+        reason: 'R-03 已去掉 >1.5 高倍率警告与关联文案',
       );
       expect(
         src.contains('maxUiScaleFor'),

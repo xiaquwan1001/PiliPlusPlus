@@ -78,12 +78,12 @@ void main() {
       expect(await readIsCompact(tester, content), isFalse);
     });
 
-    testWidgets('硬件 360 dp × 1.75 ⇒ 有效宽 ≈205.7 dp ⇒ 紧凑（上限档也必须紧凑）', (
+    testWidgets('硬件 360 dp × 2.0 ⇒ 有效宽 180 dp ⇒ 紧凑（上限档也必须紧凑）', (
       tester,
     ) async {
       const base = MediaQueryData(size: Size(360, 800));
-      final content = MyApp.contentMediaQuery(base, scale: 1.75);
-      expect(content.size.width, moreOrLessEquals(360 / 1.75, epsilon: 0.001));
+      final content = MyApp.contentMediaQuery(base, scale: 2.0);
+      expect(content.size.width, moreOrLessEquals(360 / 2.0, epsilon: 0.001));
       expect(await readIsCompact(tester, content), isTrue);
     });
 

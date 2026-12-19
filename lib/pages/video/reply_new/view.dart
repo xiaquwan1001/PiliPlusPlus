@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math' show max;
 
-import 'package:piliplusplus/common/style/app_metrics.dart';
 import 'package:piliplusplus/common/widgets/button/toolbar_icon_button.dart';
 import 'package:piliplusplus/common/widgets/custom_icon.dart';
 import 'package:piliplusplus/common/widgets/flutter/text_field/controller.dart'
@@ -29,6 +28,8 @@ import 'package:piliplusplus/utils/duration_utils.dart';
 import 'package:piliplusplus/utils/grid.dart';
 import 'package:piliplusplus/utils/latex_to_unicode.dart';
 import 'package:piliplusplus/utils/path_utils.dart';
+import 'package:piliplusplus/utils/storage_pref.dart';
+import 'package:piliplusplus/utils/theme_utils.dart';
 import 'package:piliplusplus/utils/utils.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
@@ -79,8 +80,16 @@ class _ReplyPageState extends CommonRichTextPubPageState<ReplyPage> {
   }
 
   @override
+  void initTheme() {
+    theme = darkVideoPage ? ThemeUtils.darkTheme : Theme.of(context);
+  }
+
+  late final darkVideoPage =
+      Get.currentRoute == '/videoV' && Pref.darkVideoPage;
+
+  @override
   Widget build(BuildContext context) {
-    return ViewSafeArea(
+    Widget child = ViewSafeArea(
       child: Align(
         alignment: Alignment.bottomCenter,
         child: Container(
@@ -101,6 +110,7 @@ class _ReplyPageState extends CommonRichTextPubPageState<ReplyPage> {
         ),
       ),
     );
+    return darkVideoPage ? Theme(data: theme, child: child) : child;
   }
 
   @override
@@ -550,8 +560,7 @@ class ComposerToolbarRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final narrow = MediaQuery.widthOf(context) < narrowBreakpoint;
     final icons = narrow ? mainIcons : [...mainIcons, ...extraIcons];
-    final iconWidth = AppMetrics.iconButton(context);
-    final gap = AppMetrics.spaceS(context);
+    final gap = narrow ? 4.0 : 8.0;
     return Container(
       height: 52,
       padding: const EdgeInsets.only(left: 12, right: 12),
@@ -563,11 +572,7 @@ class ComposerToolbarRow extends StatelessWidget {
             // token（32），图标 glyph 不变；竖向仍给满 48 触控靶（窄档原先
             // 连高度一起压成 32，触点随之缩小）。
             narrow
-                ? SizedBox(
-                    width: iconWidth,
-                    height: AppMetrics.targetMin,
-                    child: icons[i],
-                  )
+                ? SizedBox(width: 32, height: 48, child: icons[i])
                 : icons[i],
           ],
           const Spacer(),

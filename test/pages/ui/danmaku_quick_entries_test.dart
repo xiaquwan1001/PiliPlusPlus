@@ -11,7 +11,8 @@ import 'package:piliplusplus/utils/storage_key.dart';
 ///
 /// 覆盖：
 /// - `showSetDanmaku()` 竖向加入 `mergeDanmaku` / `enableTapDm` 两个开关，
-///   复用 `SetSwitchItem` 与 `SettingBoxKey`，保持既有 theme，不引入横向滚动；
+///   复用 `SetSwitchItem` 与 `SettingBoxKey`，保持既有 theme；
+/// - R-08 回退后，弹幕面板的「按类型屏蔽/其他」恢复上游横向滚动条目行；
 /// - `PlPlayerController` 的去启动缓存（`bool get` 现读 Pref），`enableTapDm`
 ///   保留 `PlatformUtils.isMobile` 语义，两键纳入 `livePrefsSettingKeys`；
 /// - `PlDanmakuController` 合并开关同样改 getter，不再构造期缓存。
@@ -38,7 +39,9 @@ void main() {
   final cachedFieldRe = RegExp(
     r'late final\s+[^;\n]*\b(enableTapDm|mergeDanmaku)\s*=',
   );
-  final horizontalScrollRe = RegExp(r'scrollDirection:\s*(Axis\.)?horizontal');
+  final horizontalScrollRe = RegExp(
+    r'scrollDirection:\s*(Axis\.|\.)?horizontal',
+  );
 
   group('源码级：弹幕面板入口', () {
     test('showSetDanmaku 竖向加入 mergeDanmaku/enableTapDm，复用 SetSwitchItem', () {
@@ -68,9 +71,26 @@ void main() {
       );
     });
 
-    test('面板不引入横向滚动（保持既有竖向列表）', () {
-      expect(horizontalScrollRe.hasMatch(headerSrc), isFalse);
+    test('面板恢复横滑条目行（「按类型屏蔽/其他」两段），整体仍是竖向 ListView', () {
+      expect(
+        horizontalScrollRe.allMatches(headerSrc).length,
+        2,
+        reason: 'R-08 回退：按类型屏蔽与其他两段恢复 SingleChildScrollView 横向滚动',
+      );
+      expect(
+        RegExp(
+          r"const Text\('按类型屏蔽'\)[\s\S]{0,200}?SingleChildScrollView\(\s*scrollDirection:\s*\.horizontal[\s\S]{0,200}?child: Row\(",
+        ).hasMatch(headerSrc),
+        isTrue,
+      );
+      expect(
+        RegExp(
+          r"const Text\('其他'\)[\s\S]{0,200}?SingleChildScrollView\(\s*scrollDirection:\s*\.horizontal[\s\S]{0,200}?child: Row\(",
+        ).hasMatch(headerSrc),
+        isTrue,
+      );
       expect(headerSrc, contains('child: ListView('));
+      expect(headerSrc, isNot(contains('runSpacing: 8')));
     });
   });
 

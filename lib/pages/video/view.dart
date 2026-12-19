@@ -64,6 +64,7 @@ import 'package:piliplusplus/utils/extension/scroll_controller_ext.dart';
 import 'package:piliplusplus/utils/extension/theme_ext.dart';
 import 'package:piliplusplus/utils/image_utils.dart';
 import 'package:piliplusplus/utils/max_screen_size.dart';
+import 'package:piliplusplus/utils/theme_utils.dart';
 import 'package:piliplusplus/utils/mobile_observer.dart';
 import 'package:piliplusplus/utils/num_utils.dart';
 import 'package:piliplusplus/utils/page_utils.dart';
@@ -554,7 +555,9 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
           ? maxVideoHeight
           : minVideoHeight;
 
-    theme = Theme.of(context);
+    theme = videoDetailController.plPlayerController.darkVideoPage
+        ? ThemeUtils.darkTheme
+        : Theme.of(context);
   }
 
   bool removeAppBar(bool isFullScreen) =>
@@ -721,7 +724,9 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
         child: child,
       );
     }
-    return child;
+    return videoDetailController.plPlayerController.darkVideoPage
+        ? Theme(data: theme, child: child)
+        : child;
   }
 
   Widget get seasonPanel {

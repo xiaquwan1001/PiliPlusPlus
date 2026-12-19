@@ -255,29 +255,6 @@ void showUiScaleDialog(BuildContext context, VoidCallback setState) {
                   }
                 },
               ),
-              if (uiScale > DeviceUtils.warnUiScaleAbove)
-                Row(
-                  spacing: 8,
-                  children: [
-                    Icon(
-                      Icons.warning_amber_rounded,
-                      size: 18,
-                      color: ColorScheme.of(context).error,
-                    ),
-                    Expanded(
-                      child: Text(
-                        '超过 ${DeviceUtils.warnUiScaleAbove.toStringAsFixed(2)} 后'
-                        '部分页面可能排版溢出（本仓只对 ≤'
-                        '${DeviceUtils.warnUiScaleAbove.toStringAsFixed(2)} 做过布局'
-                        '回归）。遇到挤压请调低。',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: ColorScheme.of(context).error,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
             ],
           ),
         ),

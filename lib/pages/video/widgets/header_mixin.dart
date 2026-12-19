@@ -8,6 +8,7 @@ import 'package:piliplusplus/utils/page_utils.dart';
 import 'package:piliplusplus/utils/platform_utils.dart';
 import 'package:piliplusplus/utils/storage_key.dart';
 import 'package:piliplusplus/utils/storage_pref.dart';
+import 'package:piliplusplus/utils/theme_utils.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -16,8 +17,12 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
 
   bool get isFullScreen => plPlayerController.isFullScreen.value;
 
-  /// 弹层主题覆盖：视频页跟随 App 主题（null），直播页覆盖为固定深色。
-  ThemeData? get theme => null;
+  ThemeData? get theme {
+    if (plPlayerController.darkVideoPage) {
+      return ThemeUtils.darkTheme;
+    }
+    return null;
+  }
 
   Future<void>? showBottomSheet(
     StatefulWidgetBuilder builder, {
@@ -222,11 +227,11 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
                       ),
                     ],
                     const Text('按类型屏蔽'),
-                    Padding(
+                    SingleChildScrollView(
+                      scrollDirection: .horizontal,
                       padding: const .symmetric(vertical: 10),
-                      child: Wrap(
+                      child: Row(
                         spacing: 10,
-                        runSpacing: 8,
                         children: blockTypesList.map(
                           (e) {
                             final blocked = DanmakuOptions.blockTypes.contains(
@@ -242,11 +247,11 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
                       ),
                     ),
                     const Text('其他'),
-                    Padding(
+                    SingleChildScrollView(
+                      scrollDirection: .horizontal,
                       padding: const .symmetric(vertical: 10),
-                      child: Wrap(
+                      child: Row(
                         spacing: 10,
-                        runSpacing: 8,
                         children: [
                           ActionRowLineItem(
                             selectStatus: DanmakuOptions.danmakuMassiveMode,

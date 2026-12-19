@@ -9,18 +9,23 @@ import 'package:flutter_test/flutter_test.dart';
 const _tabletPhysicalSize = Size(3040, 1904);
 const _tabletDpr = 3.0;
 
+// R-11：Linux 平板默认外观值已回退上游（useSideBar/hideSideBarLabel=false、
+// uiScale=1.0），测试保留 isLinuxTablet 判据边界断言。
 void main() {
-  testWidgets('linux 平板（shortestSide>=600 且 dpr>=2）命中平板默认值', (
-    tester,
-  ) async {
-    tester.view.physicalSize = _tabletPhysicalSize;
-    tester.view.devicePixelRatio = _tabletDpr;
-    addTearDown(tester.view.reset);
+  testWidgets(
+    'linux 平板（shortestSide>=600 且 dpr>=2）命中 isLinuxTablet，默认缩放为上游 1.0',
+    (
+      tester,
+    ) async {
+      tester.view.physicalSize = _tabletPhysicalSize;
+      tester.view.devicePixelRatio = _tabletDpr;
+      addTearDown(tester.view.reset);
 
-    expect(DeviceUtils.isTablet, isTrue);
-    expect(DeviceUtils.isLinuxTablet, Platform.isLinux);
-    expect(DeviceUtils.defaultUiScale, Platform.isLinux ? 1.2 : 1.0);
-  });
+      expect(DeviceUtils.isTablet, isTrue);
+      expect(DeviceUtils.isLinuxTablet, Platform.isLinux);
+      expect(DeviceUtils.defaultUiScale, 1.0);
+    },
+  );
 
   testWidgets('dpr=1 的桌面窗口不命中平板默认值', (tester) async {
     tester.view.physicalSize = const Size(1280, 720);

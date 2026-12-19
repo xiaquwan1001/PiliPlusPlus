@@ -522,6 +522,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   // [livePrefsRevision]，读侧据此重建（2026-12-17-play-quick-settings B1）。
   bool get showFSActionItem => Pref.showFSActionItem;
   late final enableShrinkVideoSize = Pref.enableShrinkVideoSize;
+  late final darkVideoPage = Pref.darkVideoPage;
   late final enableSlideVolumeBrightness = Pref.enableSlideVolumeBrightness;
   late final enableSlideFS = Pref.enableSlideFS;
   late final enableScrollVolume = Pref.enableScrollVolume;

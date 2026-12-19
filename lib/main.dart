@@ -462,15 +462,17 @@ class MyApp extends StatelessWidget {
       darkScheme = brandColor.asColorSchemeSeed(variant, .dark);
     }
 
-    ThemeUtils.lightTheme = ThemeUtils.getThemeData(
-      colorScheme: lightScheme,
-      isDynamic: dynamicColor,
+    return (
+      ThemeUtils.lightTheme = ThemeUtils.getThemeData(
+        colorScheme: lightScheme,
+        isDynamic: dynamicColor,
+      ),
+      ThemeUtils.darkTheme = ThemeUtils.getThemeData(
+        isDark: true,
+        colorScheme: darkScheme,
+        isDynamic: dynamicColor,
+      ),
     );
-    ThemeUtils.darkTheme = ThemeUtils.getThemeData(
-      colorScheme: darkScheme,
-      isDynamic: dynamicColor,
-    );
-    return (ThemeUtils.lightTheme, ThemeUtils.darkTheme);
   }
 
   @override

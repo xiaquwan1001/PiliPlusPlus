@@ -26,21 +26,13 @@ abstract final class DeviceUtils {
   static double get _devicePixelRatio =>
       WidgetsBinding.instance.platformDispatcher.views.first.devicePixelRatio;
 
-  /// 平板默认界面缩放：1904x3040@scale3 的面板上 1dp≈0.187mm（407ppi÷3），
-  /// 8.8 寸面板在平板视距下 14sp 正文只有≈2.6mm；1.2 拉到≈3.1mm、48dp
-  /// 触摸靶 9.0→10.8mm，内容仍有≈844dp 宽（侧栏 108dp 占 12.8%）。
-  /// 桌面（DPR=1）保持 1.0。
-  static double get defaultUiScale => isLinuxTablet ? 1.2 : 1.0;
+  /// 默认界面缩放（上游口径 1.0；Linux 触摸平板不再自动放大）。
+  static double get defaultUiScale => 1.0;
 
   /// 全局界面缩放的可调上下限（单一来源：设置页滑块/输入校验/Pref clamp 都引用这里）。
-  /// 上限是**固定** 1.75，不再按硬件宽收紧（用户裁定：高倍率只弹警告，不做
-  /// 兼容性适配；原按「有效宽 ≥260 dp」的相对上限会把 300 dp 机卡在 1.15）。
-  static const double fixedMaxUiScale = 1.75;
+  /// 上限与上游一致固定 2.0，下限 0.5。
+  static const double fixedMaxUiScale = 2.0;
   static const double minSupportedUiScale = 0.5;
-
-  /// 超过这一档在设置页给出「可能排版溢出」的警告（只警告、不拦截）。
-  /// 取值 = 布局回归矩阵覆盖到的最高档，再往上属未做适配的倍率。
-  static const double warnUiScaleAbove = 1.5;
 
   /// 把存量/输入值 clamp 到 [minSupportedUiScale, fixedMaxUiScale]。
   static double clampUiScale(double value) =>

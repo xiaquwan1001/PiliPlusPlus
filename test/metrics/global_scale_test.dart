@@ -12,7 +12,7 @@ import '../utils/fake_box.dart';
 /// 全局界面缩放（`uiScale`）的门禁。
 ///
 /// 用户裁定（2026-12-12）：缩放回到**全局**语义（上游原版行为）——布局、字号、
-/// 触控靶一起等比缩放，改设置立刻生效、不需要重启，上限 1.75。
+/// 触控靶一起等比缩放，改设置立刻生效、不需要重启，上限已恢复上游 2.0。
 ///
 /// 缩放要落两处且必须同源（`lib/utils/ui_scale.dart`）：
 /// 1. binding：`ScaledWidgetsFlutterBinding.scaleFactor` 改 ViewConfiguration
@@ -62,10 +62,10 @@ void main() {
     expect(out.size, const Size(150, 350));
   });
 
-  test('applyUiScale：clamp 到 [0.5, 1.75] 并写进唯一通知值', () {
+  test('applyUiScale：clamp 到 [0.5, 2.0] 并写进唯一通知值', () {
     addTearDown(() => uiScaleNotifier.value = 1.0);
-    expect(applyUiScale(2.5), 1.75);
-    expect(uiScaleNotifier.value, 1.75);
+    expect(applyUiScale(2.5), 2.0);
+    expect(uiScaleNotifier.value, 2.0);
     expect(applyUiScale(0.2), 0.5);
     expect(uiScaleNotifier.value, 0.5);
     expect(applyUiScale(1.3), 1.3);

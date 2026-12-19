@@ -16,7 +16,6 @@ import 'package:piliplusplus/utils/platform_utils.dart';
 import 'package:piliplusplus/utils/storage_key.dart';
 import 'package:piliplusplus/utils/storage_pref.dart';
 import 'package:piliplusplus/utils/theme_utils.dart';
-import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
@@ -24,12 +23,11 @@ import 'package:path/path.dart' as path;
 
 List<SettingsModel> get styleSettings => [
   if (PlatformUtils.isDesktop) ...[
-    // 非 const：defaultVal 依赖运行期 Platform.isLinux
-    SwitchModel(
+    const SwitchModel(
       title: '显示窗口标题栏',
-      leading: const Icon(Icons.window),
+      leading: Icon(Icons.window),
       setKey: SettingBoxKey.showWindowTitleBar,
-      defaultVal: !Platform.isLinux,
+      defaultVal: true,
       needReboot: true,
     ),
     const SwitchModel(
@@ -57,6 +55,12 @@ List<SettingsModel> get styleSettings => [
     leading: const Icon(Icons.chrome_reader_mode_outlined),
     onTap: showSideBarDialog,
   ),
+  const SwitchModel(
+    title: '视频播放页使用深色主题',
+    leading: Icon(Icons.dark_mode_outlined),
+    setKey: SettingBoxKey.darkVideoPage,
+    defaultVal: false,
+  ),
   NormalModel(
     title: 'App字体设置',
     subtitle: '点击设置',
@@ -69,8 +73,7 @@ List<SettingsModel> get styleSettings => [
       return '整站等比放大（布局/字号/触控靶一起变），改完立刻生效、不需重启。'
           '当前：${Pref.uiScale.toStringAsFixed(2)} '
           '（可调 ${DeviceUtils.minSupportedUiScale.toStringAsFixed(2)} - '
-          '${DeviceUtils.fixedMaxUiScale.toStringAsFixed(2)}，'
-          '超过 ${DeviceUtils.warnUiScaleAbove.toStringAsFixed(2)} 会有排版溢出风险）';
+          '${DeviceUtils.fixedMaxUiScale.toStringAsFixed(2)}）';
     },
     leading: const Icon(Icons.zoom_in_outlined),
     onTap: showUiScaleDialog,
@@ -208,11 +211,8 @@ List<SettingsModel> get styleSettings => [
     setKey: SettingBoxKey.isPureBlackTheme,
     defaultVal: false,
     onChanged: (value) {
-      // 亮色下开关不改变界面，但仍要重建：否则暗色主题停在旧值，
-      // 之后切到暗色/系统入夜仍是旧主题（纯黑不生效或关不掉，THEME-DIAG §2.③）。
-      Get.updateMyAppTheme();
-      if (!ThemeUtils.isDarkMode) {
-        SmartDialog.showToast('纯黑主题仅在深色外观下生效');
+      if (ThemeUtils.isDarkMode || Pref.darkVideoPage) {
+        Get.updateMyAppTheme();
       }
     },
   ),
