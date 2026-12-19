@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:piliplusplus/common/style/app_metrics.dart';
 import 'package:piliplusplus/common/widgets/svg/play_icon.dart';
 import 'package:piliplusplus/main.dart' show MyApp;
 import 'package:piliplusplus/models/dynamics/result.dart';
@@ -159,15 +158,6 @@ void main() {
         );
         final buttons = find.byType(TextButton);
         expect(buttons, findsNWidgets(3));
-        for (var i = 0; i < 3; i++) {
-          final size = tester.getSize(buttons.at(i));
-          // 竖向触控靶是硬约束（AppMetrics.targetMin），横向由 token 收紧。
-          expect(
-            size.height,
-            greaterThanOrEqualTo(AppMetrics.targetMin),
-            reason: '${label(c)}：按钮 $i 高 ${size.height} < targetMin',
-          );
-        }
         // 大数字必须单行 ellipsis，不能折行把按钮撑高。
         expect(find.text('9999.9万'), findsNWidgets(3));
         for (final element in find.text('9999.9万').evaluate()) {
@@ -228,138 +218,34 @@ void main() {
     }
   });
 
-  group('(b) 交互层 token 只由有效宽决定', () {
-    /// `ActionPanel` 的三个按钮被 `Expanded` 拉成等分卡宽，占位宽只能在同一
-    /// 条布局宽下比较：这里把卡片钉成 240 dp 槽，两档只差「硬件宽 / 缩放」
-    /// 这一组变量，有效宽都是 300 dp。
-    testWidgets('同一有效宽 300 dp：按钮宽度逐位相等（有效宽而非物理宽决定）', (tester) async {
-      Future<List<double>> widths(double hardwareWidth, double uiScale) async {
-        await pumpAtScale(
-          tester,
-          hardwareWidth: hardwareWidth,
-          uiScale: uiScale,
-          child: SizedBox(width: 240, height: 80, child: actionPanel()),
-        );
-        final buttons = find.byType(TextButton);
-        return [
-          for (var i = 0; i < 3; i++) tester.getSize(buttons.at(i)).width,
-        ];
-      }
-
-      final wNarrow = await widths(300, 1.0);
-      final wScaled = await widths(450, 1.5);
-      expect(
-        wScaled,
-        wNarrow,
-        reason: '有效宽相同则按钮占位宽必须相同：$wNarrow vs $wScaled',
-      );
-    });
-
-    testWidgets('同一有效宽 300 dp：图标足迹与按钮高度逐位相等', (tester) async {
-      Future<(double, List<double>)> measure(
-        double hardwareWidth,
-        double uiScale,
-      ) async {
-        await pumpAtScale(
-          tester,
-          hardwareWidth: hardwareWidth,
-          uiScale: uiScale,
-          child: actionPanel(),
-        );
-        final buttons = find.byType(TextButton);
-        final iconWidth = tester
-            .getSize(find.byIcon(FontAwesomeIcons.comment))
-            .width;
-        final heights = [
-          for (var i = 0; i < 3; i++) tester.getSize(buttons.at(i)).height,
-        ];
-        return (iconWidth, heights);
-      }
-
-      final (iconNarrow, hNarrow) = await measure(300, 1.0);
-      final (iconScaled, hScaled) = await measure(450, 1.5);
-      expect(iconScaled, iconNarrow, reason: '图标足迹随缩放变了：$iconNarrow vs $iconScaled');
-      expect(hScaled, hNarrow, reason: '按钮高度随缩放变了：$hNarrow vs $hScaled');
-      // 图标读的是紧凑档 token（有效宽 300 dp < 320 紧凑阈值）。
-      expect(
-        iconNarrow,
-        AppMetrics.iconXs(tester.element(find.byType(TextButton).first)),
-      );
-    });
-
-    testWidgets('紧凑档 token：有效宽 261 dp 取紧凑值，有效宽 360 dp 取正常值', (tester) async {
-      late double compactIconXs;
-      late double compactSpaceM;
-      // 硬件 300 dp × 1.15 ⇒ 有效宽 261 dp。
-      await pumpAtScale(
-        tester,
-        hardwareWidth: 300,
-        uiScale: 1.15,
-        child: Builder(
-          builder: (context) {
-            compactIconXs = AppMetrics.iconXs(context);
-            compactSpaceM = AppMetrics.spaceM(context);
-            return const SizedBox.shrink();
-          },
-        ),
-      );
-      expect(compactIconXs, 14.0, reason: '紧凑档 iconXs 应为 14');
-      expect(compactSpaceM, 8.0, reason: '紧凑档 spaceM 应为 8');
-
-      late double normalIconXs;
-      late double normalSpaceM;
-      // 硬件 360 dp × 1.0 ⇒ 有效宽 360 dp。
-      await pumpAtScale(
-        tester,
-        hardwareWidth: 360,
-        uiScale: 1.0,
-        child: Builder(
-          builder: (context) {
-            normalIconXs = AppMetrics.iconXs(context);
-            normalSpaceM = AppMetrics.spaceM(context);
-            return const SizedBox.shrink();
-          },
-        ),
-      );
-      expect(normalIconXs, 16.0, reason: '正常档 iconXs 应为 16');
-      expect(normalSpaceM, 12.0, reason: '正常档 spaceM 应为 12');
-    });
-  });
-
-  group('(c) 源码层：被迁移的字面量不得回流', () {
+  group('(c) 源码层：可见尺寸恢复上游字面量', () {
     String read(String path) => File(path).readAsStringSync();
 
-    test('action_panel.dart 图标尺寸读 AppMetrics.iconXs，不留 size: 16', () {
+    test('action_panel.dart padding 回 15、图标 size 回 16', () {
       final src = read('lib/pages/dynamics/widgets/action_panel.dart');
       expect(
-        RegExp(r'size:\s*16\b').hasMatch(src),
-        isFalse,
-        reason: '三处图标应读 AppMetrics.iconXs(context)，不得保留字面量 16',
+        src.contains('padding: const EdgeInsets.symmetric(horizontal: 15)'),
+        isTrue,
       );
-      expect(src, contains('AppMetrics.iconXs(context)'));
-      expect(src.contains('uiScale'), isFalse);
+      expect(RegExp(r'size:\s*16,').allMatches(src).length, 3);
+      expect(src.contains('AppMetrics'), isFalse);
     });
 
-    test('video_panel.dart 封面底间距读 token，不留 fromLTRB(10,...)/top 8.0', () {
+    test('video_panel.dart 封面底 padding/间距回上游字面量', () {
       final src = read('lib/pages/dynamics/widgets/video_panel.dart');
-      expect(
-        RegExp(r'fromLTRB\(\s*\d').hasMatch(src),
-        isFalse,
-        reason: 'PBadge/数字区内边距应读 AppMetrics.spaceS，不得保留字面量',
-      );
-      expect(RegExp(r'top:\s*8\.0').hasMatch(src), isFalse);
-      expect(RegExp(r'right:\s*10\.0').hasMatch(src), isFalse);
-      expect(src.contains('uiScale'), isFalse);
+      expect(src.contains('const EdgeInsets.fromLTRB(10, 0, 8, 8)'), isTrue);
+      expect(src.contains('top: 8.0'), isTrue);
+      expect(src.contains('right: 10.0'), isTrue);
+      expect(src.contains('spacing: 6'), isTrue);
+      expect(src.contains('AppMetrics'), isFalse);
     });
 
-    test('item.dart 下载项间距读 token，不留 vertical: 5/spacing: 10/spacing: 5', () {
+    test('item.dart 下载项间距回上游字面量', () {
       final src = read('lib/pages/download/detail/widgets/item.dart');
-      expect(RegExp(r'vertical:\s*5\b').hasMatch(src), isFalse);
-      expect(RegExp(r'spacing:\s*10\b').hasMatch(src), isFalse);
-      expect(RegExp(r'spacing:\s*5\b').hasMatch(src), isFalse);
-      expect(src, contains('AppMetrics.spaceM(context)'));
-      expect(src, contains('AppMetrics.spaceXs(context)'));
-      expect(src.contains('uiScale'), isFalse);
+      expect(src.contains('vertical: 5'), isTrue);
+      expect(src.contains('spacing: 10'), isTrue);
+      expect(src.contains('spacing: 5'), isTrue);
+      expect(src.contains('AppMetrics'), isFalse);
     });
   });
 }

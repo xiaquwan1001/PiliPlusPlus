@@ -36,14 +36,13 @@ class FavFolderItem extends StatelessWidget {
             decoration: BoxDecoration(
               borderRadius: const BorderRadius.all(Radius.circular(12)),
               boxShadow: [
-                // 软投影：早先是 `offset(6, -8) + blur 0` 的硬边偏移块，在深色
-                // 底（尤其纯黑主题）上看起来像封面对着错位的第二张方框（重影），
-                // 这里换成不偏移的柔和阴影，只留「浮起」的暗示。
                 BoxShadow(
-                  color: theme.colorScheme.shadow.withValues(alpha: 0.18),
-                  offset: const Offset(0, 2),
-                  blurRadius: 6,
-                  spreadRadius: 0,
+                  color: theme.colorScheme.onInverseSurface.withValues(
+                    alpha: 0.4,
+                  ),
+                  offset: const Offset(6, -8),
+                  blurRadius: 0.0,
+                  spreadRadius: 0.0,
                 ),
               ],
             ),

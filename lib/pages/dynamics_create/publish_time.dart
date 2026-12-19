@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:piliplusplus/common/style/app_metrics.dart';
 import 'package:piliplusplus/utils/date_utils.dart';
 
 /// 发布页「定时发布 / 回复选项 / 私密」行（UIAUDIT-A A3）。
@@ -7,7 +6,7 @@ import 'package:piliplusplus/utils/date_utils.dart';
 /// 上游是 `Row(spaceBetween)`：左按钮固定宽（已设定时 ≈180 dp）+ 右列
 /// ≈108 dp + 左右 16 padding ≈ 320 dp，300 dp 机（缩放 1.15 后有效宽 ≈261）
 /// 溢出 ≈58 dp。收敛做法：左按钮包 [Flexible]（日期文本 ellipsis 兜住），
-/// 右侧两个开关是功能入口不可压；padding/间距读 [AppMetrics] 紧凑档。
+/// 右侧两个开关是功能入口不可压。
 class PublishTimeRow extends StatelessWidget {
   const PublishTimeRow({
     super.key,
@@ -24,10 +23,9 @@ class PublishTimeRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: EdgeInsets.symmetric(horizontal: AppMetrics.spaceL(context)),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        spacing: AppMetrics.spaceS(context),
         children: [
           Flexible(child: pubTime),
           Column(
@@ -60,10 +58,7 @@ class PublishTimeButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final padding = EdgeInsets.symmetric(
-      horizontal: AppMetrics.spaceL(context),
-      vertical: 10,
-    );
+    const padding = EdgeInsets.symmetric(horizontal: 16, vertical: 10);
     final publishTime = this.publishTime;
     if (publishTime == null) {
       return FilledButton.tonal(

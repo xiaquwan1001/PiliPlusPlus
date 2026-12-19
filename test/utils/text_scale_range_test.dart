@@ -1,10 +1,10 @@
 import 'dart:io';
 
-import 'package:piliplusplus/common/style/app_metrics.dart';
 import 'package:piliplusplus/main.dart';
 import 'package:piliplusplus/utils/storage.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+
 import 'fake_box.dart';
 
 /// Batch14 L-p2：字号缩放区间「单一来源」+ `spaceXs` 常量化的门禁。
@@ -128,42 +128,6 @@ void main() {
         contains('MyApp.clampTextScale(_selectedScale)'),
         reason: '保存前必须 clamp，落盘值与读出口同口径',
       );
-    });
-  });
-
-  group('spaceXs 两档同为 4', () {
-    testWidgets('紧凑档（300 dp）与常规档（360 dp）都返回 4', (tester) async {
-      Future<double> readSpaceXs(double width) async {
-        late double result;
-        await tester.pumpWidget(
-          MediaQuery(
-            data: MediaQueryData(size: Size(width, 700)),
-            child: Builder(
-              builder: (context) {
-                result = AppMetrics.spaceXs(context);
-                return const SizedBox.shrink();
-              },
-            ),
-          ),
-        );
-        return result;
-      }
-
-      expect(await readSpaceXs(300), 4.0, reason: '紧凑档');
-      expect(await readSpaceXs(360), 4.0, reason: '常规档');
-    });
-
-    test('源码里 spaceXs 不再走紧凑档判据', () {
-      final source = File('lib/common/style/app_metrics.dart')
-          .readAsStringSync();
-      final at = source.indexOf('static double spaceXs(');
-      expect(at, greaterThan(0), reason: 'spaceXs 定义消失');
-      final end = source.indexOf('static double spaceS(', at);
-      expect(end, greaterThan(at), reason: 'spaceS 定义消失（用作区间右界）');
-      final body = source.substring(at, end);
-      expect(body, contains('=> 4'), reason: '应收敛为常量返回');
-      expect(body.contains('?'), isFalse, reason: '退化三元 `? 4 : 4` 必须清掉');
-      expect(body.contains('isCompactLayout'), isFalse, reason: '两档同值，不应再读判据');
     });
   });
 }

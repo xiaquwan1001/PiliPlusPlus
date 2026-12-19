@@ -3,6 +3,7 @@ import 'dart:async' show StreamSubscription;
 import 'package:piliplusplus/common/assets.dart';
 import 'package:piliplusplus/common/style.dart';
 import 'package:piliplusplus/common/widgets/badge.dart';
+import 'package:piliplusplus/common/widgets/button/icon_button.dart';
 import 'package:piliplusplus/common/widgets/image/image_save.dart';
 import 'package:piliplusplus/common/widgets/image/network_img_layer.dart';
 import 'package:piliplusplus/common/widgets/keep_alive_wrapper.dart';
@@ -39,9 +40,6 @@ import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:piliplusplus/pages/episode_panel/episode_toolbar.dart';
-
-export 'package:piliplusplus/pages/episode_panel/episode_toolbar.dart';
 
 class EpisodePanel extends CommonSlidePage {
   const EpisodePanel({
@@ -720,69 +718,96 @@ class _EpisodePanelState extends State<EpisodePanel>
     }
   }
 
-  Widget _buildToolbar() => Obx(() {
+  Widget _buildFavBtn(bool? isFav) {
+    if (isFav == null) return const SizedBox.shrink();
+    return iconButton(
+      iconSize: 22,
+      tooltip: isFav ? '取消订阅' : '订阅',
+      icon: isFav
+          ? const Icon(Icons.notifications_off_outlined)
+          : const Icon(Icons.notifications_active_outlined),
+      onPressed: () => _onFavSeason(isFav),
+    );
+  }
+
+  Widget get _buildDataReverseBtn => Obx(() {
     final tabIndex = _rxTabIndex.value;
-    final reversed = _isReversed(tabIndex);
-    final favState = _favState?.value;
-    final dataReversed = _isUgc && tabIndex == _tabIndex()
-        ? switch (_type) {
-            .part => _videoDetail.isPageReversed,
-            .season => _sections[tabIndex].isReversed,
-            .pgc => throw UnimplementedError(),
-          }
-        : null;
-    return EpisodeToolbar(
-      isSidePanel: _isSidePanel,
-      title: _isSidePanel ? null : _type.title,
-      borderColor: colorScheme.outline.withValues(alpha: 0.1),
-      leading: [
-        if (favState != null)
-          EpisodeToolbarAction(
-            icon: favState
-                ? Icons.notifications_off_outlined
-                : Icons.notifications_active_outlined,
-            tooltip: favState ? '取消订阅' : '订阅',
-            onPressed: () => _onFavSeason(favState),
+    if (tabIndex != _tabIndex()) return const SizedBox.shrink();
+    final isReversed = switch (_type) {
+      .part => _videoDetail.isPageReversed,
+      .season => _sections[tabIndex].isReversed,
+      .pgc => throw UnimplementedError(),
+    };
+    return iconButton(
+      iconSize: 22,
+      tooltip: isReversed ? '正序播放' : '倒序播放',
+      icon: isReversed
+          ? const Icon(MdiIcons.sortDescending)
+          : const Icon(MdiIcons.sortAscending),
+      onPressed: () => {_popIfNeeded(), widget.onReverse!()},
+    );
+  });
+
+  Widget get _buildUiReverseBtn => Obx(
+    () {
+      final tabIndex = _rxTabIndex.value;
+      final reversed = _isReversed(tabIndex);
+      return iconButton(
+        iconSize: 22,
+        tooltip: reversed ? '顺序' : '倒序',
+        icon: reversed
+            ? const Icon(MdiIcons.sortNumericDescending)
+            : const Icon(MdiIcons.sortNumericAscending),
+        onPressed: () => setState(() => _setReverse(tabIndex, !reversed)),
+      );
+    },
+  );
+
+  Widget _buildToolbar() => Container(
+    height: 45,
+    padding: .symmetric(horizontal: !_isSidePanel ? 14 : 6),
+    decoration: BoxDecoration(
+      border: Border(
+        bottom: BorderSide(color: colorScheme.outline.withValues(alpha: 0.1)),
+      ),
+    ),
+    child: Row(
+      children: [
+        if (!_isSidePanel)
+          Text(
+            _type.title,
+            style: const TextStyle(fontSize: 16),
           ),
-        EpisodeToolbarAction(
-          icon: Icons.vertical_align_top,
+        if (_favState != null) Obx(() => _buildFavBtn(_favState!.value)),
+        iconButton(
+          iconSize: 22,
           tooltip: '跳至顶部',
+          icon: const Icon(Icons.vertical_align_top),
           onPressed: _jumpToTop,
         ),
-        EpisodeToolbarAction(
-          icon: Icons.vertical_align_bottom,
+        iconButton(
+          iconSize: 22,
           tooltip: '跳至底部',
+          icon: const Icon(Icons.vertical_align_bottom),
           onPressed: _jumpToBottom,
         ),
-        EpisodeToolbarAction(
-          icon: Icons.my_location,
+        iconButton(
+          iconSize: 22,
           tooltip: '跳至当前',
+          icon: const Icon(Icons.my_location),
           onPressed: _jumpToCurrent,
         ),
-        if (dataReversed != null)
-          EpisodeToolbarAction(
-            icon: dataReversed
-                ? MdiIcons.sortDescending
-                : MdiIcons.sortAscending,
-            tooltip: dataReversed ? '正序播放' : '倒序播放',
-            onPressed: () => {_popIfNeeded(), widget.onReverse!()},
-          ),
-      ],
-      trailing: [
-        EpisodeToolbarAction(
-          icon: reversed
-              ? MdiIcons.sortNumericDescending
-              : MdiIcons.sortNumericAscending,
-          tooltip: reversed ? '顺序' : '倒序',
-          onPressed: () => setState(() => _setReverse(tabIndex, !reversed)),
-        ),
+        if (_isUgc) _buildDataReverseBtn,
+        const Spacer(),
+        _buildUiReverseBtn,
         if (!_isSidePanel)
-          EpisodeToolbarAction(
-            icon: Icons.close,
+          iconButton(
+            iconSize: 22,
             tooltip: '关闭',
+            icon: const Icon(Icons.close),
             onPressed: Get.back,
           ),
       ],
-    );
-  });
+    ),
+  );
 }

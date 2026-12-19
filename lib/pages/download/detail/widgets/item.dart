@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:piliplusplus/common/style.dart';
-import 'package:piliplusplus/common/style/app_metrics.dart';
 import 'package:piliplusplus/common/widgets/badge.dart';
 import 'package:piliplusplus/common/widgets/dialog/dialog.dart';
 import 'package:piliplusplus/common/widgets/dialog/simple_dialog_option.dart';
@@ -220,12 +219,12 @@ class DetailItem extends StatelessWidget {
         onLongPress: onLongPress,
         onSecondaryTap: PlatformUtils.isMobile ? null : onLongPress,
         child: Padding(
-          padding: EdgeInsets.symmetric(
+          padding: const EdgeInsets.symmetric(
             horizontal: Style.safeSpace,
-            vertical: AppMetrics.spaceXs(context),
+            vertical: 5,
           ),
           child: Row(
-            spacing: AppMetrics.spaceM(context),
+            spacing: 10,
             children: [
               Stack(
                 clipBehavior: Clip.none,
@@ -349,7 +348,7 @@ class DetailItem extends StatelessWidget {
                   clipBehavior: Clip.none,
                   children: [
                     Column(
-                      spacing: AppMetrics.spaceXs(context),
+                      spacing: 5,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(

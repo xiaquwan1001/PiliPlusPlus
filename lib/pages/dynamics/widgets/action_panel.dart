@@ -1,4 +1,3 @@
-import 'package:piliplusplus/common/style/app_metrics.dart';
 import 'package:piliplusplus/models/dynamics/result.dart';
 import 'package:piliplusplus/pages/dynamics_repost/view.dart';
 import 'package:piliplusplus/utils/num_utils.dart';
@@ -25,8 +24,7 @@ class ActionPanel extends StatelessWidget {
     final like = moduleStat.like!;
     final btnStyle = TextButton.styleFrom(
       tapTargetSize: .padded,
-      // Batch11 M1：间距读 token（紧凑档 12 / 普通档 16），随有效宽收紧。
-      padding: EdgeInsets.symmetric(horizontal: AppMetrics.spaceL(context)),
+      padding: const EdgeInsets.symmetric(horizontal: 15),
       foregroundColor: outline,
     );
     return Row(
@@ -55,7 +53,7 @@ class ActionPanel extends StatelessWidget {
                 ),
                 icon: Icon(
                   FontAwesomeIcons.shareFromSquare,
-                  size: AppMetrics.iconXs(context),
+                  size: 16,
                   color: outline,
                   semanticLabel: "转发",
                 ),
@@ -80,7 +78,7 @@ class ActionPanel extends StatelessWidget {
             ),
             icon: Icon(
               FontAwesomeIcons.comment,
-              size: AppMetrics.iconXs(context),
+              size: 16,
               color: outline,
               semanticLabel: "评论",
             ),
@@ -109,7 +107,7 @@ class ActionPanel extends StatelessWidget {
               }
               final likeIcon = Icon(
                 icon,
-                size: AppMetrics.iconXs(context),
+                size: 16,
                 color: color,
                 semanticLabel: label,
               );

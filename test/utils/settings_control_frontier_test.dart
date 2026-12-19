@@ -26,7 +26,9 @@ const _storageKeyPath = 'lib/utils/storage_key.dart';
 const _storagePrefPath = 'lib/utils/storage_pref.dart';
 
 // 分片拼接：避免门禁自身在 test/ 下留下已删 key 的连续字面量（扫描 test/ 会自命中）。
-const _removedImageSaveKey = 'imageSave' 'Path';
+const _removedImageSaveKey =
+    'imageSave'
+    'Path';
 
 final _modelCtorPattern = RegExp(
   r'^\s*(?:const\s+)?[A-Z]\w*Model\(',
@@ -159,32 +161,35 @@ void main() {
   });
 
   group('S4 外观页搬迁边界', () {
-    test('style_settings.dart 存在、≤420 行、职责归组后 24 个模型构造 + _useSSDModel()', () {
-      final file = File(_styleSettingsPath);
-      expect(file.existsSync(), isTrue);
-      final src = file.readAsStringSync();
-      final lineCount = countSourceLines(src);
-      expect(
-        lineCount,
-        greaterThan(200),
-        reason: '夹具自检：必须读到真实非空条目表',
-      );
-      expect(
-        lineCount,
-        lessThanOrEqualTo(420),
-        reason: 'S4 目标 ≤420 行，当前 $lineCount 行',
-      );
-      expect(
-        countModelConstructors(src),
-        24,
-        reason: '外观组条目经 M1-M4 合并 + 10 项职责归组后为 24 个模型构造',
-      );
-      expect(
-        RegExp(r'_useSSDModel\(\)').allMatches(src).length,
-        greaterThanOrEqualTo(2),
-        reason: '_useSSDModel 定义与 Platform.isLinux 调用点均保留',
-      );
-    });
+    test(
+      'style_settings.dart 存在、≤420 行、职责归组并恢复深色开关后 25 个模型构造 + _useSSDModel()',
+      () {
+        final file = File(_styleSettingsPath);
+        expect(file.existsSync(), isTrue);
+        final src = file.readAsStringSync();
+        final lineCount = countSourceLines(src);
+        expect(
+          lineCount,
+          greaterThan(200),
+          reason: '夹具自检：必须读到真实非空条目表',
+        );
+        expect(
+          lineCount,
+          lessThanOrEqualTo(420),
+          reason: 'S4 目标 ≤420 行，当前 $lineCount 行',
+        );
+        expect(
+          countModelConstructors(src),
+          25,
+          reason: '外观组条目经 M1-M4 合并 + 10 项职责归组 + 恢复 darkVideoPage 后为 25 个模型构造',
+        );
+        expect(
+          RegExp(r'_useSSDModel\(\)').allMatches(src).length,
+          greaterThanOrEqualTo(2),
+          reason: '_useSSDModel 定义与 Platform.isLinux 调用点均保留',
+        );
+      },
+    );
 
     test('style_dialogs.dart 存在且提供 showBarHideDialog', () {
       final file = File(_styleDialogsPath);
@@ -324,7 +329,11 @@ void main() {
       // key 归位：play 模型 / extra 模型 / extra_dialogs。
       expect(containsSettingKeyRef(playSrc, 'removeSafeArea'), isTrue);
       expect(containsSettingKeyRef(styleSrc, 'removeSafeArea'), isFalse);
-      for (final key in ['showMemberShop', 'showRefreshFAB', 'mainTabBarView']) {
+      for (final key in [
+        'showMemberShop',
+        'showRefreshFAB',
+        'mainTabBarView',
+      ]) {
         expect(
           containsSettingKeyRef(extraSrc, key),
           isTrue,
@@ -348,7 +357,12 @@ void main() {
           reason: '$key 不得留在 style_settings.dart',
         );
       }
-      for (final key in ['memberTab', 'mineTabs', 'msgBadgeMode', 'msgUnReadTypeV2']) {
+      for (final key in [
+        'memberTab',
+        'mineTabs',
+        'msgBadgeMode',
+        'msgUnReadTypeV2',
+      ]) {
         expect(
           containsSettingKeyRef(extraDialogsSrc, key),
           isTrue,
@@ -438,7 +452,7 @@ void main() {
       expect(
         _settingKeyRefPattern.allMatches(src).length,
         greaterThanOrEqualTo(8),
-        reason: '夹具自检：真读到 key 引用，避免空集假绿（24 项中 10 项直接带 setKey）',
+        reason: '夹具自检：真读到 key 引用，避免空集假绿（25 项中 10 项直接带 setKey）',
       );
       for (final key in dynKeys) {
         expect(
@@ -494,14 +508,14 @@ void main() {
       expect(filesContainingToken(clean.path, _removedImageSaveKey), isEmpty);
     });
 
-    test('条目数：24 个构造通过，23/25/空夹具必红', () {
+    test('条目数：25 个构造通过，24/26/空夹具必红', () {
       String fixture(int n) => List.generate(
         n,
         (i) => '  SwitchModel(title: "$i"),',
       ).join('\n');
-      expect(countModelConstructors(fixture(24)), 24);
-      expect(countModelConstructors(fixture(23)), isNot(24));
-      expect(countModelConstructors(fixture(25)), isNot(24));
+      expect(countModelConstructors(fixture(25)), 25);
+      expect(countModelConstructors(fixture(24)), isNot(25));
+      expect(countModelConstructors(fixture(26)), isNot(25));
       expect(countModelConstructors(''), 0);
     });
 
@@ -528,7 +542,9 @@ void main() {
         isTrue,
       );
       expect(
-        _orderedCheckboxWithOnChanged.hasMatch('OrderedCheckbox(value: value);'),
+        _orderedCheckboxWithOnChanged.hasMatch(
+          'OrderedCheckbox(value: value);',
+        ),
         isFalse,
       );
     });
@@ -552,7 +568,10 @@ void main() {
 
     test('dyn key 判定：坏夹具含 dynamicBadgeMode 必红', () {
       expect(
-        containsSettingKeyRef('setKey: SettingBoxKey.hideTopBar,', 'dynamicBadgeMode'),
+        containsSettingKeyRef(
+          'setKey: SettingBoxKey.hideTopBar,',
+          'dynamicBadgeMode',
+        ),
         isFalse,
       );
       expect(
@@ -563,7 +582,10 @@ void main() {
         isTrue,
       );
       expect(
-        containsSettingKeyRef('SettingBoxKey.dynamicBadgeModeExtra', 'dynamicBadgeMode'),
+        containsSettingKeyRef(
+          'SettingBoxKey.dynamicBadgeModeExtra',
+          'dynamicBadgeMode',
+        ),
         isFalse,
         reason: '词边界不得把动态标记的派生 key 误判为同一 key',
       );

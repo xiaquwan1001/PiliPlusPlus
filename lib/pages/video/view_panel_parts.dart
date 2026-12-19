@@ -398,7 +398,9 @@ extension _VideoDetailPageVStatePanelParts on _VideoDetailPageVState {
       );
       PageUtils.showVideoBottomSheet(
         context,
-        child: child,
+        child: videoDetailController.plPlayerController.darkVideoPage
+            ? Theme(data: theme, child: child)
+            : child,
       );
     } else {
       videoDetailController.childKey.currentState?.showBottomSheet(

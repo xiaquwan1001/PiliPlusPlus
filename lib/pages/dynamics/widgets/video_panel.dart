@@ -4,7 +4,6 @@ import 'package:piliplusplus/common/widgets/badge.dart';
 import 'package:piliplusplus/common/widgets/image/network_img_layer.dart';
 import 'package:piliplusplus/common/widgets/svg/play_icon.dart';
 import 'package:piliplusplus/models/common/badge_type.dart';
-import 'package:piliplusplus/common/style/app_metrics.dart';
 import 'package:piliplusplus/models/dynamics/result.dart';
 import 'package:piliplusplus/utils/num_utils.dart';
 import 'package:material_ui/material_ui.dart';
@@ -36,15 +35,14 @@ Widget videoSeasonWidget(
 
   EdgeInsets padding;
   if (floor == 1) {
-    // Batch11 M1：间距读 token（紧凑档 8 / 普通档 12）。
-    padding = EdgeInsets.symmetric(horizontal: AppMetrics.spaceM(context));
+    padding = const EdgeInsets.symmetric(horizontal: 12);
   } else {
     padding = EdgeInsets.zero;
   }
   return Padding(
     padding: padding,
     child: Column(
-      spacing: AppMetrics.spaceS(context),
+      spacing: 6,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (video.cover case final cover?)
@@ -62,8 +60,8 @@ Widget videoSeasonWidget(
               if (video.badge?.text case final badge?)
                 PBadge(
                   text: badge,
-                  top: AppMetrics.spaceS(context),
-                  right: AppMetrics.spaceS(context),
+                  top: 8.0,
+                  right: 10.0,
                   bottom: null,
                   left: null,
                   type: switch (badge) {
@@ -78,12 +76,7 @@ Widget videoSeasonWidget(
                 child: Container(
                   height: 70,
                   alignment: Alignment.bottomLeft,
-                  padding: EdgeInsets.fromLTRB(
-                    AppMetrics.spaceS(context),
-                    0,
-                    AppMetrics.spaceS(context),
-                    AppMetrics.spaceS(context),
-                  ),
+                  padding: const EdgeInsets.fromLTRB(10, 0, 8, 8),
                   decoration: const BoxDecoration(
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
@@ -111,7 +104,7 @@ Widget videoSeasonWidget(
                             ),
                             child: Text(' $durationText '),
                           ),
-                          SizedBox(width: AppMetrics.spaceS(context)),
+                          const SizedBox(width: 6),
                         ],
                         if (video.stat case final stat?)
                           // 瀑布流 2 列时 tile≈240 → 数字区只剩一半宽：给它整个
@@ -125,7 +118,7 @@ Widget videoSeasonWidget(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Text('${NumUtils.numFormat(stat.play)}播放'),
-                                  SizedBox(width: AppMetrics.spaceS(context)),
+                                  const SizedBox(width: 6),
                                   Text('${NumUtils.numFormat(stat.danmu)}弹幕'),
                                 ],
                               ),

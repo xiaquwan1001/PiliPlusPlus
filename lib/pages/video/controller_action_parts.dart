@@ -49,7 +49,9 @@ extension VideoDetailControllerActionParts on VideoDetailController {
       if (plPlayerController.isFullScreen.value || showVideoSheet) {
         PageUtils.showVideoBottomSheet(
           context,
-          child: panel(),
+          child: plPlayerController.darkVideoPage
+              ? Theme(data: ThemeUtils.darkTheme, child: panel())
+              : panel(),
         );
       } else {
         childKey.currentState?.showBottomSheet(
@@ -89,6 +91,9 @@ extension VideoDetailControllerActionParts on VideoDetailController {
             dmConfig: dmConfig,
             onSaveDmConfig: (dmConfig) => this.dmConfig = dmConfig,
           );
+          if (plPlayerController.darkVideoPage) {
+            return Theme(data: ThemeUtils.darkTheme, child: child);
+          }
           return child;
         },
       ),
@@ -119,7 +124,9 @@ extension VideoDetailControllerActionParts on VideoDetailController {
       );
       PageUtils.showVideoBottomSheet(
         context,
-        child: child,
+        child: plPlayerController.darkVideoPage
+            ? Theme(data: ThemeUtils.darkTheme, child: child)
+            : child,
       );
     } else {
       childKey.currentState?.showBottomSheet(
@@ -147,7 +154,9 @@ extension VideoDetailControllerActionParts on VideoDetailController {
       );
       PageUtils.showVideoBottomSheet(
         context,
-        child: child,
+        child: plPlayerController.darkVideoPage
+            ? Theme(data: ThemeUtils.darkTheme, child: child)
+            : child,
       );
     } else {
       childKey.currentState?.showBottomSheet(
