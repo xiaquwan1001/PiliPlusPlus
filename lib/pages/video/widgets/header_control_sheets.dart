@@ -323,12 +323,13 @@ extension HeaderControlSheetsExt on HeaderControlState {
                       }
                     },
                   ),
-                if (PlatformUtils.isDesktop)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Row(
-                      spacing: 8,
-                      children: [
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Row(
+                    spacing: 10,
+                    children: [
+                      if (PlatformUtils.isDesktop) ...[
                         ActionIconItem(
                           tooltip: '向左旋转',
                           onTap: () => videoDetailCtr.rotate = videoDetailCtr
@@ -342,91 +343,68 @@ extension HeaderControlSheetsExt on HeaderControlState {
                           iconData: Icons.rotate_right,
                         ),
                       ],
-                    ),
-                  ),
-                Obx(
-                  () => SwitchListTile(
-                    dense: true,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-                    secondary: const Icon(Icons.flip, size: 20),
-                    title: const Text(
-                      '左右翻转',
-                      style: HeaderControlState.titleStyle,
-                    ),
-                    value: plPlayerController.flipX.value,
-                    onChanged: (_) => plPlayerController.flipX.toggle(),
+                      Obx(
+                        () => ActionRowLineItem(
+                          text: " 左右翻转 ",
+                          iconData: Icons.flip,
+                          onTap: plPlayerController.flipX.toggle,
+                          selectStatus: plPlayerController.flipX.value,
+                        ),
+                      ),
+                      Obx(
+                        () => ActionRowLineItem(
+                          text: " 上下翻转 ",
+                          iconData: CustomIcons.flip_rotate_90,
+                          onTap: plPlayerController.flipY.toggle,
+                          selectStatus: plPlayerController.flipY.value,
+                        ),
+                      ),
+                      if ((isFileSource &&
+                              !(plPlayerController.dataSource as FileSource)
+                                  .isMp4) ||
+                          (!isFileSource &&
+                              videoDetailCtr.audioUrl?.isNotEmpty == true))
+                        Obx(
+                          () {
+                            final onlyPlayAudio =
+                                plPlayerController.onlyPlayAudio.value;
+                            return ActionRowLineItem(
+                              iconData: Icons.headphones,
+                              onTap: () {
+                                plPlayerController.onlyPlayAudio.value =
+                                    !onlyPlayAudio;
+                                final player =
+                                    plPlayerController.videoPlayerController!;
+                                if (onlyPlayAudio &&
+                                    player.state.tracks.video.length <= 2) {
+                                  videoDetailCtr.playerInit();
+                                } else {
+                                  player.setProperty(
+                                    'file-local-options/vid',
+                                    onlyPlayAudio ? 'auto' : 'no',
+                                  );
+                                }
+                              },
+                              text: " 听视频 ",
+                              selectStatus: onlyPlayAudio,
+                            );
+                          },
+                        ),
+                      if (PlatformUtils.isMobile)
+                        Obx(
+                          () => ActionRowLineItem(
+                            iconData: Icons.play_circle_outline,
+                            onTap:
+                                plPlayerController.setContinuePlayInBackground,
+                            text: " 后台播放 ",
+                            selectStatus: plPlayerController
+                                .continuePlayInBackground
+                                .value,
+                          ),
+                        ),
+                    ],
                   ),
                 ),
-                Obx(
-                  () => SwitchListTile(
-                    dense: true,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-                    secondary: const Icon(
-                      CustomIcons.flip_rotate_90,
-                      size: 20,
-                    ),
-                    title: const Text(
-                      '上下翻转',
-                      style: HeaderControlState.titleStyle,
-                    ),
-                    value: plPlayerController.flipY.value,
-                    onChanged: (_) => plPlayerController.flipY.toggle(),
-                  ),
-                ),
-                if ((isFileSource &&
-                        !(plPlayerController.dataSource as FileSource).isMp4) ||
-                    (!isFileSource &&
-                        videoDetailCtr.audioUrl?.isNotEmpty == true))
-                  Obx(() {
-                    final onlyPlayAudio =
-                        plPlayerController.onlyPlayAudio.value;
-                    return SwitchListTile(
-                      dense: true,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                      ),
-                      secondary: const Icon(Icons.headphones, size: 20),
-                      title: const Text(
-                        '听视频',
-                        style: HeaderControlState.titleStyle,
-                      ),
-                      value: onlyPlayAudio,
-                      onChanged: (_) {
-                        plPlayerController.onlyPlayAudio.value = !onlyPlayAudio;
-                        final player =
-                            plPlayerController.videoPlayerController!;
-                        if (onlyPlayAudio &&
-                            player.state.tracks.video.length <= 2) {
-                          videoDetailCtr.playerInit();
-                        } else {
-                          player.setProperty(
-                            'file-local-options/vid',
-                            onlyPlayAudio ? 'auto' : 'no',
-                          );
-                        }
-                      },
-                    );
-                  }),
-                if (PlatformUtils.isMobile)
-                  Obx(
-                    () => SwitchListTile(
-                      dense: true,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                      ),
-                      secondary: const Icon(
-                        Icons.play_circle_outline,
-                        size: 20,
-                      ),
-                      title: const Text(
-                        '后台播放',
-                        style: HeaderControlState.titleStyle,
-                      ),
-                      value: plPlayerController.continuePlayInBackground.value,
-                      onChanged: (_) =>
-                          plPlayerController.setContinuePlayInBackground(),
-                    ),
-                  ),
                 if (!isFileSource) ...[
                   ListTile(
                     dense: true,

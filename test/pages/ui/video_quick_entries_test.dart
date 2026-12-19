@@ -167,11 +167,17 @@ void main() {
       expect(quickPlaySrc, contains('SettingBoxKey.enableOnlineTotal'));
       expect(quickPlaySrc, contains('SettingBoxKey.showVideoReply'));
       expect(quickPlaySrc, contains('SettingBoxKey.showBangumiReply'));
-      // 阴性对照：面板不引入横向滚动。
-      expect(
-        RegExp(r'scrollDirection:\s*(Axis\.)?horizontal').hasMatch(sheetsSrc),
-        isFalse,
+      // R-08 回退：翻转/听视频/后台播放恢复为上游横向滚动 ActionRowLineItem 行。
+      final actionRowWindow = windowAround(
+        sheetsSrc,
+        'scrollDirection: Axis.horizontal',
+        before: 2,
+        after: 80,
       );
+      expect(actionRowWindow, contains('ActionRowLineItem('));
+      expect(actionRowWindow, contains('左右翻转'));
+      expect(actionRowWindow, contains('后台播放'));
+      expect(RegExp(r'SwitchListTile\(').hasMatch(sheetsSrc), isFalse);
     });
 
     test('A-1 字幕字体粗细行有 Flexible 保护', () {

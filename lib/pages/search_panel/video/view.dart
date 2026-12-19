@@ -62,24 +62,27 @@ mixin SearchVideoPanelMixin<S extends SearchVideoPanel>
         child: Row(
           children: [
             Expanded(
-              child: Wrap(
-                children: [
-                  for (final e in ArchiveFilterType.values)
-                    Obx(
-                      () => SearchText(
-                        fontSize: 13,
-                        text: e.desc,
-                        bgColor: Colors.transparent,
-                        textColor: controller.selectedType.value == e
-                            ? colorScheme.primary
-                            : colorScheme.outline,
-                        onTap: (_) => controller
-                          ..order = e == .totalrank ? '' : e.name
-                          ..selectedType.value = e
-                          ..onSortSearch(getBack: false),
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Wrap(
+                  children: [
+                    for (final e in ArchiveFilterType.values)
+                      Obx(
+                        () => SearchText(
+                          fontSize: 13,
+                          text: e.desc,
+                          bgColor: Colors.transparent,
+                          textColor: controller.selectedType.value == e
+                              ? colorScheme.primary
+                              : colorScheme.outline,
+                          onTap: (_) => controller
+                            ..order = e == .totalrank ? '' : e.name
+                            ..selectedType.value = e
+                            ..onSortSearch(getBack: false),
+                        ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
             const VerticalDivider(indent: 7, endIndent: 8),

@@ -6,14 +6,13 @@ import 'package:flutter_test/flutter_test.dart';
 ///
 /// 背景：弹幕设置 sheet / 音频页 / 全屏 SuperChat 设置 / 番剧点评 / 动态发布页里
 /// 多条 `Row` 的非弹性子项拿到无界主约束，长文案或大字号会 RIGHT OVERFLOW；
-/// 搜索视频页的排序条是 `SingleChildScrollView(horizontal)`，与「面板一律纵向
-/// 流程」方向冲突。本测试断言这些位置现在有 `Flexible`/`Expanded` + ellipsis
-/// 保护，排序条不再横向滚动。
+/// 搜索视频页的排序条按上游布局为 `SingleChildScrollView(horizontal)` 包裹
+/// `Wrap`（R-09 恢复）。本测试断言其余位置有 `Flexible`/`Expanded` + ellipsis
+/// 保护，排序条保留上游横向滚动结构。
 ///
 /// 阴性对照（见最后一组）：
 /// - 把某一处 `Flexible`/`Expanded` 去掉、退回未包裹的 `Row` 片段 ⇒ 对应断言变红；
-/// - 把 `SingleChildScrollView(scrollDirection: Axis.horizontal)` 加回
-///   `search_panel/video/view.dart` ⇒ 横向滚动断言变红。
+/// - 去掉 `search_panel/video/view.dart` 的横向滚动 ⇒ 横向滚动断言变红。
 void main() {
   String read(String path) => File(path).readAsStringSync();
 
@@ -180,26 +179,27 @@ void main() {
     });
   });
 
-  group('A-7 搜索视频页排序条去横向滚动改 Wrap', () {
+  group('A-7 搜索视频页排序条保留上游横向滚动 + Wrap', () {
     const file = 'lib/pages/search_panel/video/view.dart';
     final src = read(file);
     final horizontalScroll = RegExp(
       r'scrollDirection:\s*(Axis\.)?horizontal',
     );
 
-    test('文件内不再有横向滚动', () {
-      expect(horizontalScroll.hasMatch(src), isFalse);
-      expect(src.contains('SingleChildScrollView'), isFalse);
-    });
-
-    test('排序 chip 仍由 Wrap 承载且筛选入口保留', () {
+    test('排序条为 SingleChildScrollView(horizontal) 包裹 Wrap', () {
       final window = windowAround(
         src,
         'ArchiveFilterType.values',
-        before: 6,
+        before: 8,
         after: 30,
       );
+      expect(window.contains('SingleChildScrollView('), isTrue);
+      expect(horizontalScroll.hasMatch(window), isTrue);
       expect(window.contains('Wrap('), isTrue);
+    });
+
+    test('排序 chip 与筛选入口保留', () {
+      expect(src.contains('SearchText('), isTrue);
       expect(src.contains('筛选'), isTrue);
       expect(src.contains('onShowFilterDialog'), isTrue);
     });
@@ -278,7 +278,7 @@ Row(
       expect(flexColumnRe.hasMatch(legacyAuthorRow), isFalse);
     });
 
-    test('旧的横向滚动排序条会被横向滚动检测器命中', () {
+    test('横向滚动排序条会被横向滚动检测器命中', () {
       const legacySortHeader = '''
 Expanded(
   child: SingleChildScrollView(
