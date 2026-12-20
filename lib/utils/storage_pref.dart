@@ -589,6 +589,9 @@ abstract final class Pref {
   static bool get isPureBlackTheme =>
       _setting.get(SettingBoxKey.isPureBlackTheme, defaultValue: false);
 
+  static bool get pureBlackSeedDerived =>
+      _setting.get(SettingBoxKey.pureBlackSeedDerived, defaultValue: false);
+
   static bool get antiGoodsDyn =>
       _setting.get(SettingBoxKey.antiGoodsDyn, defaultValue: false);
 

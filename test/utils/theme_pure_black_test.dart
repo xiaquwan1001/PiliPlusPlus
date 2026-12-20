@@ -23,15 +23,17 @@ import 'package:material_ui/material_ui.dart'
         Theme,
         ThemeMode;
 
-/// 纯黑主题（OLED）的上游构造契约（`darkenTheme` 派生口径）。
+/// 纯黑主题（OLED）契约：修复保留 + 派生增强作为可选开关。
 ///
 /// 语义：纯黑 = 深色外观的子选项，全局生效；亮色外观永远不受它影响。
 /// 断言：
 /// 1. `darkTheme.colorScheme.surface` 只在「纯黑开」时是 `#000`；
 /// 2. 纯黑开/关不改变 `lightTheme`；
-/// 3. `darkenTheme` 的 token 取值与上游一致（容器压暗比例、dialog/card 颜色）；
-/// 4. `getThemeData` 只有 `isDark: true` 才派生纯黑（上游入参口径）；
-/// 5. 纯黑开关只在深色/强制深色播放页下重建主题；
+/// 3. 默认（增强关）走上游 `darkenTheme` 口径；
+/// 4. 可选开关 `Pref.pureBlackSeedDerived` 开启后走 `pureBlackFrom`：
+///    容器/outline/divider 按当前 seed 派生并补齐 M3 token；
+/// 5. 修复保留：`getThemeData` 亮暗由 `colorScheme.brightness` 决定，
+///    纯黑开关任何外观下无条件重建主题；
 /// 6. 动态 palette 刷新入口与回前台接线保持可用。
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -58,9 +60,14 @@ void main() {
     await setting.clear();
   });
 
-  void buildThemes({required bool pureBlack, int customColor = 0}) {
+  void buildThemes({
+    required bool pureBlack,
+    bool seedDerived = false,
+    int customColor = 0,
+  }) {
     setting
       ..put(SettingBoxKey.isPureBlackTheme, pureBlack)
+      ..put(SettingBoxKey.pureBlackSeedDerived, seedDerived)
       ..put(SettingBoxKey.dynamicColor, false)
       ..put(SettingBoxKey.customColor, customColor);
     MyApp.getAllTheme();
@@ -206,26 +213,112 @@ void main() {
       expect(ThemeUtils.darkTheme.colorScheme.surface, isNot(Colors.black));
       expect(ThemeUtils.darkTheme.scaffoldBackgroundColor, isNot(Colors.black));
     });
+  });
 
-    test('pureBlackFrom 兼容入口与 darkenTheme 等价', () {
+  group('可选开关：纯黑主题跟随主题色（pureBlackFrom）', () {
+    test('关闭时走上游 darkenTheme，开启后补齐 M3 token 且随 seed 变化', () {
       final base = ThemeUtils.getThemeData(
         colorScheme: const Color(0xFFFB7299)
             .asColorSchemeSeed(.material, .dark),
         isDynamic: false,
       );
+      final upstream = ThemeUtils.darkenTheme(base);
+      final enhanced = ThemeUtils.pureBlackFrom(base);
+      expect(upstream.colorScheme.surface, Colors.black);
       expect(
-        ThemeUtils.pureBlackFrom(base).colorScheme.surface,
-        ThemeUtils.darkenTheme(base).colorScheme.surface,
+        enhanced.colorScheme.surfaceContainerLow,
+        isNot(upstream.colorScheme.surfaceContainerLow),
+      );
+
+      buildThemes(pureBlack: false);
+      final plainLow = ThemeUtils.darkTheme.colorScheme.surfaceContainerLow;
+      buildThemes(pureBlack: true);
+      expect(ThemeUtils.darkTheme.colorScheme.surface, Colors.black);
+      expect(
+        ThemeUtils.darkTheme.colorScheme.surfaceContainerLow,
+        plainLow,
+      );
+
+      buildThemes(pureBlack: true, seedDerived: true);
+      final scheme = ThemeUtils.darkTheme.colorScheme;
+      expect(scheme.surface, Colors.black);
+      expect(scheme.surfaceContainerLow, isNot(plainLow));
+      expect(scheme.surfaceDim, Colors.black);
+      expect(
+        scheme.surfaceContainerLow,
+        isNot(scheme.surfaceContainerHighest),
+        reason: '增强派生必须区分容器层级',
+      );
+      expect(scheme.surfaceContainerLowest, isNot(scheme.surfaceContainer));
+      expect(scheme.surfaceBright, isNot(scheme.surfaceContainerHighest));
+    });
+
+    test('不同 seed 产出不同的容器色与分割线色', () {
+      buildThemes(pureBlack: true, seedDerived: true, customColor: 0);
+      final green = ThemeUtils.darkTheme;
+      buildThemes(pureBlack: true, seedDerived: true, customColor: 12);
+      final blue = ThemeUtils.darkTheme;
+
+      expect(green.colorScheme.surface, Colors.black);
+      expect(blue.colorScheme.surface, Colors.black);
+      expect(
+        green.colorScheme.surfaceContainer,
+        isNot(blue.colorScheme.surfaceContainer),
+        reason: '容器色必须从当前 seed 派生',
+      );
+      expect(
+        green.colorScheme.outlineVariant,
+        isNot(blue.colorScheme.outlineVariant),
+      );
+    });
+
+    test('dividerColor 跟随派生 outlineVariant，且与 base 不同', () {
+      buildThemes(pureBlack: false);
+      final base = ThemeUtils.darkTheme;
+      buildThemes(pureBlack: true, seedDerived: true);
+      final pure = ThemeUtils.darkTheme;
+
+      expect(
+        pure.dividerColor,
+        isNot(base.dividerColor),
+        reason: 'dividerColor 必须真的重算，而不是沿用 copyWith 前的种子值',
+      );
+      expect(pure.dividerColor, pure.colorScheme.outlineVariant);
+      expect(
+        pure.dividerColor,
+        isNot(Colors.black),
+        reason: '分割线不能和 surface 一起压成不可见的 #000',
+      );
+    });
+
+    test('增强开关关闭时保持上游 darkenTheme 的 surfaceContainerLow', () {
+      buildThemes(pureBlack: false);
+      final plainLow = ThemeUtils.darkTheme.colorScheme.surfaceContainerLow;
+      buildThemes(pureBlack: true, seedDerived: false);
+      expect(ThemeUtils.darkTheme.colorScheme.surfaceContainerLow, plainLow);
+      buildThemes(pureBlack: true, seedDerived: true);
+      expect(
+        ThemeUtils.darkTheme.colorScheme.surfaceContainerLow,
+        isNot(plainLow),
+      );
+    });
+
+    test('pureBlackFrom 兼容入口保留且 surface 恒为黑', () {
+      final base = ThemeUtils.getThemeData(
+        colorScheme: const Color(0xFFFB7299)
+            .asColorSchemeSeed(.material, .dark),
+        isDynamic: false,
       );
       expect(ThemeUtils.pureBlackFrom(base).colorScheme.surface, Colors.black);
+      expect(
+        ThemeUtils.pureBlackFrom(base).dividerColor,
+        ThemeUtils.pureBlackFrom(base).colorScheme.outlineVariant,
+      );
     });
   });
 
-  test('getThemeData 只有 isDark: true 才派生纯黑（上游入参口径）', () {
-    buildThemes(pureBlack: false);
-    final darkScheme = ThemeUtils.darkTheme.colorScheme;
-    buildThemes(pureBlack: true);
-
+  test('修复：getThemeData 的亮暗由 colorScheme.brightness 决定', () {
+    buildThemes(pureBlack: true, seedDerived: true);
     final lightDerived = ThemeUtils.getThemeData(
       colorScheme: ThemeUtils.lightTheme.colorScheme,
       isDynamic: false,
@@ -233,22 +326,16 @@ void main() {
     expect(lightDerived.brightness, Brightness.light);
     expect(lightDerived.colorScheme.surface, isNot(Colors.black));
 
-    final darkWithoutFlag = ThemeUtils.getThemeData(
-      colorScheme: darkScheme,
+    final darkDerived = ThemeUtils.getThemeData(
+      colorScheme: ThemeUtils.darkTheme.colorScheme,
       isDynamic: false,
     );
-    expect(darkWithoutFlag.brightness, Brightness.dark);
-    expect(darkWithoutFlag.colorScheme.surface, isNot(Colors.black));
-
-    final darkWithFlag = ThemeUtils.getThemeData(
-      colorScheme: darkScheme,
-      isDynamic: false,
-      isDark: true,
-    );
-    expect(darkWithFlag.colorScheme.surface, Colors.black);
+    expect(darkDerived.brightness, Brightness.dark);
+    expect(darkDerived.colorScheme.brightness, Brightness.dark);
+    expect(darkDerived.colorScheme.surface, Colors.black);
   });
 
-  test('纯黑开关只在深色或强制深色播放页下重建主题（上游语义）', () {
+  test('修复：纯黑开关在任何外观下都无条件重建主题（E3 回归）', () {
     final src = File(
       'lib/pages/setting/models/style_settings.dart',
     ).readAsStringSync();
@@ -258,12 +345,24 @@ void main() {
     expect(end, greaterThan(start), reason: '找不到纯黑开关项的收尾，切片锚点失效');
     final block = src.substring(start, end);
 
+    final onChangedAt = block.indexOf('onChanged: (value) {');
+    final rebuildAt = block.indexOf('Get.updateMyAppTheme()');
+    expect(onChangedAt, isNonNegative, reason: '纯黑开关缺少 onChanged');
+    expect(rebuildAt, isNonNegative, reason: '纯黑开关必须重建主题');
+
+    String stripComments(String s) => s.replaceAll(RegExp(r'\s*//[^\n]*'), '');
+    final beforeRebuild = stripComments(
+      block.substring(onChangedAt + 'onChanged: (value) {'.length, rebuildAt),
+    ).trim();
     expect(
-      RegExp(
-        r'if\s*\(ThemeUtils\.isDarkMode\s*\|\|\s*Pref\.darkVideoPage\)\s*\{\s*Get\.updateMyAppTheme\(\);\s*\}',
-      ).hasMatch(block),
+      beforeRebuild,
+      isEmpty,
+      reason: '重建必须是 onChanged 的第一句（不得加条件/三元，亮色下也要重建）',
+    );
+    expect(
+      block.contains("SmartDialog.showToast('纯黑主题仅在深色外观下生效')"),
       isTrue,
-      reason: '纯黑开关沿用上游条件：深色外观或视频页强制深色时才重建主题',
+      reason: '亮色下需要提示「仅在深色外观下生效」',
     );
   });
 
@@ -361,7 +460,6 @@ void main() {
     final pureBlack = ThemeUtils.getThemeData(
       colorScheme: dynamicDark,
       isDynamic: true,
-      isDark: true,
     );
 
     expect(pureBlack.colorScheme.surface, Colors.black);

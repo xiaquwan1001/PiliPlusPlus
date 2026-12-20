@@ -162,7 +162,7 @@ void main() {
 
   group('S4 外观页搬迁边界', () {
     test(
-      'style_settings.dart 存在、≤420 行、职责归组并恢复深色开关后 25 个模型构造 + _useSSDModel()',
+      'style_settings.dart 存在、≤420 行、职责归组并加回纯黑派生开关后 26 个模型构造 + _useSSDModel()',
       () {
         final file = File(_styleSettingsPath);
         expect(file.existsSync(), isTrue);
@@ -180,8 +180,8 @@ void main() {
         );
         expect(
           countModelConstructors(src),
-          25,
-          reason: '外观组条目经 M1-M4 合并 + 10 项职责归组 + 恢复 darkVideoPage 后为 25 个模型构造',
+          26,
+          reason: '外观组条目经 M1-M4 合并 + 10 项职责归组 + 恢复 darkVideoPage + 纯黑派生开关后为 26 个模型构造',
         );
         expect(
           RegExp(r'_useSSDModel\(\)').allMatches(src).length,
@@ -452,7 +452,7 @@ void main() {
       expect(
         _settingKeyRefPattern.allMatches(src).length,
         greaterThanOrEqualTo(8),
-        reason: '夹具自检：真读到 key 引用，避免空集假绿（25 项中 10 项直接带 setKey）',
+        reason: '夹具自检：真读到 key 引用，避免空集假绿（26 项中 11 项直接带 setKey）',
       );
       for (final key in dynKeys) {
         expect(
@@ -508,14 +508,14 @@ void main() {
       expect(filesContainingToken(clean.path, _removedImageSaveKey), isEmpty);
     });
 
-    test('条目数：25 个构造通过，24/26/空夹具必红', () {
+    test('条目数：26 个构造通过，25/27/空夹具必红', () {
       String fixture(int n) => List.generate(
         n,
         (i) => '  SwitchModel(title: "$i"),',
       ).join('\n');
-      expect(countModelConstructors(fixture(25)), 25);
-      expect(countModelConstructors(fixture(24)), isNot(25));
-      expect(countModelConstructors(fixture(26)), isNot(25));
+      expect(countModelConstructors(fixture(26)), 26);
+      expect(countModelConstructors(fixture(25)), isNot(26));
+      expect(countModelConstructors(fixture(27)), isNot(26));
       expect(countModelConstructors(''), 0);
     });
 

@@ -30,8 +30,9 @@ abstract final class ThemeUtils {
   static ThemeData getThemeData({
     required ColorScheme colorScheme,
     required bool isDynamic,
-    bool isDark = false,
   }) {
+    // 亮/暗只看 colorScheme 自身，不再信调用方传参（防把亮色主题当暗色派生）。
+    final isDark = colorScheme.brightness == .dark;
     final fontWeight = Pref.appFontWeight;
     // 3.49 起官方 arm64 Linux 引擎链了 libfontconfig（flutter#180235），
     // 系统 CJK 字体回退可用，不再需要随包字体兜底。
@@ -168,9 +169,78 @@ abstract final class ThemeUtils {
       ),
     );
     if (isDark && Pref.isPureBlackTheme) {
-      return darkenTheme(theme);
+      return Pref.pureBlackSeedDerived
+          ? pureBlackFrom(theme)
+          : darkenTheme(theme);
     }
     return theme;
+  }
+
+  /// 纯黑主题可选增强：容器/分割线按当前 seed 派生并补齐上游 `darkenTheme`
+  /// 未覆盖的 M3 token（surfaceContainerLow/Lowest、surfaceDim/Bright、
+  /// outline*、onSurfaceVariant）。默认关闭，走上游 [darkenTheme]。
+  ///
+  /// `dividerColor` 必须显式给：`ThemeData` 在构造时把它固化成
+  /// `colorScheme.outline`（M3 分支），`copyWith(colorScheme:)` 不会重算，
+  /// 不补就会停在纯黑派生前的 seed outline（比容器系亮一档）。
+  static ThemeData pureBlackFrom(ThemeData base) {
+    final colorScheme = base.colorScheme;
+    final outlineVariant = colorScheme.outlineVariant.darken(0.3);
+    final containerLowest = colorScheme.surfaceContainerLowest.darken(0.8);
+    final containerLow = colorScheme.surfaceContainerLow.darken(0.7);
+    final container = colorScheme.surfaceContainer.darken(0.6);
+    final containerHigh = colorScheme.surfaceContainerHigh.darken(0.5);
+    final containerHighest = colorScheme.surfaceContainerHighest.darken(0.4);
+    return base.copyWith(
+      canvasColor: Colors.black,
+      scaffoldBackgroundColor: Colors.black,
+      dividerColor: outlineVariant,
+      appBarTheme: base.appBarTheme.copyWith(
+        backgroundColor: Colors.black,
+      ),
+      cardTheme: base.cardTheme.copyWith(color: container),
+      dialogTheme: base.dialogTheme.copyWith(backgroundColor: container),
+      bottomSheetTheme: base.bottomSheetTheme.copyWith(
+        backgroundColor: container,
+      ),
+      bottomNavigationBarTheme: base.bottomNavigationBarTheme.copyWith(
+        backgroundColor: container,
+      ),
+      navigationBarTheme: base.navigationBarTheme.copyWith(
+        backgroundColor: container,
+      ),
+      navigationRailTheme: base.navigationRailTheme.copyWith(
+        backgroundColor: Colors.black,
+      ),
+      popupMenuTheme: base.popupMenuTheme.copyWith(color: container),
+      colorScheme: colorScheme.copyWith(
+        primary: colorScheme.primary.darken(0.1),
+        onPrimary: colorScheme.onPrimary.darken(0.1),
+        primaryContainer: colorScheme.primaryContainer.darken(0.1),
+        onPrimaryContainer: colorScheme.onPrimaryContainer.darken(0.1),
+        inversePrimary: colorScheme.inversePrimary.darken(0.1),
+        secondary: colorScheme.secondary.darken(0.05),
+        onSecondary: colorScheme.onSecondary.darken(0.05),
+        secondaryContainer: colorScheme.secondaryContainer.darken(0.05),
+        onSecondaryContainer: colorScheme.onSecondaryContainer.darken(0.05),
+        error: colorScheme.error.darken(0.05),
+        surface: Colors.black,
+        surfaceDim: Colors.black,
+        surfaceBright: colorScheme.surfaceBright.darken(0.3),
+        surfaceContainerLowest: containerLowest,
+        surfaceContainerLow: containerLow,
+        surfaceContainer: container,
+        surfaceContainerHigh: containerHigh,
+        surfaceContainerHighest: containerHighest,
+        onSurface: colorScheme.onSurface.darken(0.15),
+        onSurfaceVariant: colorScheme.onSurfaceVariant.darken(0.1),
+        outline: colorScheme.outline.darken(0.2),
+        outlineVariant: outlineVariant,
+        surfaceTint: colorScheme.surfaceTint.darken(),
+        inverseSurface: colorScheme.inverseSurface.darken(),
+        onInverseSurface: colorScheme.onInverseSurface.darken(),
+      ),
+    );
   }
 
   static ThemeData darkenTheme(ThemeData theme) {
@@ -223,7 +293,4 @@ abstract final class ThemeUtils {
       ),
     );
   }
-
-  /// 兼容旧名：纯黑派生走上游 [darkenTheme]（保留符号供既有调用/测试引用）。
-  static ThemeData pureBlackFrom(ThemeData base) => darkenTheme(base);
 }

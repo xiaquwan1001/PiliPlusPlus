@@ -468,7 +468,6 @@ class MyApp extends StatelessWidget {
         isDynamic: dynamicColor,
       ),
       ThemeUtils.darkTheme = ThemeUtils.getThemeData(
-        isDark: true,
         colorScheme: darkScheme,
         isDynamic: dynamicColor,
       ),

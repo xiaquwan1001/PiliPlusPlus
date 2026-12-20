@@ -16,6 +16,7 @@ import 'package:piliplusplus/utils/platform_utils.dart';
 import 'package:piliplusplus/utils/storage_key.dart';
 import 'package:piliplusplus/utils/storage_pref.dart';
 import 'package:piliplusplus/utils/theme_utils.dart';
+import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
@@ -211,9 +212,22 @@ List<SettingsModel> get styleSettings => [
     setKey: SettingBoxKey.isPureBlackTheme,
     defaultVal: false,
     onChanged: (value) {
-      if (ThemeUtils.isDarkMode || Pref.darkVideoPage) {
-        Get.updateMyAppTheme();
+      // 亮色下开关虽不改变当前界面，但也要重建：否则暗色主题缓存停在旧值，
+      // 之后切到暗色/系统入夜仍是旧主题（纯黑不生效或关不掉）。
+      Get.updateMyAppTheme();
+      if (!ThemeUtils.isDarkMode && !Pref.darkVideoPage) {
+        SmartDialog.showToast('纯黑主题仅在深色外观下生效');
       }
+    },
+  ),
+  SwitchModel(
+    leading: const Icon(Icons.palette_outlined),
+    title: '纯黑主题跟随主题色',
+    subtitle: '纯黑下容器与分割线按当前主题色派生层次（仅纯黑主题开启时生效）',
+    setKey: SettingBoxKey.pureBlackSeedDerived,
+    defaultVal: false,
+    onChanged: (value) {
+      Get.updateMyAppTheme();
     },
   ),
   NormalModel(

@@ -113,30 +113,6 @@ class _VideoReplyPanelState extends State<VideoReplyPanel>
                             ),
                           ),
                         ),
-                        TextButton.icon(
-                          style: Style.buttonStyle,
-                          onPressed: () async {
-                            await Pref.write(
-                              SettingBoxKey.defaultShowComment,
-                              !Pref.defaultShowComment,
-                            );
-                            if (mounted) setState(() {});
-                          },
-                          icon: Icon(
-                            Pref.defaultShowComment
-                                ? Icons.check_box
-                                : Icons.check_box_outline_blank,
-                            size: 16,
-                            color: colorScheme.secondary,
-                          ),
-                          label: Text(
-                            '默认展示评论区',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: colorScheme.secondary,
-                            ),
-                          ),
-                        ),
                         // 评论区关键词搜索：写 SettingBoxKey.enableWordRe，
                         // 当前评论列表 setState 重建后关键词链接即时生效。
                         IconButton(

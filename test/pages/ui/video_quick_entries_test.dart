@@ -17,7 +17,7 @@ import '../../utils/fake_box.dart';
 /// - `PlPlayerController` 不再启动期缓存 `showVideoReply`/`showBangumiReply`，
 ///   相关键纳入 `livePrefsSettingKeys`；`CommonIntroController.isShowOnlineTotal`
 ///   现读 Pref 并监听箱子；
-/// - 评论区头部给 `defaultShowComment` 就地开关；
+/// - 评论区头部不再放 `defaultShowComment` 就地开关（该设置只在设置页，上游功能）；
 /// - 字幕字体粗细行有 `Flexible` 且 sheet 不引入横向滚动。
 ///
 /// 阴性对照：
@@ -280,31 +280,6 @@ void main() {
       expect(viewSrc, contains('_ensureReplyController()'));
       expect(viewSrc, contains('_videoReplyControllerCache = controller;'));
       expect(viewSrc, contains('VideoReplyController(heroTag: heroTag)'));
-    });
-  });
-
-  group('源码级：defaultShowComment 评论区就地开关', () {
-    const replyViewFile = 'lib/pages/video/reply/view.dart';
-    final src = read(replyViewFile);
-
-    test('评论区头部有 Pref.write 开关控件', () {
-      expect(
-        src,
-        contains("import 'package:piliplusplus/utils/storage_key.dart';"),
-      );
-      expect(
-        src,
-        contains("import 'package:piliplusplus/utils/storage_pref.dart';"),
-      );
-      expect(src, contains('SettingBoxKey.defaultShowComment'));
-      expect(src, contains('Pref.write('));
-      expect(src, contains('默认展示评论区'));
-      expect(src, contains('!Pref.defaultShowComment'));
-      // 阴性对照：不改回不可点的纯文本标签。
-      expect(
-        RegExp(r"Text\(\s*'默认展示评论区'\s*\)").hasMatch(src),
-        isFalse,
-      );
     });
   });
 }
