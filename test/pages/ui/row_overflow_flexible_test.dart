@@ -2,14 +2,17 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-/// R-09（9bed608ed）回归门禁：搜索视频页排序条保留上游
-/// `SingleChildScrollView(horizontal)` 包裹 `Wrap` 布局。
+/// AUDIT-R3 §1.1（A-2/A-3/A-4/A-5/A-6/A-7/A-9/A-10）修复的源码门禁。
 ///
-/// 背景：f171822c3 曾把排序条去横滑改为纯 `Wrap`，R-09 已恢复上游横向滚动。
-/// 该提交其余面板 Row 溢出修复（`Flexible`/`Expanded`）随 2026-12-17 完整
-/// 回退一并撤销，本文件只保留排序条回归断言。
+/// 背景：弹幕设置 sheet / 音频页 / 全屏 SuperChat 设置 / 番剧点评 / 动态发布页里
+/// 多条 `Row` 的非弹性子项拿到无界主约束，长文案或大字号会 RIGHT OVERFLOW；
+/// 搜索视频页的排序条按上游布局为 `SingleChildScrollView(horizontal)` 包裹
+/// `Wrap`（R-09 恢复）。本测试断言其余位置有 `Flexible`/`Expanded` + ellipsis
+/// 保护，排序条保留上游横向滚动结构。
 ///
-/// 阴性对照：去掉 `search_panel/video/view.dart` 的横向滚动 ⇒ 横向滚动断言变红。
+/// 阴性对照（见最后一组）：
+/// - 把某一处 `Flexible`/`Expanded` 去掉、退回未包裹的 `Row` 片段 ⇒ 对应断言变红；
+/// - 去掉 `search_panel/video/view.dart` 的横向滚动 ⇒ 横向滚动断言变红。
 void main() {
   String read(String path) => File(path).readAsStringSync();
 
@@ -27,6 +30,154 @@ void main() {
     final end = (idx + after + 1).clamp(0, lines.length);
     return lines.sublist(start, end).join('\n');
   }
+
+  /// 文案被 `Flexible`/`Expanded` 包住且带 ellipsis 截断。
+  final flexibleTextGuard = RegExp(
+    r'(Flexible|Expanded)\s*\(\s*child:\s*(const\s+)?(Text|TextButton)\s*\(',
+    dotAll: true,
+  );
+
+  bool hasEllipsis(String src) =>
+      src.contains('overflow: TextOverflow.ellipsis');
+
+  final rowMainAxisMinRe = RegExp(
+    r'Row\(\s*mainAxisSize:\s*MainAxisSize\.min,',
+  );
+  final flexColumnRe = RegExp(r'Flexible\s*\(\s*child:\s*Column\s*\(');
+  final expandedColumnRe = RegExp(r'Expanded\s*\(\s*child:\s*Column\s*\(');
+
+  void expectProtected(
+    String file,
+    String marker, {
+    int before = 4,
+    int after = 14,
+    bool requireEllipsis = true,
+  }) {
+    final src = read(file);
+    final window = windowAround(src, marker, before: before, after: after);
+    expect(
+      flexibleTextGuard.hasMatch(window),
+      isTrue,
+      reason: '$file 的「$marker」所在 Row 缺 Flexible/Expanded 保护',
+    );
+    if (requireEllipsis) {
+      expect(
+        hasEllipsis(window),
+        isTrue,
+        reason: '$file 的「$marker」文案缺 overflow: TextOverflow.ellipsis',
+      );
+    }
+  }
+
+  group('A-2 弹幕设置 sheet：智能云屏蔽行 + 滑块标题行', () {
+    const file = 'lib/pages/video/widgets/header_mixin.dart';
+    final src = read(file);
+
+    test('智能云屏蔽行给 Text 加 Flexible + ellipsis', () {
+      final window = windowAround(
+        src,
+        '智能云屏蔽 \${DanmakuOptions.danmakuWeight} 级',
+        before: 4,
+        after: 22,
+      );
+      expect(flexibleTextGuard.hasMatch(window), isTrue);
+      expect(hasEllipsis(window), isTrue);
+      // 屏蔽管理按钮本身保留（修复不能把入口弄丢）。
+      expect(window.contains("屏蔽管理("), isTrue);
+    });
+
+    test('9 条滑块标题行（A-10 同族）都给文案加 Flexible + ellipsis', () {
+      const markers = [
+        "显示区域 \${(DanmakuOptions.danmakuShowArea * 100).toStringAsFixed(1)}%",
+        "不透明度 \${(plPlayerController.danmakuOpacity * 100).toStringAsFixed(1)}%",
+        '字体粗细 \${DanmakuOptions.danmakuFontWeight + 1}（可能无法精确调节）',
+        '描边粗细 \${DanmakuOptions.danmakuStrokeWidth}',
+        "字体大小 \${(DanmakuOptions.danmakuFontScale * 100).toStringAsFixed(1)}%",
+        "全屏字体大小 \${(DanmakuOptions.danmakuFontScaleFS * 100).toStringAsFixed(1)}%",
+        '滚动弹幕时长 \${DanmakuOptions.danmakuDuration} 秒',
+        '静态弹幕时长 \${DanmakuOptions.danmakuStaticDuration} 秒',
+        '弹幕行高 \${DanmakuOptions.danmakuLineHeight}',
+      ];
+      for (final marker in markers) {
+        expectProtected(file, marker, before: 3, after: 10);
+      }
+    });
+  });
+
+  group('A-3/A-4 音频页信息区', () {
+    const file = 'lib/pages/audio/view.dart';
+
+    test('UP 主昵称 Row：maxLines 1 + ellipsis 包在 Flexible 里', () {
+      expectProtected(file, 'audioItem.owner.name', before: 8, after: 6);
+      final src = read(file);
+      final window = windowAround(
+        src,
+        'audioItem.owner.name',
+        before: 8,
+        after: 6,
+      );
+      expect(window.contains('maxLines: 1'), isTrue);
+    });
+
+    test('播放量/日期/bvid 统计 Row：Text.rich 包在 Expanded 里', () {
+      final src = read(file);
+      final window = windowAround(
+        src,
+        'NumUtils.numFormat(audioItem.stat.view)',
+        before: 8,
+        after: 12,
+      );
+      expect(
+        RegExp(
+          r'Expanded\s*\(\s*child:\s*Text\.rich\s*\(',
+          dotAll: true,
+        ).hasMatch(window),
+        isTrue,
+        reason: '统计 Text.rich 必须包在 Expanded/Flexible 中以获得有界宽度',
+      );
+    });
+  });
+
+  group('A-5 全屏 SuperChat 设置 AppBar 标题', () {
+    test('标题 Text 包在 Flexible 里并 ellipsis', () {
+      expectProtected(
+        'lib/pages/setting/pages/fullscreen_sc.dart',
+        '全屏 SuperChat 设置',
+        before: 4,
+        after: 8,
+      );
+    });
+  });
+
+  group('A-6 番剧点评作者名 Row', () {
+    test('作者名包在 Flexible 里并 ellipsis，外层 Row 收窄到内容宽度', () {
+      const file = 'lib/pages/pgc_review/child/view.dart';
+      expectProtected(file, 'author.uname!', before: 28, after: 18);
+      final window = windowAround(
+        read(file),
+        'author.uname!',
+        before: 28,
+        after: 18,
+      );
+      expect(
+        rowMainAxisMinRe.hasMatch(window),
+        isTrue,
+        reason: '外层 Row 需 mainAxisSize.min，避免点作者行右侧空白也触发跳转',
+      );
+      expect(
+        flexColumnRe.hasMatch(window),
+        isTrue,
+        reason: 'Column 需 Flexible（非 Expanded）以获得有界宽且不撑满整行',
+      );
+      expect(
+        expandedColumnRe.hasMatch(window),
+        isFalse,
+        reason: 'Expanded 会撑满整行，把右侧空白也纳入作者行点击区',
+      );
+      // 等级图标保持存在。
+      expect(window.contains('BiliUtils.levelPicture'), isTrue);
+    });
+  });
 
   group('A-7 搜索视频页排序条保留上游横向滚动 + Wrap', () {
     const file = 'lib/pages/search_panel/video/view.dart';
@@ -54,7 +205,79 @@ void main() {
     });
   });
 
-  group('阴性对照：检测器能识别横向滚动排序条', () {
+  group('A-9 动态发布页话题行', () {
+    test('话题文本包在 Flexible 里并 ellipsis', () {
+      expectProtected(
+        'lib/pages/dynamics_create/view.dart',
+        '_topic.value!.second',
+        before: 55,
+        after: 14,
+      );
+    });
+  });
+
+  group('阴性对照：检测器能识别未保护片段', () {
+    test('旧的无保护 Row 片段不被 flexibleTextGuard 认可', () {
+      // A-2 修复前的原样片段（Text 与 TextButton 同 Row、都无弹性）。
+      const legacyDanmakuRow = '''
+Row(
+  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+  children: [
+    Text('智能云屏蔽 3 级'),
+    TextButton(
+      onPressed: null,
+      child: Text("屏蔽管理(12)"),
+    ),
+  ],
+)
+''';
+      expect(flexibleTextGuard.hasMatch(legacyDanmakuRow), isFalse);
+      expect(hasEllipsis(legacyDanmakuRow), isFalse);
+
+      // A-3 修复前的原样片段（昵称无 maxLines/ellipsis）。
+      const legacyOwnerRow = '''
+Row(
+  spacing: 6,
+  mainAxisSize: MainAxisSize.min,
+  children: [
+    NetworkImgLayer(src: audioItem.owner.avatar, width: 22, height: 22),
+    Text(audioItem.owner.name),
+  ],
+)
+''';
+      expect(flexibleTextGuard.hasMatch(legacyOwnerRow), isFalse);
+
+      // A-5 修复前的原样片段。
+      const legacyFullscreenTitle = '''
+Row(
+  children: [
+    const Text('全屏 SuperChat 设置'),
+    Transform.scale(scale: 0.8, child: Switch(value: true, onChanged: null)),
+  ],
+)
+''';
+      expect(flexibleTextGuard.hasMatch(legacyFullscreenTitle), isFalse);
+    });
+
+    test('旧式 Expanded(child: Column) 作者行片段不被收窄断言认可', () {
+      const legacyAuthorRow = '''
+Row(
+  children: [
+    NetworkImgLayer(height: 34, width: 34, src: author.avatar),
+    const SizedBox(width: 10),
+    Expanded(
+      child: Column(
+        children: [Flexible(child: Text(author.uname!))],
+      ),
+    ),
+  ],
+)
+''';
+      expect(rowMainAxisMinRe.hasMatch(legacyAuthorRow), isFalse);
+      expect(expandedColumnRe.hasMatch(legacyAuthorRow), isTrue);
+      expect(flexColumnRe.hasMatch(legacyAuthorRow), isFalse);
+    });
+
     test('横向滚动排序条会被横向滚动检测器命中', () {
       const legacySortHeader = '''
 Expanded(

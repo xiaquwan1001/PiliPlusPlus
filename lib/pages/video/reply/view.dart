@@ -88,13 +88,15 @@ class _VideoReplyPanelState extends State<VideoReplyPanel>
                   child: Obx(() {
                     final sortType = controller.sortType.value;
                     return Row(
-                      mainAxisAlignment: .spaceBetween,
                       children: [
-                        Text(
-                          sortType.desc,
-                          style: const TextStyle(fontSize: 13),
+                        Expanded(
+                          child: Text(
+                            sortType.desc,
+                            maxLines: 1,
+                            overflow: .ellipsis,
+                            style: const TextStyle(fontSize: 13),
+                          ),
                         ),
-                        const Spacer(),
                         TextButton.icon(
                           style: Style.buttonStyle,
                           onPressed: controller.queryBySort,

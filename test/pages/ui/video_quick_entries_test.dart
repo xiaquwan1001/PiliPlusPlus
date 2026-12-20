@@ -12,15 +12,16 @@ import 'package:piliplusplus/utils/storage_key.dart';
 ///   的 `enableOnlineTotal`/`showVideoReply`/`showBangumiReply`；
 /// - 播放器「更多设置」面板恢复 R-08 上游横向滚动 ActionRowLineItem，且不再渲染
 ///   f171822c3 的第二组「评论与观看人数」开关；
-/// - 字幕字体粗细行保留 35b05a389 的 `maxLines: 1`/`overflow: ellipsis`，且
-///   f171822c3 引入的 `Flexible` 已随回退移除；
+/// - 字幕字体粗细行保留 35b05a389 的 `maxLines: 1`/`overflow: ellipsis`，并保留
+///   f171822c3 的 `Flexible` 溢出保护；
 /// - `livePrefsSettingKeys` 保留 96cfd35ff 新增 `mergeDanmaku`/`enableTapDm`，
 ///   不含被回退三键；
 /// - `CommonIntroController.isShowOnlineTotal` 恢复启动快照且无残留 watch 订阅；
 /// - ugc 简介订阅 `showArgueMsg` 箱变更并在 dispose 取消（35b05a389 保留）；
 /// - 视频页评论 controller 恢复 `late final` 启动注册（懒注册已随回退移除）；
 /// - 评论区头部保留 96cfd35ff 关键词搜索 `IconButton`，不再有 `defaultShowComment`
-///   就地开关。
+///   就地开关；排序行保留 `Expanded(Text)` + ellipsis 溢出保护；
+/// - 专栏/动态详情「更多」菜单里的 `showDynActionBar` 入口已随回退移除。
 void main() {
   String read(String path) => File(path).readAsStringSync();
 
@@ -83,15 +84,15 @@ void main() {
       expect(RegExp(r'SwitchListTile\(').hasMatch(sheetsSrc), isFalse);
     });
 
-    test('字幕字体粗细行保留 maxLines/overflow（不引入 Flexible）', () {
-      final window = windowAround(sheetsSrc, '字体粗细', before: 5, after: 5);
+    test('字幕字体粗细行保留 Flexible + maxLines/overflow 溢出保护', () {
+      final window = windowAround(sheetsSrc, '字体粗细', before: 6, after: 6);
       expect(
         RegExp(
           r'Flexible\s*\(\s*child:\s*Text\(',
           dotAll: true,
         ).hasMatch(window),
-        isFalse,
-        reason: 'f171822c3 引入的 Flexible 应随回退移除',
+        isTrue,
+        reason: '字体粗细行缺 Flexible，大字号/窄屏会溢出',
       );
       expect(window, contains('maxLines: 1'));
       expect(window, contains('overflow: TextOverflow.ellipsis'));
@@ -138,7 +139,9 @@ void main() {
       );
       expect(
         introSrc,
-        isNot(contains('bool get isShowOnlineTotal => Pref.enableOnlineTotal;')),
+        isNot(
+          contains('bool get isShowOnlineTotal => Pref.enableOnlineTotal;'),
+        ),
       );
       expect(
         introSrc,
@@ -193,5 +196,66 @@ void main() {
       expect(replySrc, isNot(contains('defaultShowComment')));
       expect(replySrc, isNot(contains('默认展示评论区')));
     });
+
+    test('排序行恢复 Expanded(Text) + ellipsis 溢出保护，不含 Spacer', () {
+      final window = windowAround(
+        replySrc,
+        'sortType.desc',
+        before: 8,
+        after: 10,
+      );
+      expect(
+        RegExp(
+          r'Expanded\s*\(\s*child:\s*Text\(\s*sortType\.desc,',
+          dotAll: true,
+        ).hasMatch(window),
+        isTrue,
+        reason: '排序名仍是裸 Text，长排序名/大字号会溢出',
+      );
+      expect(window, contains('maxLines: 1'));
+      expect(window, contains('overflow: .ellipsis'));
+      expect(window, isNot(contains('Spacer')));
+    });
+  });
+
+  group('阴性对照：已回退的 B 类入口不得回流', () {
+    const articleView = 'lib/pages/article/view.dart';
+    const detailView = 'lib/pages/dynamics_detail/view.dart';
+    final articleSrc = read(articleView);
+    final detailSrc = read(detailView);
+    final quickPlaySrc = read(
+      'lib/pages/setting/widgets/quick_play_settings.dart',
+    );
+
+    test('专栏/动态详情不再有底部操作栏「更多」菜单入口', () {
+      for (final (name, src) in [
+        ('article', articleSrc),
+        ('dynamics_detail', detailSrc),
+      ]) {
+        expect(src, isNot(contains('_toggleDynActionBar')), reason: name);
+        expect(src, isNot(contains('展示底部操作栏')), reason: name);
+      }
+      expect(articleSrc, isNot(contains('SettingBoxKey.showDynActionBar')));
+      expect(detailSrc, isNot(contains('SettingBoxKey.showDynActionBar')));
+    });
+
+    test('动态详情竖屏 AppBar 无额外 ⋮ 菜单', () {
+      final appBarWindow = windowAround(
+        detailSrc,
+        'actions: isPortrait',
+        before: 2,
+        after: 8,
+      );
+      expect(appBarWindow, isNot(contains('PopupMenuButton')));
+      expect(detailSrc, isNot(contains('Icons.more_vert')));
+    });
+
+    test(
+      'quick_play_settings 不含 quickPlayExtra/selectQuickPlaySettingsFrom',
+      () {
+        expect(quickPlaySrc, isNot(contains('quickPlayExtra')));
+        expect(quickPlaySrc, isNot(contains('selectQuickPlaySettingsFrom')));
+      },
+    );
   });
 }

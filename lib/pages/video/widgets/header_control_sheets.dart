@@ -1092,10 +1092,12 @@ extension HeaderControlSheetsExt on HeaderControlState {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          '字体粗细 ${subtitleFontWeight + 1}（可能无法精确调节）',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                        Flexible(
+                          child: Text(
+                            '字体粗细 ${subtitleFontWeight + 1}（可能无法精确调节）',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                         resetBtn(theme, 6, () => updateFontWeight(5)),
                       ],
