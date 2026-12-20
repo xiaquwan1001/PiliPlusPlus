@@ -94,22 +94,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
   final heroTag = Get.arguments['heroTag'];
 
   late final VideoDetailController videoDetailController;
-
-  // 评论显示开关可在播放器「更多设置」里随时改：首次需要时才注册评论 controller。
-  VideoReplyController? _videoReplyControllerCache;
-  VideoReplyController get _videoReplyController => _ensureReplyController();
-  VideoReplyController _ensureReplyController() {
-    if (_videoReplyControllerCache case final controller?) {
-      return controller;
-    }
-    final controller = Get.put(
-      VideoReplyController(heroTag: heroTag),
-      tag: heroTag,
-    );
-    _videoReplyControllerCache = controller;
-    return controller;
-  }
-
+  late final VideoReplyController _videoReplyController;
   PlPlayerController? plPlayerController;
 
   StreamSubscription<dynamic>? _livePrefsSub;
@@ -175,9 +160,6 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     _livePrefsSub = videoDetailController.plPlayerController.livePrefsRevision
         .listen((_) {
           if (!mounted) return;
-          if (videoDetailController.showReply) {
-            _ensureReplyController();
-          }
           setState(() {});
         });
 
@@ -190,7 +172,10 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     }
 
     if (videoDetailController.showReply) {
-      _ensureReplyController();
+      _videoReplyController = Get.put(
+        VideoReplyController(heroTag: heroTag),
+        tag: heroTag,
+      );
     }
 
     videoSourceInit();

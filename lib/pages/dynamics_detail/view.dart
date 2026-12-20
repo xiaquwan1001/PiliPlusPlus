@@ -39,8 +39,6 @@ import 'package:piliplusplus/utils/num_utils.dart';
 import 'package:piliplusplus/utils/reply_scheme_helper.dart';
 import 'package:piliplusplus/utils/request_utils.dart';
 import 'package:piliplusplus/utils/share_utils.dart';
-import 'package:piliplusplus/utils/storage_key.dart';
-import 'package:piliplusplus/utils/storage_pref.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:get/get.dart';
@@ -284,38 +282,10 @@ class _DynamicDetailPageState extends CommonDynPageMultiState<DynamicDetailPage>
         },
       ),
     ),
-    actions: [
-      if (!isPortrait) ratioWidget(maxWidth),
-      PopupMenuButton(
-        tooltip: '更多',
-        icon: const Icon(Icons.more_vert, size: 19),
-        itemBuilder: (context) => [
-          PopupMenuItem(
-            onTap: _toggleDynActionBar,
-            child: Row(
-              spacing: 10,
-              mainAxisSize: .min,
-              children: [
-                Icon(
-                  Pref.showDynActionBar
-                      ? Icons.check_box
-                      : Icons.check_box_outline_blank,
-                  size: 19,
-                ),
-                const Text('展示底部操作栏'),
-              ],
-            ),
-          ),
-        ],
-      ),
-      const SizedBox(width: 6),
-    ],
+    actions: isPortrait
+        ? null
+        : [ratioWidget(maxWidth), const SizedBox(width: 16)],
   );
-
-  Future<void> _toggleDynActionBar() async {
-    await Pref.write(SettingBoxKey.showDynActionBar, !Pref.showDynActionBar);
-    if (mounted) setState(() {});
-  }
 
   Widget _buildTabBar() {
     return SizedBox(
@@ -517,7 +487,7 @@ class _DynamicDetailPageState extends CommonDynPageMultiState<DynamicDetailPage>
   }
 
   Widget _buildBottom() {
-    if (!Pref.showDynActionBar) {
+    if (!controller.showDynActionBar) {
       return fabButton;
     }
 

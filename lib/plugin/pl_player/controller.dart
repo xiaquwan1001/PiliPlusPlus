@@ -169,7 +169,8 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   /// 浮层必须显示。Android 缓存暂停时 `playerStatus.isPlaying` 是 false，
   /// 旧的 `isBuffering && isPlaying` 渲染条件在真机断网时恒假。
   bool get stalledWhilePlaying =>
-      !userPaused && stallSeconds.value >= PlayerErrorPolicy.hintStallSeconds;
+      !userPaused &&
+      stallSeconds.value >= PlayerErrorPolicy.hintStallSeconds;
 
   Timer? _loadStatsTimer;
 
@@ -204,7 +205,6 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   final RxBool controlsLock = false.obs;
 
   final RxBool isFullScreen = false.obs;
-
   /// 当前播放来源是不是直播。写入规则：只有明确的直播来源
   /// （[getInstance] 的 `isLive: true`、`setDataSource(isLive: true)`）能置真，
   /// 复位走 [resetToVodSource]。
@@ -535,8 +535,8 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   late final horizontalSeasonPanel = Pref.horizontalSeasonPanel;
   late final preInitPlayer = Pref.preInitPlayer;
   late final showRelatedVideo = Pref.showRelatedVideo;
-  bool get showVideoReply => Pref.showVideoReply;
-  bool get showBangumiReply => Pref.showBangumiReply;
+  late final showVideoReply = Pref.showVideoReply;
+  late final showBangumiReply = Pref.showBangumiReply;
   late final reverseFromFirst = Pref.reverseFromFirst;
   late final horizontalPreview = Pref.horizontalPreview;
   bool get showDmChart => Pref.showDmChart;
@@ -596,9 +596,6 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     SettingBoxKey.fullScreenGestureReverse,
     SettingBoxKey.enableQuickDouble,
     SettingBoxKey.btmProgressBehavior,
-    SettingBoxKey.enableOnlineTotal,
-    SettingBoxKey.showVideoReply,
-    SettingBoxKey.showBangumiReply,
     SettingBoxKey.mergeDanmaku,
     SettingBoxKey.enableTapDm,
   };
@@ -1391,10 +1388,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     if (next == null) return false;
 
     _candidateRotations += 1;
-    final rotated = PlayCandidates.buildRotatedSource(
-      source: source,
-      next: next,
-    );
+    final rotated = PlayCandidates.buildRotatedSource(source: source, next: next);
     if (kDebugMode) {
       debugPrint('rotate candidate -> ${Uri.tryParse(next)?.host}');
     }

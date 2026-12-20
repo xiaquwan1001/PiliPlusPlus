@@ -104,13 +104,7 @@ class _FullScreenScState extends State<FullScreenSc> {
       appBar: AppBar(
         title: Row(
           children: [
-            const Flexible(
-              child: Text(
-                '全屏 SuperChat 设置',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
+            const Text('全屏 SuperChat 设置'),
             Transform.scale(
               scale: 0.8,
               alignment: .centerRight,

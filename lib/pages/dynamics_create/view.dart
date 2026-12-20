@@ -150,66 +150,60 @@ class _CreateDynPanelState extends CommonRichTextPubPageState<CreateDynPanel> {
                     return Row(
                       spacing: 10,
                       children: [
-                        Flexible(
-                          child: TextButton(
-                            style: TextButton.styleFrom(
-                              overlayColor: hasTopic
-                                  ? Colors.transparent
-                                  : null,
-                              splashFactory: hasTopic
-                                  ? NoSplash.splashFactory
-                                  : null,
-                              shape: hasTopic
-                                  ? null
-                                  : RoundedRectangleBorder(
-                                      side: BorderSide(
-                                        color: hasTopic
-                                            ? Colors.transparent
-                                            : theme.colorScheme.outline
-                                                  .withValues(alpha: 0.2),
-                                      ),
-                                      borderRadius: const BorderRadius.all(
-                                        Radius.circular(25),
-                                      ),
+                        TextButton(
+                          style: TextButton.styleFrom(
+                            overlayColor: hasTopic ? Colors.transparent : null,
+                            splashFactory: hasTopic
+                                ? NoSplash.splashFactory
+                                : null,
+                            shape: hasTopic
+                                ? null
+                                : RoundedRectangleBorder(
+                                    side: BorderSide(
+                                      color: hasTopic
+                                          ? Colors.transparent
+                                          : theme.colorScheme.outline
+                                                .withValues(alpha: 0.2),
                                     ),
-                              minimumSize: Size.zero,
-                              padding: hasTopic
-                                  ? const EdgeInsets.symmetric(vertical: 12)
-                                  : const EdgeInsets.all(12),
-                              visualDensity: VisualDensity.compact,
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            ),
-                            onPressed: _onSelectTopic,
-                            child: Text.rich(
-                              TextSpan(
-                                children: [
-                                  WidgetSpan(
-                                    alignment: .middle,
-                                    child: Padding(
-                                      padding: const EdgeInsets.only(right: 5),
-                                      child: Icon(
-                                        CustomIcons.topic_tag,
-                                        size: 18,
-                                        color: hasTopic
-                                            ? null
-                                            : theme.colorScheme.outline,
-                                      ),
+                                    borderRadius: const BorderRadius.all(
+                                      Radius.circular(25),
                                     ),
                                   ),
-                                  TextSpan(
-                                    text: hasTopic
-                                        ? _topic.value!.second
-                                        : '选择话题',
-                                    style: TextStyle(
+                            minimumSize: Size.zero,
+                            padding: hasTopic
+                                ? const EdgeInsets.symmetric(vertical: 12)
+                                : const EdgeInsets.all(12),
+                            visualDensity: VisualDensity.compact,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          onPressed: _onSelectTopic,
+                          child: Text.rich(
+                            TextSpan(
+                              children: [
+                                WidgetSpan(
+                                  alignment: .middle,
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(right: 5),
+                                    child: Icon(
+                                      CustomIcons.topic_tag,
+                                      size: 18,
                                       color: hasTopic
                                           ? null
                                           : theme.colorScheme.outline,
                                     ),
                                   ),
-                                ],
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                                ),
+                                TextSpan(
+                                  text: hasTopic
+                                      ? _topic.value!.second
+                                      : '选择话题',
+                                  style: TextStyle(
+                                    color: hasTopic
+                                        ? null
+                                        : theme.colorScheme.outline,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ),

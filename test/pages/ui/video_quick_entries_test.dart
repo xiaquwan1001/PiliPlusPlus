@@ -1,33 +1,27 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:piliplusplus/pages/setting/models/model.dart';
 import 'package:piliplusplus/pages/setting/widgets/quick_play_settings.dart';
-import 'package:piliplusplus/pages/setting/widgets/switch_item.dart';
-import 'package:piliplusplus/utils/storage.dart';
 import 'package:piliplusplus/utils/storage_key.dart';
 
-import '../../utils/fake_box.dart';
-
-/// 2026-12-17-ui-entry-batch2 Lane F —— 视频/播放器页 P0 快捷入口门禁。
+/// 视频/播放器页回归门禁（f171822c3 完整回退后保留 35b05a389/96cfd35ff/R-08
+/// 等后续提交的独立改进）。
 ///
 /// 覆盖：
-/// - 播放器「更多设置」第二组开关（观看人数 / 显示视频评论 / 显示番剧评论）
-///   复用 `playSettings`/`replySettings` 模型与 `SetSwitchItem`，不手抄；
-/// - `PlPlayerController` 不再启动期缓存 `showVideoReply`/`showBangumiReply`，
-///   相关键纳入 `livePrefsSettingKeys`；`CommonIntroController.isShowOnlineTotal`
-///   现读 Pref 并监听箱子；
-/// - 评论区头部不再放 `defaultShowComment` 就地开关（该设置只在设置页，上游功能）；
-/// - 字幕字体粗细行有 `Flexible` 且 sheet 不引入横向滚动。
-///
-/// 阴性对照：
-/// - `selectQuickPlaySettingsFrom` 空 keys / 空 sources ⇒ 空结果，不误选；
-/// - 恢复 `late final showVideoReply = Pref.showVideoReply` 或
-///   `final bool isShowOnlineTotal = Pref.enableOnlineTotal` ⇒ 源码断言变红；
-/// - 去掉字幕字体粗细行的 `Flexible` ⇒ 窗口断言变红。
+/// - `quickPlaySwitchKeys` 保持 8 键且含 `showArgueMsg`（35b05a389），不含被回退
+///   的 `enableOnlineTotal`/`showVideoReply`/`showBangumiReply`；
+/// - 播放器「更多设置」面板恢复 R-08 上游横向滚动 ActionRowLineItem，且不再渲染
+///   f171822c3 的第二组「评论与观看人数」开关；
+/// - 字幕字体粗细行保留 35b05a389 的 `maxLines: 1`/`overflow: ellipsis`，且
+///   f171822c3 引入的 `Flexible` 已随回退移除；
+/// - `livePrefsSettingKeys` 保留 96cfd35ff 新增 `mergeDanmaku`/`enableTapDm`，
+///   不含被回退三键；
+/// - `CommonIntroController.isShowOnlineTotal` 恢复启动快照且无残留 watch 订阅；
+/// - ugc 简介订阅 `showArgueMsg` 箱变更并在 dispose 取消（35b05a389 保留）；
+/// - 视频页评论 controller 恢复 `late final` 启动注册（懒注册已随回退移除）；
+/// - 评论区头部保留 96cfd35ff 关键词搜索 `IconButton`，不再有 `defaultShowComment`
+///   就地开关。
 void main() {
-  TestWidgetsFlutterBinding.ensureInitialized();
-
   String read(String path) => File(path).readAsStringSync();
 
   String windowAround(
@@ -44,24 +38,10 @@ void main() {
     return lines.sublist(start, end).join('\n');
   }
 
-  setUpAll(() {
-    GStorage.setting = FakeBox<dynamic>('setting');
-    GStorage.video = FakeBox<dynamic>('video');
-    GStorage.localCache = FakeBox<dynamic>('localCache');
-  });
-
-  group('纯函数：多 source 快捷选择', () {
-    test('第二组键覆盖观看人数 + 视频/番剧评论，默认播放键保持 8 个', () {
-      expect(quickPlayExtraSwitchKeys, {
-        SettingBoxKey.enableOnlineTotal,
-        SettingBoxKey.showVideoReply,
-        SettingBoxKey.showBangumiReply,
-      });
+  group('快捷播放设置键集合', () {
+    test('默认播放键保持 8 个：含 showArgueMsg，不含被回退三键', () {
       expect(quickPlaySwitchKeys, hasLength(8));
-      expect(
-        quickPlaySwitchKeys,
-        contains(SettingBoxKey.showArgueMsg),
-      );
+      expect(quickPlaySwitchKeys, contains(SettingBoxKey.showArgueMsg));
       expect(
         quickPlaySwitchKeys,
         isNot(contains(SettingBoxKey.enableOnlineTotal)),
@@ -70,63 +50,9 @@ void main() {
         quickPlaySwitchKeys,
         isNot(contains(SettingBoxKey.showVideoReply)),
       );
-    });
-
-    test(
-      '从 playSettings + replySettings 选出 3 项，复用 SwitchModel/SetSwitchItem',
-      () {
-        final picked = selectQuickPlaySettingsFrom(
-          quickPlayExtraSources,
-          switchKeys: quickPlayExtraSwitchKeys,
-          popupTitles: const {},
-        );
-
-        expect(picked.every((e) => e is SwitchModel), isTrue);
-        expect(
-          picked.whereType<SwitchModel>().map((e) => e.setKey),
-          [
-            SettingBoxKey.enableOnlineTotal,
-            SettingBoxKey.showVideoReply,
-            SettingBoxKey.showBangumiReply,
-          ],
-        );
-        expect(picked.map((e) => e.effectiveTitle), [
-          '观看人数',
-          '显示视频评论',
-          '显示番剧评论',
-        ]);
-        // 渲染复用既有 SetSwitchItem，不手抄开关控件。
-        expect(
-          picked.map((e) => e.widget).every((w) => w is SetSwitchItem),
-          isTrue,
-        );
-      },
-    );
-
-    test('阴性对照：空 keys 或空 sources ⇒ 空结果', () {
-      final noKeys = selectQuickPlaySettingsFrom(
-        quickPlayExtraSources,
-        switchKeys: const {},
-        popupTitles: const {},
-      );
-      final noSources = selectQuickPlaySettingsFrom(
-        const [],
-        switchKeys: quickPlayExtraSwitchKeys,
-      );
-      expect(noKeys, isEmpty);
-      expect(noSources, isEmpty);
-    });
-
-    test('阴性对照：只给子集 key 时不带出未选中的项', () {
-      final picked = selectQuickPlaySettingsFrom(
-        quickPlayExtraSources,
-        switchKeys: {SettingBoxKey.showBangumiReply},
-      );
-
-      expect(picked.map((e) => e.effectiveTitle), ['显示番剧评论']);
       expect(
-        picked.whereType<SwitchModel>().map((e) => e.setKey),
-        isNot(contains(SettingBoxKey.enableOnlineTotal)),
+        quickPlaySwitchKeys,
+        isNot(contains(SettingBoxKey.showBangumiReply)),
       );
     });
   });
@@ -137,36 +63,13 @@ void main() {
     final quickPlaySrc = read(quickPlayFile);
     final sheetsSrc = read(sheetsFile);
 
-    test('QuickPlaySettingsSection 支持多 source 且默认 const 调用仍兼容', () {
-      expect(quickPlaySrc, contains('this.sources'));
-      expect(quickPlaySrc, contains('sources ?? [playSettings]'));
-      expect(
-        RegExp(
-          r'const QuickPlaySettingsSection\(\s*\{\s*super\.key,\s*this\.sources,\s*this\.switchKeys = quickPlaySwitchKeys,\s*this\.popupTitles = quickPlayPopupTitles,',
-          dotAll: true,
-        ).hasMatch(quickPlaySrc),
-        isTrue,
-      );
-      expect(quickPlaySrc, contains('selectQuickPlaySettingsFrom'));
-      expect(
-        quickPlaySrc,
-        contains(
-          'import \'package:piliplusplus/pages/setting/models/reply_settings.dart\';',
-        ),
-      );
-      // 阴性对照：不在 quick_play_settings 里手抄开关标题或控件。
-      expect(quickPlaySrc, isNot(contains('SetSwitchItem(')));
-      expect(quickPlaySrc, isNot(contains("title: '显示视频评论'")));
-    });
-
-    test('更多设置面板渲染第二组开关，且保留默认 const 分组', () {
+    test('更多设置面板保留默认 const 分组，不再渲染「评论与观看人数」第二组', () {
       expect(sheetsSrc, contains('const QuickPlaySettingsSection()'));
-      expect(sheetsSrc, contains('sources: quickPlayExtraSources'));
-      expect(sheetsSrc, contains('switchKeys: quickPlayExtraSwitchKeys'));
-      // 三个键常量集中在 quick_play_settings，面板只引用键集合。
-      expect(quickPlaySrc, contains('SettingBoxKey.enableOnlineTotal'));
-      expect(quickPlaySrc, contains('SettingBoxKey.showVideoReply'));
-      expect(quickPlaySrc, contains('SettingBoxKey.showBangumiReply'));
+      expect(sheetsSrc, isNot(contains('评论与观看人数')));
+      expect(sheetsSrc, isNot(contains('quickPlayExtraSources')));
+      expect(sheetsSrc, isNot(contains('quickPlayExtraSwitchKeys')));
+      expect(quickPlaySrc, isNot(contains('quickPlayExtraSwitchKeys')));
+      expect(quickPlaySrc, isNot(contains('selectQuickPlaySettingsFrom')));
       // R-08 回退：翻转/听视频/后台播放恢复为上游横向滚动 ActionRowLineItem 行。
       final actionRowWindow = windowAround(
         sheetsSrc,
@@ -180,47 +83,41 @@ void main() {
       expect(RegExp(r'SwitchListTile\(').hasMatch(sheetsSrc), isFalse);
     });
 
-    test('A-1 字幕字体粗细行有 Flexible 保护', () {
+    test('字幕字体粗细行保留 maxLines/overflow（不引入 Flexible）', () {
       final window = windowAround(sheetsSrc, '字体粗细', before: 5, after: 5);
       expect(
         RegExp(
           r'Flexible\s*\(\s*child:\s*Text\(',
           dotAll: true,
         ).hasMatch(window),
-        isTrue,
-        reason: '字体粗细行仍是裸 Text，大字号/窄屏会溢出',
+        isFalse,
+        reason: 'f171822c3 引入的 Flexible 应随回退移除',
       );
+      expect(window, contains('maxLines: 1'));
+      expect(window, contains('overflow: TextOverflow.ellipsis'));
       expect(window, contains('resetBtn'));
     });
   });
 
-  group('源码级：去启动快照 + livePrefs 监听', () {
+  group('源码级：livePrefs 监听与启动快照', () {
     const playerFile = 'lib/plugin/pl_player/controller.dart';
     const introFile = 'lib/pages/common/common_intro_controller.dart';
     final playerSrc = read(playerFile);
     final introSrc = read(introFile);
 
-    test('PlPlayerController 评论开关改 getter，不再 late final 缓存', () {
-      for (final key in const ['showVideoReply', 'showBangumiReply']) {
-        expect(
-          RegExp('late final (bool )?$key\\s*=\\s*Pref\\.').hasMatch(playerSrc),
-          isFalse,
-          reason: 'controller 仍在启动期缓存 $key',
-        );
-        expect(
-          playerSrc,
-          contains('bool get $key => Pref.$key;'),
-          reason: '$key 的 getter 不见了',
-        );
-      }
-    });
-
-    test('livePrefsSettingKeys 纳入这三个键', () {
+    test('livePrefsSettingKeys 保留 mergeDanmaku/enableTapDm，不含被回退三键', () {
       final block = RegExp(
         r'static const livePrefsSettingKeys = <String>\{(.*?)\};',
         dotAll: true,
       ).firstMatch(playerSrc)?.group(1);
       expect(block, isNotNull, reason: '找不到 livePrefsSettingKeys');
+      for (final key in const ['mergeDanmaku', 'enableTapDm']) {
+        expect(
+          block,
+          contains('SettingBoxKey.$key'),
+          reason: '$key 未纳入 livePrefsRevision 监听',
+        );
+      }
       for (final key in const [
         'enableOnlineTotal',
         'showVideoReply',
@@ -228,31 +125,26 @@ void main() {
       ]) {
         expect(
           block,
-          contains('SettingBoxKey.$key'),
-          reason: '$key 未纳入 livePrefsRevision 监听',
+          isNot(contains('SettingBoxKey.$key')),
+          reason: '$key 属已回退的 f171822c3 快捷开关',
         );
       }
     });
 
-    test('CommonIntroController.isShowOnlineTotal 现读 Pref 并监听设置箱', () {
+    test('CommonIntroController 恢复启动快照且无残留 watch 订阅', () {
       expect(
-        RegExp(
-          r'final bool isShowOnlineTotal = Pref\.enableOnlineTotal;',
-        ).hasMatch(introSrc),
-        isFalse,
-        reason: '仍是 final 启动快照，改开关重进视频才生效',
+        introSrc,
+        contains('final bool isShowOnlineTotal = Pref.enableOnlineTotal;'),
       );
       expect(
         introSrc,
-        contains('bool get isShowOnlineTotal => Pref.enableOnlineTotal;'),
+        isNot(contains('bool get isShowOnlineTotal => Pref.enableOnlineTotal;')),
       );
       expect(
         introSrc,
-        contains('.watch(key: SettingBoxKey.enableOnlineTotal)'),
-        reason: '开关切到开启时须启动计时器/拉取人数',
+        isNot(contains('.watch(key: SettingBoxKey.enableOnlineTotal)')),
       );
-      expect(introSrc, contains('_onlineTotalSub?.cancel()'));
-      expect(introSrc, contains('if (!isShowOnlineTotal)'));
+      expect(introSrc, isNot(contains('_onlineTotalSub')));
     });
 
     test('ugc 简介订阅 showArgueMsg 箱变更并在 dispose 取消', () {
@@ -269,17 +161,37 @@ void main() {
       expect(leaked, isNot(contains('_argueMsgSub?.cancel()')));
     });
 
-    test('视频页评论 controller 首次需要时注册（打开评论后不 LateInitializationError）', () {
+    test('视频页评论 controller 恢复 late final 注册，无懒注册残留', () {
       const viewFile = 'lib/pages/video/view.dart';
       final viewSrc = read(viewFile);
       expect(
         RegExp(r'late final VideoReplyController _videoReplyController;')
             .hasMatch(viewSrc),
-        isFalse,
+        isTrue,
+        reason: 'f171822c3 的懒注册已随回退移除',
       );
-      expect(viewSrc, contains('_ensureReplyController()'));
-      expect(viewSrc, contains('_videoReplyControllerCache = controller;'));
+      expect(viewSrc, isNot(contains('_ensureReplyController')));
+      expect(viewSrc, isNot(contains('_videoReplyControllerCache')));
       expect(viewSrc, contains('VideoReplyController(heroTag: heroTag)'));
+    });
+  });
+
+  group('源码级：评论区头部', () {
+    const replyViewFile = 'lib/pages/video/reply/view.dart';
+    final replySrc = read(replyViewFile);
+
+    test('保留 96cfd35ff 关键词搜索 IconButton，无 defaultShowComment 就地开关', () {
+      expect(replySrc, contains('评论区搜索关键词'));
+      expect(
+        replySrc,
+        contains("import 'package:piliplusplus/utils/storage_key.dart';"),
+      );
+      expect(
+        replySrc,
+        contains("import 'package:piliplusplus/utils/storage_pref.dart';"),
+      );
+      expect(replySrc, isNot(contains('defaultShowComment')));
+      expect(replySrc, isNot(contains('默认展示评论区')));
     });
   });
 }
