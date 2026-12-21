@@ -48,37 +48,6 @@ abstract final class ApiType {
       Api.superChatMsg,
       Api.getLiveInfoByUser,
 
-      // gRPC：评论 / 动态 / 私信 / 空间
-      GrpcUrl.full(GrpcUrl.mainList),
-      GrpcUrl.full(GrpcUrl.detailList),
-      GrpcUrl.full(GrpcUrl.foldList),
-      GrpcUrl.full(GrpcUrl.dialogList),
-      GrpcUrl.full(GrpcUrl.searchItem),
-      GrpcUrl.full(GrpcUrl.translateReply),
-      GrpcUrl.full(GrpcUrl.dynRed),
-      GrpcUrl.full(GrpcUrl.opusDetail),
-      GrpcUrl.full(GrpcUrl.opusSpaceFlow),
-      GrpcUrl.full(GrpcUrl.likeList),
-      GrpcUrl.full(GrpcUrl.repostList),
-      GrpcUrl.full(GrpcUrl.sendMsg),
-      GrpcUrl.full(GrpcUrl.shareList),
-      GrpcUrl.full(GrpcUrl.sessionMain),
-      GrpcUrl.full(GrpcUrl.sessionSecondary),
-      GrpcUrl.full(GrpcUrl.clearUnread),
-      GrpcUrl.full(GrpcUrl.sessionUpdate),
-      GrpcUrl.full(GrpcUrl.pinSession),
-      GrpcUrl.full(GrpcUrl.unpinSession),
-      GrpcUrl.full(GrpcUrl.deleteSessionList),
-      GrpcUrl.full(GrpcUrl.getImSettings),
-      GrpcUrl.full(GrpcUrl.setImSettings),
-      GrpcUrl.full(GrpcUrl.keywordBlockingList),
-      GrpcUrl.full(GrpcUrl.keywordBlockingAdd),
-      GrpcUrl.full(GrpcUrl.keywordBlockingDelete),
-      GrpcUrl.full(GrpcUrl.syncFetchSessionMsgs),
-      GrpcUrl.full(GrpcUrl.getTotalUnread),
-      GrpcUrl.full(GrpcUrl.sessionDetail),
-      GrpcUrl.full(GrpcUrl.searchArchive),
-
       // Api.memberInfo,
       // Api.bgmDetail,
       // Api.space,
@@ -154,11 +123,53 @@ abstract final class ApiType {
   /// 不随账号分组、显式回落 `main` 的 gRPC RPC（未列入 [apiTypeSet]）。
   /// 每条都必须对应 `GrpcUrl` 的一个 RPC 常量；新增 RPC 要么进 [apiTypeSet]，
   /// 要么在此显式登记（见 `test/http/api_type_gate_test.dart`）。
+  ///
+  /// 社交内容（评论 / 动态 / opus / 私信 / 空间）必须用主账号身份：heartbeat 槽位
+  /// 会被「无痕」切到 AnonymousAccount，归在 heartbeat 会让评论/私信/动态在无痕
+  /// 模式下整批变匿名。观看历史/进度等需要独立账号隔离的请求仍留在 heartbeat 的
+  /// HTTP 名单里。
   static const Set<String> grpcMainFallback = {
     GrpcUrl.audioPlayList,
     GrpcUrl.audioThumbUp,
     GrpcUrl.audioTripleLike,
     GrpcUrl.audioCoinAdd,
+
+    // gRPC：评论
+    GrpcUrl.mainList,
+    GrpcUrl.detailList,
+    GrpcUrl.foldList,
+    GrpcUrl.dialogList,
+    GrpcUrl.searchItem,
+    GrpcUrl.translateReply,
+
+    // gRPC：动态 / opus
+    GrpcUrl.dynRed,
+    GrpcUrl.opusDetail,
+    GrpcUrl.opusSpaceFlow,
+    GrpcUrl.likeList,
+    GrpcUrl.repostList,
+
+    // gRPC：私信
+    GrpcUrl.sendMsg,
+    GrpcUrl.shareList,
+    GrpcUrl.sessionMain,
+    GrpcUrl.sessionSecondary,
+    GrpcUrl.clearUnread,
+    GrpcUrl.sessionUpdate,
+    GrpcUrl.pinSession,
+    GrpcUrl.unpinSession,
+    GrpcUrl.deleteSessionList,
+    GrpcUrl.getImSettings,
+    GrpcUrl.setImSettings,
+    GrpcUrl.keywordBlockingList,
+    GrpcUrl.keywordBlockingAdd,
+    GrpcUrl.keywordBlockingDelete,
+    GrpcUrl.syncFetchSessionMsgs,
+    GrpcUrl.getTotalUnread,
+    GrpcUrl.sessionDetail,
+
+    // gRPC：空间搜索
+    GrpcUrl.searchArchive,
   };
 
   static const loginApi = {

@@ -62,7 +62,7 @@ class AccountManager extends Interceptor {
       );
     }
 
-    if (_rejectEmptyCsrf(options, handler)) return;
+    if (_rejectEmptyCsrf(options, handler, account)) return;
 
     final isApp = path.startsWith(HttpString.appBaseUrl);
 
@@ -272,8 +272,10 @@ class AccountManager extends Interceptor {
     return account;
   }
 
-  /// 空 csrf 的 POST 必然被服务端以 -101/-111 拒绝，且用户看不到回馈；
+  /// 空 csrf 的已登录写请求必然被服务端以 -101/-111 拒绝，且用户看不到回馈；
   /// 这类写请求在本地直接拒发，由 [dioError] 给出「登录已失效」文案。
+  /// 匿名账号没有 bili_jct 是基线状态，不拦（心跳/历史/直播点赞等匿名 POST
+  /// 按原样发出，不能因空 csrf 静默失败）。
   /// 写请求不一定带 csrf（app 端接口用 access_key 签名），不带则不拦。
   /// 各接口对 csrf 参数的命名不一致（web 接口用 `csrf`，`LoginHttp.logout` 用 `biliCSRF`）
   static const _csrfParamNames = ['csrf', 'biliCSRF'];
@@ -281,8 +283,9 @@ class AccountManager extends Interceptor {
   static bool _rejectEmptyCsrf(
     RequestOptions options,
     RequestInterceptorHandler handler,
+    Account account,
   ) {
-    if (options.method != 'POST') return false;
+    if (!account.isLogin || options.method != 'POST') return false;
     final data = options.data;
     final source = data is Map ? data : options.queryParameters;
     String? csrf;

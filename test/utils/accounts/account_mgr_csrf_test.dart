@@ -43,6 +43,8 @@ void main() {
     tempDir = await Directory.systemTemp.createTemp('piliplus-csrf-test-');
     Hive.init(tempDir.path);
     GStorage.setting = await Hive.openBox('setting');
+    // 匿名账号单例构造时会拉 buvid，测试里替掉避免真发网络请求
+    AnonymousAccount.fetchBuvid = (account) async {};
   });
 
   tearDownAll(() async {
@@ -50,7 +52,7 @@ void main() {
     await tempDir.delete(recursive: true);
   });
 
-  test('空 csrf 的 POST 在本地被拒发，不会打到网络', () async {
+  test('已登录账号空 csrf 的 POST 在本地被拒发，不会打到网络', () async {
     final adapter = _RecordingAdapter();
     final dio = Dio()
       ..httpClientAdapter = adapter
@@ -71,6 +73,22 @@ void main() {
     );
 
     expect(adapter.fetchCount, 0);
+  });
+
+  test('匿名账号带空 csrf 的 POST 维持基线发送语义，正常放行', () async {
+    final adapter = _RecordingAdapter();
+    final dio = Dio()
+      ..httpClientAdapter = adapter
+      ..interceptors.add(AccountManager());
+
+    final res = await dio.post(
+      'https://api.bilibili.com/x/v2/history/report',
+      data: {'csrf': '', 'aid': 1},
+      options: Options(extra: {'account': AnonymousAccount()}),
+    );
+
+    expect(adapter.fetchCount, 1);
+    expect(res.statusCode, 200);
   });
 
   test('有 csrf 的 POST 正常放行', () async {
