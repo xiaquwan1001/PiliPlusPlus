@@ -33,6 +33,26 @@ class _ProbeOrderedController extends _ProbeListController
   int count = 0;
 }
 
+
+/// 分页游标写在 onRefresh 子类钩子里的形态（dynamics_tab / member_dynamics 等）：
+/// 游标不在 CommonListController 字段里，只有经过子类 onRefresh 才能清掉。
+class _CursorListController extends _ProbeListController {
+  String? cursor = 'stale-cursor';
+  final List<String?> sentCursors = [];
+
+  @override
+  Future<LoadingState<String>> customGetData() {
+    sentCursors.add(cursor);
+    return super.customGetData();
+  }
+
+  @override
+  Future<void> onRefresh() {
+    cursor = null;
+    return super.onRefresh();
+  }
+}
+
 void main() {
   group('CommonListController.onReload 复位分页游标（F2-01）', () {
     test('已翻到第 3 页后 onReload → 请求 page==1 且 isEnd=false', () async {
@@ -113,6 +133,16 @@ void main() {
       final reload = controller.onReload();
       expect(controller.requestedPages, [1]);
       controller.requests.single.complete(const Success('p1'));
+      await reload;
+    });
+  });
+
+  group('onReload 必须经过子类 onRefresh 复位游标（动态切 up 旧缓存回归）', () {
+    test('onReload 清掉子类 onRefresh 里维护的游标', () async {
+      final controller = _CursorListController();
+      final reload = controller.onReload();
+      expect(controller.sentCursors, [null], reason: 'onReload 不得带着上一模式的游标发请求');
+      controller.requests.single.complete(const Success('fresh'));
       await reload;
     });
   });

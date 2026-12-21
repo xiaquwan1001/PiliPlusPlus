@@ -118,7 +118,13 @@ abstract class CommonController<R, T> extends GetxController
   }
 
   Future<void> onReload() {
-    return forceRetry();
+    // 重取语义仍是「回到第 1 页/丢弃在飞请求」，但不能绕过子类的 onRefresh：
+    // 各页的分页游标（offset/next 等）与筛选参数复位都写在 onRefresh 里，
+    // 走 forceRetry() → queryData() 会带着上一模式的游标发请求（动态切 up
+    // 显示旧页、评论换排序 -400 都属此类）。清守卫/代际后再走 onRefresh。
+    isLoading = false;
+    beginReqGen();
+    return onRefresh();
   }
 
   @override
