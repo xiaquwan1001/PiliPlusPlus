@@ -50,40 +50,60 @@ class Request {
     accountManager = AccountManager();
     dio.interceptors.add(accountManager);
 
-    if (Accounts.main.isLogin) {
-      final coin = Pref.userInfoCache?.money;
-      if (coin == null) {
-        setCoin();
-      } else {
-        GlobalData().coins = coin;
-      }
-    }
-
     return activateCookies(
       refresh: Accounts.refresh,
+      restoreCoins: restoreStartupCoins,
       setWebCookie: () async {
         await LoginUtils.setWebCookie();
       },
     );
   }
 
-  /// 按真实依赖顺序激活 cookie：`refresh` 完成后才调 `setWebCookie`。
+  /// 按真实依赖顺序激活 cookie：`refresh` 完成后才恢复硬币快照、再调 `setWebCookie`。
   /// 单点失败降级继续（不抛到启动链），但用 debugPrint 留痕可观测。
   @visibleForTesting
   static Future<void> activateCookies({
     required Future<void> Function() refresh,
     required Future<void> Function() setWebCookie,
+    Future<void> Function()? restoreCoins,
   }) async {
     try {
       await refresh();
     } catch (e, s) {
       debugPrint('setCookie: Accounts.refresh 失败（降级继续）: $e\n$s');
     }
+    if (restoreCoins != null) {
+      try {
+        await restoreCoins();
+      } catch (e, s) {
+        debugPrint('setCookie: 硬币快照恢复失败（降级继续）: $e\n$s');
+      }
+    }
     try {
       await setWebCookie();
     } catch (e, s) {
       debugPrint('setCookie: setWebCookie 失败（降级继续）: $e\n$s');
     }
+  }
+
+  /// 启动硬币快照：必须在 `Accounts.refresh()` 之后调用——冷启动时 refresh 前
+  /// `Accounts.main` 还是匿名（isLogin=false），提前求值会永远跳过恢复分支。
+  /// 缓存命中直接回填 [GlobalData.coins]，无缓存再请求一次 [setCoin]；
+  /// 依赖均以可注入参数暴露，测试不触网。
+  @visibleForTesting
+  static Future<void> restoreStartupCoins({
+    bool Function()? isLogin,
+    double? Function()? cachedMoney,
+    Future<void> Function()? fetchCoin,
+  }) async {
+    final loggedIn = (isLogin ?? () => Accounts.main.isLogin)();
+    if (!loggedIn) return;
+    final money = (cachedMoney ?? () => Pref.userInfoCache?.money)();
+    if (money != null) {
+      GlobalData().coins = money;
+      return;
+    }
+    await (fetchCoin ?? setCoin)();
   }
 
   static Future<void> setCoin() async {

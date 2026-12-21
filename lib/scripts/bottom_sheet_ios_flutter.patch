@@ -1,5 +1,5 @@
 diff --git a/packages/flutter/lib/src/cupertino/route.dart b/packages/flutter/lib/src/cupertino/route.dart
-index 3f8cfa7..9d7f3a4 100644
+index 3f8cfa7496f..9d7f3a45310 100644
 --- a/packages/flutter/lib/src/cupertino/route.dart
 +++ b/packages/flutter/lib/src/cupertino/route.dart
 @@ -201,7 +201,7 @@ mixin CupertinoRouteTransitionMixin<T> on PageRoute<T> {
@@ -91,7 +91,7 @@ index 3f8cfa7..9d7f3a4 100644
  /// animation.
  ///
 diff --git a/packages/flutter/lib/src/material/scaffold.dart b/packages/flutter/lib/src/material/scaffold.dart
-index eb75501..ff45020 100644
+index 77fe00ecebe..f5776b27c44 100644
 --- a/packages/flutter/lib/src/material/scaffold.dart
 +++ b/packages/flutter/lib/src/material/scaffold.dart
 @@ -2516,6 +2516,7 @@ class ScaffoldState extends State<Scaffold>
@@ -102,3 +102,71 @@ index eb75501..ff45020 100644
              onRemove: () {
                if (!removedEntry && _currentBottomSheet?._widget == bottomSheet && !doingDispose) {
                  removeCurrentBottomSheet();
+diff --git a/packages/flutter/lib/src/widgets/routes.dart b/packages/flutter/lib/src/widgets/routes.dart
+index 424d498a00c..11d0e8a198c 100644
+--- a/packages/flutter/lib/src/widgets/routes.dart
++++ b/packages/flutter/lib/src/widgets/routes.dart
+@@ -709,7 +709,11 @@ class LocalHistoryEntry {
+   /// Creates an entry in the history of a [LocalHistoryRoute].
+   ///
+   /// The [impliesAppBarDismissal] defaults to true if not provided.
+-  LocalHistoryEntry({this.onRemove, this.impliesAppBarDismissal = true});
++  LocalHistoryEntry({
++    this.onRemove,
++    this.impliesAppBarDismissal = true,
++    this.popGestureEnabled = false,
++  });
+ 
+   /// Called when this entry is removed from the history of its associated [LocalHistoryRoute].
+   final VoidCallback? onRemove;
+@@ -722,6 +726,8 @@ class LocalHistoryEntry {
+   /// Defaults to true.
+   final bool impliesAppBarDismissal;
+ 
++  final bool popGestureEnabled;
++
+   /// Remove this entry from the history of its associated [LocalHistoryRoute].
+   void remove() {
+     _owner?.removeLocalHistoryEntry(this);
+@@ -949,6 +955,14 @@ mixin LocalHistoryRoute<T> on Route<T> {
+   @override
+   bool didPop(T? result) {
+     if (_localHistory != null && _localHistory!.isNotEmpty) {
++      if (result == gesturePop) {
++        for (var e in _localHistory!) {
++          e._owner = null;
++        }
++        _localHistory!.clear();
++        _localHistory = null;
++        return super.didPop(result);
++      }
+       final LocalHistoryEntry entry = _localHistory!.removeLast();
+       assert(entry._owner == this);
+       entry._owner = null;
+@@ -970,6 +984,13 @@ mixin LocalHistoryRoute<T> on Route<T> {
+   bool get willHandlePopInternally {
+     return _localHistory != null && _localHistory!.isNotEmpty;
+   }
++
++  bool get popGestureEnabled_ {
++    if (popDisposition == RoutePopDisposition.doNotPop) {
++      return false;
++    }
++    return _localHistory?.lastOrNull?.popGestureEnabled ?? false;
++  }
+ }
+ 
+ class _DismissModalAction extends DismissAction {
+@@ -989,6 +1010,12 @@ class _DismissModalAction extends DismissAction {
+   }
+ }
+ 
++class _GesturePop {
++  const _GesturePop();
++}
++
++const Object gesturePop = _GesturePop();
++
+ enum _ModalRouteAspect {
+   /// Specifies the aspect corresponding to [ModalRoute.isCurrent].
+   isCurrent,
