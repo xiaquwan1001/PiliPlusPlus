@@ -1,4 +1,6 @@
 import 'package:piliplusplus/utils/storage.dart';
+import 'package:piliplusplus/utils/storage_key.dart';
+import 'package:piliplusplus/utils/storage_pref.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'fake_box.dart';
 
@@ -78,5 +80,25 @@ void main() {
     // 基线已是串行，这一例不区分新旧实现；等一拍是为了让潜在的并行实现也暴露。
     await Future<void>.delayed(Duration.zero);
     expect(video.get('playRepeat'), 2, reason: '前一个箱失败时后一个箱保持原样');
+  });
+
+  test('导入含旧 key recommendCardWidth 的归档：迁移到 smallCardWidth 并可读到', () async {
+    setting.data[SettingBoxKey.recommendCardWidth] = 199.0;
+
+    await GStorage.importAllJsonSettings({
+      'setting': {SettingBoxKey.recommendCardWidth: 220.0},
+    });
+
+    expect(
+      setting.get(SettingBoxKey.smallCardWidth),
+      220.0,
+      reason: '导入后必须立即把旧 key 搬到新 key',
+    );
+    expect(
+      setting.containsKey(SettingBoxKey.recommendCardWidth),
+      isFalse,
+      reason: '迁移后旧 key 应被删除',
+    );
+    expect(Pref.smallCardWidth, 220.0, reason: '本次运行读取即拿到迁移后的值');
   });
 }

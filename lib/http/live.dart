@@ -743,6 +743,7 @@ abstract final class LiveHttp {
       queryParameters: await WbiSign.makSign(
         liveTraceEParams(traceReq: traceReq, csrf: heartbeat.csrf),
       ),
+      options: Options(extra: {Request.wbiNoReplayExtra: true}),
     );
     // 成功分支带 seqId++ 副作用 + try/catch 降级，保留手写。
     if (res.data['code'] == 0) {
@@ -785,6 +786,7 @@ abstract final class LiveHttp {
         'web_location': '444.8',
         'csrf': heartbeat.csrf,
       }),
+      options: Options(extra: {Request.wbiNoReplayExtra: true}),
     );
     // 成功分支带 seqId++ 副作用 + try/catch 降级，保留手写。
     if (res.data['code'] == 0) {

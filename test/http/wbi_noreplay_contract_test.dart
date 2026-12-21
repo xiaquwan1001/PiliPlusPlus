@@ -23,13 +23,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// 不做重放标记的 wbi 写调用点白名单：`<文件相对路径>|<第一个参数>` ⇒ 理由。
 ///
 /// 键用「文件 + 接口常量」而不是行号：行号会随无关改动漂移，键不该跟着动。
-const Map<String, String> _whitelist = {
-  'lib/http/live.dart|Api.liveTraceE':
-      '直播轨迹 / 在线时长打点（遥测上报）：重复上报只是多一条打点，不改变任何'
-      '业务状态（幂等观测），重放不会造成重复提交。仍属「待标」——见 B7 报告的漏标清单。',
-  'lib/http/live.dart|Api.liveTraceX':
-      '同上：直播轨迹 benchmark 打点（遥测上报），重放无业务副作用。待下一批补标记。',
-};
+const Map<String, String> _whitelist = {};
 
 /// 正向清单：现网应带 `wbiNoReplayExtra` 的 wbi 调用点（7 处，含 1 处 GET 化写）。
 ///
@@ -37,6 +31,8 @@ const Map<String, String> _whitelist = {
 const List<String> _expectedMarkedSites = [
   'lib/http/live.dart|Api.sendLiveMsg',
   'lib/http/live.dart|Api.liveLikeReport',
+  'lib/http/live.dart|Api.liveTraceE',
+  'lib/http/live.dart|Api.liveTraceX',
   'lib/http/dynamics.dart|Api.editDyn',
   'lib/http/msg.dart|HttpString.tUrl + Api.removeMsg',
   'lib/http/msg.dart|Api.ackSessionMsg',

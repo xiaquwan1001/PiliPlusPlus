@@ -167,6 +167,13 @@ bool isRedirectStatus(int? status) =>
 bool isReplayableBody(Object? data) =>
     data == null || data is String || data is List<int> || data is Map;
 
+/// 429 跨请求熔断只拦截普通 API 请求；流式下载（[ResponseType.stream]）与
+/// 二进制下载/字幕（[ResponseType.bytes]）不参与熔断，gate 打开时也不能
+/// 在本地被拒，否则下载与字幕会随 API 限流一起失败。
+bool isRateLimitGated(RequestOptions options) =>
+    options.responseType != ResponseType.stream &&
+    options.responseType != ResponseType.bytes;
+
 /// 把 [redirectRequestShape] 落到请求上：丢 body 时同时剥掉 content-type/
 /// content-length，否则重定向后的 GET 会带一个空 body 的实体头。
 void applyRedirectShape(RequestOptions options, int status) {
@@ -235,10 +242,12 @@ class RetryInterceptor extends Interceptor {
 
   @override
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
-    final remaining = rateLimitGate.remaining;
-    if (remaining > Duration.zero) {
-      // 熔断期内的新请求不再发出：立刻失败，文案与其他 429 一致。
-      return handler.reject(rateLimitedError(options));
+    if (isRateLimitGated(options)) {
+      final remaining = rateLimitGate.remaining;
+      if (remaining > Duration.zero) {
+        // 熔断期内的新请求不再发出：立刻失败，文案与其他 429 一致。
+        return handler.reject(rateLimitedError(options));
+      }
     }
     handler.next(options);
   }
@@ -302,7 +311,7 @@ class RetryInterceptor extends Interceptor {
           status: status,
           headers: response.headers,
         );
-        if (!rateLimitGate.tryEnter(delay)) {
+        if (isRateLimitGated(options) && !rateLimitGate.tryEnter(delay)) {
           // 已有一条在退避：其余请求立即失败，不再排新的退避窗口。
           return handler.reject(rateLimitedError(options));
         }

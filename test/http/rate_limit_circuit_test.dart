@@ -160,6 +160,54 @@ void main() {
       expect(adapter.calls, 1);
     });
 
+    test('熔断打开时 stream/bytes 请求仍照发，只有普通 API 被本地 reject', () async {
+      final adapter = ScriptedAdapter(
+        (_, _) => ResponseBody.fromString('binary-body', 200),
+      );
+      final gate = RateLimitGate(clock: () => _frozen);
+      final dio = _dioWithGate(adapter, gate);
+      gate.tryEnter(const Duration(seconds: 30));
+
+      final stream = await dio.get<dynamic>(
+        '/download',
+        options: Options(responseType: ResponseType.stream),
+      );
+      expect(stream.statusCode, 200, reason: '下载流不得被本地熔断拒绝');
+
+      final bytes = await dio.get<dynamic>(
+        '/subtitle',
+        options: Options(responseType: ResponseType.bytes),
+      );
+      expect(bytes.statusCode, 200, reason: '字幕/二进制下载不得被本地熔断拒绝');
+
+      expect(adapter.calls, 2, reason: 'stream/bytes 必须真实发出');
+      expect(gate.isOpen, isTrue, reason: '不参与熔断也不得关闭已有闸门');
+
+      await expectLater(
+        dio.get<dynamic>('/api'),
+        throwsA(_isRateLimited()),
+      );
+      expect(adapter.calls, 2, reason: '普通 API 仍应被熔断拦截');
+    });
+
+    test('bytes 请求的 429 不占用全局熔断闸门', () async {
+      final adapter = ScriptedAdapter(
+        (_, call) => call == 1
+            ? jsonBody({'code': -429}, 429)
+            : jsonBody({'code': 0}, 200),
+      );
+      final gate = RateLimitGate(clock: () => _frozen);
+      final dio = _dioWithGate(adapter, gate, retryCount: 1, retryDelayMs: 10);
+
+      final res = await dio.get<dynamic>(
+        '/subtitle',
+        options: Options(responseType: ResponseType.bytes),
+      );
+      expect(res.statusCode, 200);
+      expect(adapter.calls, 2, reason: 'bytes 请求仍按 retryCount 重试');
+      expect(gate.isOpen, isFalse, reason: '下载/字幕 429 不得拉黑普通 API');
+    });
+
     test('503 退避不开闸（只有 429 才做跨请求熔断）', () async {
       final adapter = ScriptedAdapter(
         (_, _) => jsonBody({'code': -1, 'message': 'busy'}, 503),
