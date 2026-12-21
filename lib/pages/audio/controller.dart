@@ -693,6 +693,8 @@ class AudioController extends GetxController
 
   void playIndex(int index, {List<Int64>? subId}) {
     if (index == this.index && subId == null) return;
+    // 切歌就是换媒体：旧媒体上的「等播完」等待态作废，避免切回旧曲时复活。
+    shutdownTimerService.onMediaDetached();
     _beginPlayGeneration();
     this.index = index;
     final audioItem = playlist![index];

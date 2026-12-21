@@ -45,6 +45,7 @@ class ShutdownTimerService {
 
   /// 到点后是否在等「当前视频播完」。等待态绑定到当时的媒体身份：
   /// 换了视频 / 页面（cid 变了）就自动失效，不会让下一个视频播完时退出 App。
+  /// 失效时立刻清掉，避免切回旧 cid 时状态复活。
   bool _waiting = false;
   Object? _waitingMedia;
 
@@ -52,9 +53,15 @@ class ShutdownTimerService {
   /// 只有等待态用它判归属，定时器本身与页面无关。
   Object? Function()? mediaKey;
 
-  bool get isWaiting =>
-      _waiting &&
-      (_waitingMedia == null || _waitingMedia == _currentMediaKey());
+  bool get isWaiting {
+    if (!_waiting) return false;
+    if (_waitingMedia != null && _waitingMedia != _currentMediaKey()) {
+      // 媒体已经换过：旧等待态就此作废，切回旧 cid 也不能复活。
+      _clearWaiting();
+      return false;
+    }
+    return true;
+  }
 
   /// 「额外等待视频播放完毕」是**媒体级**开关：只有在设置它的那个媒体上仍然有效。
   /// 谁置谁清——换媒体（或页面换了 cid）就自动作废，不会把上一个视频的选择
@@ -62,8 +69,14 @@ class ShutdownTimerService {
   bool _waitUntilCompleted = false;
   Object? _waitUntilCompletedMedia;
 
-  bool get _waitUntilCompletedActive =>
-      _waitUntilCompleted && _waitUntilCompletedMedia == _currentMediaKey();
+  bool get _waitUntilCompletedActive {
+    if (!_waitUntilCompleted) return false;
+    if (_waitUntilCompletedMedia != _currentMediaKey()) {
+      _setWaitUntilCompleted(false);
+      return false;
+    }
+    return true;
+  }
 
   void _setWaitUntilCompleted(bool value) {
     _waitUntilCompleted = value;
@@ -98,13 +111,13 @@ class ShutdownTimerService {
     _stopTimer();
   }
 
-  /// 播放器 / 页面离开了当前媒体：只清属于它的等待态，
+  /// 播放器 / 页面离开了当前媒体：清掉等待态，
   /// **不动**定时器与 deadline —— 定时关闭是全局设置，进一次音频页不该把它取消。
+  ///
+  /// 即使此刻媒体已经换成别的，残留的旧 `_waitingMedia` 也一并清掉，
+  /// 否则切回旧 cid 时等待态会复活并误触发定时关闭。
   void onMediaDetached() {
-    if (!_waiting) return;
-    if (_waitingMedia == null || _waitingMedia == _currentMediaKey()) {
-      _clearWaiting();
-    }
+    _clearWaiting();
   }
 
   /// 收尾：计时器与 deadline 一起清。deadline 必须无条件清 —— 只清计时器会留下

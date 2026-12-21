@@ -54,6 +54,7 @@ import 'package:piliplusplus/plugin/pl_player/models/data_status.dart';
 import 'package:piliplusplus/plugin/pl_player/models/play_status.dart';
 import 'package:piliplusplus/plugin/pl_player/utils/play_url_age.dart';
 import 'package:piliplusplus/services/download/download_service.dart';
+import 'package:piliplusplus/services/shutdown_timer_service.dart';
 import 'package:piliplusplus/utils/accounts.dart';
 import 'package:piliplusplus/utils/connectivity_utils.dart';
 import 'package:piliplusplus/utils/extension/nested_scroll_ext.dart';
@@ -139,6 +140,16 @@ class VideoDetailController extends GetxController
 
   final plPlayerController = PlPlayerController.getInstance()
     ..brightness.value = -1;
+
+  /// 本页注入共享播放器前的 `refetchDataSource`（通常是 null 或别的页面）。
+  /// 只用于 [onClose] 时按值复原：共享播放器是进程单例，不能剥掉后来者装的回调。
+  Future<DataSource> Function()? _prevRefetchDataSource;
+
+  /// 本页实际装给共享播放器的回调对象。
+  ///
+  /// `_refetchDataSource` 是 extension 成员，Dart 对 extension 方法 tear-off
+  /// 不保证 `==` 相等；保存同一份闭包再比对，才能准确判断「当前回调仍是本页的」。
+  Future<DataSource> Function()? _injectedRefetchDataSource;
   bool get setSystemBrightness => plPlayerController.setSystemBrightness;
   bool get removeSafeArea => plPlayerController.removeSafeArea;
   double get uiScale => plPlayerController.uiScale;
@@ -400,6 +411,8 @@ class VideoDetailController extends GetxController
   @override
   void onInit() {
     super.onInit();
+    // 新视频页接管媒体：上一个媒体留下的「等播完」等待态不能跟着复活。
+    shutdownTimerService.onMediaDetached();
     args = Get.arguments;
     videoType = args['videoType'];
     if (videoType == VideoType.pgc) {
@@ -429,7 +442,9 @@ class VideoDetailController extends GetxController
       getMediaList();
     }
     if (!isFileSource) {
-      plPlayerController.refetchDataSource = _refetchDataSource;
+      _prevRefetchDataSource = plPlayerController.refetchDataSource;
+      _injectedRefetchDataSource = _refetchDataSource;
+      plPlayerController.refetchDataSource = _injectedRefetchDataSource;
     }
 
     tabCtr = TabController(
@@ -724,6 +739,12 @@ class VideoDetailController extends GetxController
 
   @override
   void onClose() {
+    // 只归还自己装的回调：播放器是进程单例，页面关闭后不能让它继续调用
+    // 已关闭控制器的 `_refetchDataSource`（会去取已失效页面的 playurl）。
+    if (plPlayerController.refetchDataSource == _injectedRefetchDataSource) {
+      plPlayerController.refetchDataSource = _prevRefetchDataSource;
+    }
+    _injectedRefetchDataSource = null;
     cid.close();
     if (isFileSource) {
       cacheLocalProgress();
@@ -741,6 +762,8 @@ class VideoDetailController extends GetxController
   }
 
   void onReset({bool isStein = false}) {
+    // 切 P / 换集 / 换本地文件都是换媒体：旧的等待态随旧媒体作废。
+    shutdownTimerService.onMediaDetached();
     if (isFileSource) {
       cacheLocalProgress();
     }

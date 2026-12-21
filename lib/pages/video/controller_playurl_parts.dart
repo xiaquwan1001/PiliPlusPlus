@@ -122,6 +122,11 @@ extension VideoDetailControllerPlayUrlParts on VideoDetailController {
   }
 
   Future<DataSource> _refetchDataSource() async {
+    if (isClosed) {
+      // 共享播放器上可能因页面叠层/直播复原还留着已关闭页面的回调，
+      // 关闭后绝不能再拿旧页面的 cid/状态去取 playurl。
+      throw StateError('视频页已关闭');
+    }
     final ok = await queryVideoUrl(
       fromReset: true,
       initPlayer: false,

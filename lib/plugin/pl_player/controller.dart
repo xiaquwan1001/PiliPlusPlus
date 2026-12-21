@@ -535,8 +535,8 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   late final horizontalSeasonPanel = Pref.horizontalSeasonPanel;
   late final preInitPlayer = Pref.preInitPlayer;
   late final showRelatedVideo = Pref.showRelatedVideo;
-  late final showVideoReply = Pref.showVideoReply;
-  late final showBangumiReply = Pref.showBangumiReply;
+  bool get showVideoReply => Pref.showVideoReply;
+  bool get showBangumiReply => Pref.showBangumiReply;
   late final reverseFromFirst = Pref.reverseFromFirst;
   late final horizontalPreview = Pref.horizontalPreview;
   bool get showDmChart => Pref.showDmChart;
@@ -544,7 +544,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   bool get showFsScreenshotBtn => Pref.showFsScreenshotBtn;
   bool get showFsLockBtn => Pref.showFsLockBtn;
   late final keyboardControl = Pref.keyboardControl;
-  late final uiScale = Pref.uiScale;
+  double get uiScale => Pref.uiScale;
 
   late final bool autoEnterFullScreen = Pref.autoEnterFullScreen;
   late final bool autoExitFullscreen = Pref.autoExitFullscreen;
@@ -598,6 +598,9 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     SettingBoxKey.btmProgressBehavior,
     SettingBoxKey.mergeDanmaku,
     SettingBoxKey.enableTapDm,
+    SettingBoxKey.showVideoReply,
+    SettingBoxKey.showBangumiReply,
+    SettingBoxKey.uiScale,
   };
 
   StreamSubscription<BoxEvent>? _livePrefsSettingSub;
