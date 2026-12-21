@@ -325,3 +325,9 @@ WebDAV 远端备份目录沿用旧名（否则同一账号下的历史备份会�
 门禁 `test/pages/dynamics/dynamic_item_gap_color_test.dart` 改为反向不变量：分隔带**必须**与页面底不同、
 合成后最大单通道差 ≥ 4（可辨阈值），并保留 `RepaintBoundary.toImage` 真实像素取样；阴性对照（getter 改回 `surface`）
 实测 5 例变红。
+
+## 9. 2026-12-21 P40 Pro 真机裁定与踩坑
+
+实机裁定/证据见 `docs/p40pro-decisions-2026-12-21.md`：紧凑模式无效已回退上游；
+纯黑派生/导入不清箱/路由去重/缓存清理保留并标 `DIVERGE`；`msgSysUpdateCursor` POST 405、fav JSON、
+liveLikeReport query 均无实证或退化，已回退上游并在代码标 `PITFALL`。

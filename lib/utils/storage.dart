@@ -96,8 +96,9 @@ abstract final class GStorage {
 
   /// 导入整箱设置。`map` 来自外部文件（归档/手改 JSON），因此：
   /// ① 只接受 Map 形态的箱内容，其它形态整箱跳过（否则 `putAll` 直接抛类型错）；
-  /// ② **不清箱**：先备份整箱再 `putAll`，失败回滚备份并 rethrow，避免「clear 成功、
-  ///    putAll 失败 ⇒ 设置全空」（B3-03）；未出现在归档里的键保留旧值；
+  /// ② **不清箱**（DIVERGE upstream，P40 实测 `{"setting":{}}` 后旧键仍在）：先备份
+  ///    整箱再 `putAll`，失败回滚备份并 rethrow，避免 clear 成功、putAll 失败 ⇒ 设置全空；
+  ///    未出现在归档里的键保留旧值；
   /// ③ 两个箱**串行**处理，前一个箱失败时后一个箱保持原样；
   /// ④ 落盘后立刻跑一次 [Pref.sanitizeEnumIndexPrefs]，越界枚举下标回默认值；
   ///    并跑 [Pref.migrateLegacyCardWidth]，把归档里的旧 key 搬到新 key。

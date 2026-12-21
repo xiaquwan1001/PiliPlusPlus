@@ -446,11 +446,8 @@ abstract final class FavHttp {
         },
         "action": action, // 3 fav, 4 unfav
       },
-      // 请求体是嵌套 Map：不声明 jsonContentType 时 dio 会按
-      // `urlEncodeMap` 编成 PHP 风格扁平键（`entity[type][biz]=2`），与同文件
-      // 其它写接口的声明不一致（B4-04）。服务端对这份表单的处理方式未抓包
-      // 定性（[推断]），本改动只保证「嵌套 Map 的 post 必须声明 JSON」。
-      options: Options(contentType: Headers.jsonContentType),
+      // PITFALL(B4-04)：JSON/form 均未抓包定性（P40 匿名实测都止步 -101），
+      // 按上游原版保留 dio 默认表单编码，勿再仅凭推断改 jsonContentType。
     );
     return wrapResponse<void>(res, (_) {});
   }

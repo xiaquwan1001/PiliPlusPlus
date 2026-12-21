@@ -80,19 +80,6 @@ List<SettingsModel> get styleSettings => [
     onTap: showUiScaleDialog,
   ),
   NormalModel(
-    title: '紧凑模式',
-    getSubtitle: () {
-      final mode = switch (Pref.compactMode) {
-        null => '自动',
-        true => '强制紧凑',
-        false => '强制常规',
-      };
-      return '当前：$mode。自动：有效宽 < 320 dp 时收紧间距与图标';
-    },
-    leading: const Icon(Icons.compress_outlined),
-    onTap: showCompactModeDialog,
-  ),
-  NormalModel(
     title: '页面过渡动画',
     leading: const Icon(Icons.animation),
     getSubtitle: () => '当前：${Pref.pageTransition.name}',

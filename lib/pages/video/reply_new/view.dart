@@ -22,8 +22,6 @@ import 'package:piliplusplus/pages/emote/controller.dart';
 import 'package:piliplusplus/pages/emote/view.dart';
 import 'package:piliplusplus/pages/video/controller.dart';
 import 'package:piliplusplus/pages/video/reply_search_item/view.dart';
-import 'package:piliplusplus/utils/compact_layout.dart'
-    show compactWidthThreshold;
 import 'package:piliplusplus/utils/duration_utils.dart';
 import 'package:piliplusplus/utils/grid.dart';
 import 'package:piliplusplus/utils/latex_to_unicode.dart';
@@ -543,10 +541,7 @@ class ComposerToolbarRow extends StatelessWidget {
   });
 
   /// 窄档阈值（有效宽，dp）：< 340 时图标收窄 + extraIcons 移入更多面板。
-  ///
-  /// 取自 [compactWidthThreshold] + 20 dp 余量：宽档 6 个图标 + 间隙 + 「发送」
-  /// 需要 ≈348 dp，紧凑阈值 320 dp 之上到 340 dp 之间已装不下宽档。
-  static const narrowBreakpoint = compactWidthThreshold + 20;
+  static const narrowBreakpoint = 340.0;
 
   /// 任何档位都常驻工具条的入口（表情/图片/@/更多）。
   final List<Widget> mainIcons;

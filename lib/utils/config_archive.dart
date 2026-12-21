@@ -134,7 +134,7 @@ abstract final class ConfigArchive {
     }
 
     await apply(settingFileName, _importSettings);
-    // 设置整箱已换，刷新 GlobalData 里构造期快照的 Pref 字段（B3-08）
+    // 设置已导入（不清箱，DIVERGE），刷新 GlobalData 构造期快照的 Pref 字段（B3-08）
     GlobalData().reloadFromPref();
     await apply(accountFileName, Accounts.importJsonAccount);
     await apply(blacklistFileName, _importBlacklist);

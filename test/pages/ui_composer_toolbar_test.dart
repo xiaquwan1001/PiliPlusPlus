@@ -31,8 +31,7 @@ import 'package:hive_ce/hive.dart';
 /// 的裸 Row，6×36 图标 + 8 间隙）→ (300,1.0) RenderFlex overflow，本文件变红。
 void main() {
   setUpAll(() {
-    // Batch11 M2：ToolbarIconButton → AppMetrics → isCompactLayout 现在读
-    // Pref.compactMode；Pref 静态箱首次访问时从 GStorage 取值，必须先注入。
+    // Pref 静态箱首次访问时从 GStorage 取值，必须先注入。
     GStorage.setting = _FakeBox<dynamic>('setting');
     GStorage.video = _FakeBox<dynamic>('video');
     GStorage.localCache = _FakeBox<dynamic>('localCache');

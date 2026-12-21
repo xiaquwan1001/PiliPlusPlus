@@ -120,11 +120,11 @@ abstract final class MsgHttp {
   }
 
   static Future<LoadingState<void>> msgSysUpdateCursor(int cursor) async {
-    // 「更新已读游标」是写操作：csrf 不能进 GET query（B4-15）。
-    final res = await Request().post(
+    // PITFALL(B4-15)：实测该接口 POST 返回 HTTP 405，只接受 GET；csrf 进
+    // GET query 是上游原版且服务端要求，别再凭“写接口不能用 GET”改 POST。
+    final res = await Request().get(
       Api.msgSysUpdateCursor,
-      data: {'csrf': Accounts.main.csrf, 'cursor': cursor},
-      options: Options(contentType: Headers.formUrlEncodedContentType),
+      queryParameters: {'csrf': Accounts.main.csrf, 'cursor': cursor},
     );
     return wrapResponse<void>(res, (_) {});
   }

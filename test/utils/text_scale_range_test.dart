@@ -24,7 +24,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUpAll(() {
-    // `AppMetrics.isCompactLayout` → `Pref.compactMode` → GStorage 静态箱。
+    // Pref 静态箱首次访问时从 GStorage 取值，必须先注入。
     GStorage.setting = FakeBox<dynamic>('setting');
     GStorage.video = FakeBox<dynamic>('video');
     GStorage.localCache = FakeBox<dynamic>('localCache');

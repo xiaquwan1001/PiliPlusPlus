@@ -756,6 +756,8 @@ abstract final class PageUtils {
   );
 
   @pragma('vm:prefer-inline')
+  // DIVERGE(upstream)：同路由同参数默认去重（P40 实测双击视频卡只开一层；
+  // 需要强制重复打开时传 off:true）。
   static Future<T?>? toDupNamed<T>(
     String page, {
     dynamic arguments,

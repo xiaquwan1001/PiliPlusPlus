@@ -517,12 +517,11 @@ abstract final class LiveHttp {
     required Object uid,
     Object? anchorId,
   }) async {
-    // 签名参数放 `queryParameters`，与同文件 `sendLiveMsg` 对齐（B4-15）。
-    // 原先放 `data` + `formUrlEncoded`：wbi 签名只能覆盖 query 里的标量，
-    // 签名键集合与实际发送键集合不一致。
+    // PITFALL(B4-15)：匿名实测 body/form 与 query 两种形态都能过 WBI 校验
+    // （均到账号校验 -101），无实证证明需搬 query ⇒ 按上游保留 body。
     final res = await Request().post(
       Api.liveLikeReport,
-      queryParameters: await WbiSign.makSign({
+      data: await WbiSign.makSign({
         'click_time': clickTime,
         'room_id': roomId,
         'uid': uid,
@@ -530,7 +529,10 @@ abstract final class LiveHttp {
         'web_location': 444.8,
         'csrf': Accounts.heartbeat.csrf,
       }),
-      options: Options(extra: {Request.wbiNoReplayExtra: true}),
+      options: Options(
+        extra: {Request.wbiNoReplayExtra: true},
+        contentType: Headers.formUrlEncodedContentType,
+      ),
     );
     return wrapResponse<void>(res, (_) {});
   }

@@ -483,36 +483,6 @@ Future<void> showCardWidthDialog(
   }
 }
 
-/// 紧凑模式三态：null=自动 / true=强制紧凑 / false=强制常规。
-
-Future<void> showCompactModeDialog(
-  BuildContext context,
-  VoidCallback setState,
-) async {
-  // SelectDialog 的 pop 是 `v ?? value`，T 为 bool? 时选「自动」（null）会被
-  // 吞成旧值，改用 0/1/2 索引承载三态。
-  final res = await showDialog<int>(
-    context: context,
-    builder: (context) => SelectDialog<int>(
-      title: '紧凑模式',
-      value: switch (Pref.compactMode) {
-        null => 0,
-        true => 1,
-        false => 2,
-      },
-      values: const [(0, '自动（默认）'), (1, '强制紧凑'), (2, '强制常规')],
-    ),
-  );
-  if (res == null) return;
-  // 选「自动」时删 key（箱内无值 = null），不得写成 false。
-  if (res == 0) {
-    await GStorage.setting.delete(SettingBoxKey.compactMode);
-  } else {
-    await GStorage.setting.put(SettingBoxKey.compactMode, res == 1);
-  }
-  setState();
-}
-
 /// 顶/底栏收起：一个入口管三件事（谁收起 + 收起节奏）。
 ///
 /// 2026-12-14 简化：早先是并列三个控件（「顶/底栏收起类型」Popup + 「首页顶栏收起」

@@ -238,10 +238,6 @@ abstract final class Pref {
     _setting.delete(SettingBoxKey.recommendCardWidth);
   }
 
-  /// 紧凑模式三态：null=自动（按有效宽 <320dp）/ true=强制紧凑 /
-  /// false=强制常规。箱内无该 key 时返回 null，不得当作 false。
-  static bool? get compactMode => _setting.get(SettingBoxKey.compactMode);
-
   static UpPanelPosition get upPanelPosition => PrefDecode.atIndex(
     _setting.get(SettingBoxKey.upPanelPosition),
     UpPanelPosition.values,
@@ -589,6 +585,7 @@ abstract final class Pref {
   static bool get isPureBlackTheme =>
       _setting.get(SettingBoxKey.isPureBlackTheme, defaultValue: false);
 
+  // DIVERGE(upstream)：纯黑主题可选增强（默认关）；P40 实测开关改变容器/文字层级色
   static bool get pureBlackSeedDerived =>
       _setting.get(SettingBoxKey.pureBlackSeedDerived, defaultValue: false);
 
@@ -695,6 +692,7 @@ abstract final class Pref {
   static bool get showPgcTimeline =>
       _setting.get(SettingBoxKey.showPgcTimeline, defaultValue: true);
 
+  // DIVERGE(upstream)：默认上限 1 GiB→512 MiB，且会话期超限整库清空（P40 实测有效）
   static num get maxCacheSize =>
       _setting.get(SettingBoxKey.maxCacheSize) ?? 1 << 29;
 
