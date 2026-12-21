@@ -106,6 +106,14 @@ class WhisperController extends CommonWhisperController<SessionMainReply> {
       ImGrpc.sessionMain(offset: offset);
 
   @override
+  Object? capturePaginationCursor() => offset;
+
+  @override
+  void restorePaginationCursor(Object? snapshot) {
+    offset = snapshot as PbMap<int, Offset>?;
+  }
+
+  @override
   Future<void> onRefresh() {
     offset = null;
     queryMsgFeedUnread();

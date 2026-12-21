@@ -1,7 +1,10 @@
 import 'dart:async';
 
 import 'package:piliplusplus/grpc/bilibili/main/community/reply/v1.pb.dart'
-    show ReplyInfo;
+    show CursorReply, DetailListReply, ReplyInfo;
+import 'package:piliplusplus/grpc/bilibili/pagination.pb.dart'
+    show FeedPaginationReply;
+import 'package:fixnum/fixnum.dart' show Int64;
 import 'package:piliplusplus/http/loading_state.dart';
 import 'package:piliplusplus/pages/video/reply_reply/controller.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,18 +12,39 @@ import 'package:flutter_test/flutter_test.dart';
 /// 探针控制器：只记录「这次翻页请求带出去的 offset」，不发网络请求。
 class _OffsetProbeController extends VideoReplyReplyController {
   _OffsetProbeController()
-    : super(hasRoot: false, id: null, oid: 1001, rpid: 2002, dialog: null, replyType: 1);
+    : super(
+        hasRoot: false,
+        id: null,
+        oid: 1001,
+        rpid: 2002,
+        dialog: null,
+        replyType: 1,
+      );
 
   /// 每次 `customGetData` 时实际拿到的分页游标（`null` = 第 1 页）。
   final sentOffsets = <String?>[];
+  final toasts = <String?>[];
+  final requests = <Completer<LoadingState>>[];
 
   @override
   Future<LoadingState> customGetData() {
     sentOffsets.add(nextOffset);
-    // 请求挂着不返回：本用例只关心「请求带出去的游标」，不等响应。
-    return Completer<LoadingState>().future;
+    // 默认挂起由测试控制响应时机，不触网。
+    final completer = Completer<LoadingState>();
+    requests.add(completer);
+    return completer.future;
   }
+
+  @override
+  void onRefreshErrorToast(String? errMsg, {bool keptData = true}) =>
+      toasts.add(errMsg);
 }
+
+DetailListReply _detailPage(String nextOffset) => DetailListReply(
+  cursor: CursorReply(isEnd: false),
+  root: ReplyInfo(count: Int64(100), replies: [ReplyInfo()]),
+  paginationReply: FeedPaginationReply(nextOffset: nextOffset),
+);
 
 /// B1 回归：评论「换排序」必须回到第 1 页，不能复用上一排序的分页游标。
 ///
@@ -58,5 +82,60 @@ void main() {
     await Future<void>.delayed(Duration.zero);
 
     expect(controller.sentOffsets, [null]);
+  });
+
+  test('刷新失败保留旧列表 → nextOffset 回滚，继续 loadMore 不重拉第 1 页', () async {
+    final controller = _OffsetProbeController();
+
+    final first = controller.queryData();
+    controller.requests[0].complete(Success(_detailPage('CAEiAggC')));
+    await first;
+    expect(controller.nextOffset, 'CAEiAggC');
+    expect(controller.page, 2);
+
+    final refresh = controller.onRefresh();
+    expect(controller.sentOffsets.last, isNull, reason: '刷新请求本身仍从第 1 页发');
+    controller.requests[1].complete(const Error('网络错误'));
+    await refresh;
+
+    expect(
+      controller.nextOffset,
+      'CAEiAggC',
+      reason: '刷新失败保留旧列表时，旧游标必须回滚，否则下一页会用错游标',
+    );
+    expect(controller.page, 2);
+
+    final more = controller.onLoadMore();
+    expect(
+      controller.sentOffsets.last,
+      'CAEiAggC',
+      reason: '继续翻页必须沿用旧列表的下一页游标，不得重拉第 1 页',
+    );
+    controller.requests[2].complete(Success(_detailPage('CAEiAggD')));
+    await more;
+    expect(controller.nextOffset, 'CAEiAggD');
+  });
+
+  test('刷新失败后重试刷新成功 → 新游标接管', () async {
+    final controller = _OffsetProbeController();
+
+    final first = controller.queryData();
+    controller.requests[0].complete(Success(_detailPage('old-offset')));
+    await first;
+
+    final failedRefresh = controller.onRefresh();
+    controller.requests[1].complete(const Error('网络错误'));
+    await failedRefresh;
+    expect(controller.nextOffset, 'old-offset');
+
+    final retryRefresh = controller.onRefresh();
+    expect(controller.sentOffsets.last, isNull);
+    controller.requests[2].complete(Success(_detailPage('new-offset')));
+    await retryRefresh;
+    expect(controller.nextOffset, 'new-offset');
+    expect(controller.page, 2);
+
+    final more = controller.onLoadMore();
+    expect(controller.sentOffsets.last, 'new-offset');
   });
 }

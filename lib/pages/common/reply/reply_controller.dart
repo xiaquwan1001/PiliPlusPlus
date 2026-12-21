@@ -205,6 +205,20 @@ abstract class ReplyController<R> extends CommonListController<R, ReplyInfo> {
   }
 
   @override
+  Object? capturePaginationCursor() => (
+    nextOffset: nextOffset,
+    subjectControl: subjectControl,
+  );
+
+  @override
+  void restorePaginationCursor(Object? snapshot) {
+    if (snapshot is ({String? nextOffset, SubjectControl? subjectControl})) {
+      nextOffset = snapshot.nextOffset;
+      subjectControl = snapshot.subjectControl;
+    }
+  }
+
+  @override
   Future<void> onRefresh() {
     _resetPagination();
     return super.onRefresh();

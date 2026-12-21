@@ -95,6 +95,14 @@ class LiveController extends CommonListController
   }
 
   @override
+  Object? capturePaginationCursor() => count;
+
+  @override
+  void restorePaginationCursor(Object? snapshot) {
+    count = snapshot as int?;
+  }
+
+  @override
   Future<void> onRefresh() {
     count = null;
     page = 1;

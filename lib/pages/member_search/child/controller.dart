@@ -49,6 +49,14 @@ class MemberSearchChildController extends CommonListController {
   }
 
   @override
+  Object? capturePaginationCursor() => offset;
+
+  @override
+  void restorePaginationCursor(Object? snapshot) {
+    offset = snapshot as String?;
+  }
+
+  @override
   Future<void> onRefresh() {
     offset = null;
     return super.onRefresh();

@@ -23,6 +23,14 @@ class MemberDynamicsController
   }
 
   @override
+  Object? capturePaginationCursor() => offset;
+
+  @override
+  void restorePaginationCursor(Object? snapshot) {
+    if (snapshot is String) offset = snapshot;
+  }
+
+  @override
   Future<void> onRefresh() {
     offset = '';
     return super.onRefresh();

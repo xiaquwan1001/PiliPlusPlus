@@ -31,6 +31,14 @@ class SysMsgController
   }
 
   @override
+  Object? capturePaginationCursor() => cursor;
+
+  @override
+  void restorePaginationCursor(Object? snapshot) {
+    cursor = snapshot as int?;
+  }
+
+  @override
   Future<void> onRefresh() {
     cursor = null;
     return super.onRefresh();

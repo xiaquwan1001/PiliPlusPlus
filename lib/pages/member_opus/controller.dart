@@ -40,6 +40,20 @@ class MemberOpusController
   }
 
   @override
+  Object? capturePaginationCursor() => (
+    next: next,
+    collection: collection,
+  );
+
+  @override
+  void restorePaginationCursor(Object? snapshot) {
+    if (snapshot is ({String? next, SectionOpusCollection? collection})) {
+      next = snapshot.next;
+      collection = snapshot.collection;
+    }
+  }
+
+  @override
   Future<void> onRefresh() {
     next = null;
     collection = null;

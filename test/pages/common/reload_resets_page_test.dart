@@ -21,6 +21,9 @@ class _ProbeListController extends CommonListController<String, String> {
 
   @override
   List<String>? getDataList(String response) => [response];
+
+  @override
+  void onRefreshErrorToast(String? errMsg, {bool keptData = true}) {}
 }
 
 /// 带正/倒序翻转的形态（fav_detail / subscription_detail 等页面共用）。
@@ -32,7 +35,6 @@ class _ProbeOrderedController extends _ProbeListController
   @override
   int count = 0;
 }
-
 
 /// 分页游标写在 onRefresh 子类钩子里的形态（dynamics_tab / member_dynamics 等）：
 /// 游标不在 CommonListController 字段里，只有经过子类 onRefresh 才能清掉。
@@ -123,6 +125,27 @@ void main() {
       );
       controller.requests.last.complete(const Success('desc-2'));
       await more;
+    });
+
+    test('倒序下刷新失败 → 回滚到旧实际页号，不被 setter 二次递减', () async {
+      final controller = _ProbeOrderedController()
+        ..count = 100
+        ..updatePageOrder(true);
+      await pumpEventQueue();
+      controller.requests.single.complete(const Success('desc-1'));
+      await pumpEventQueue();
+      expect(controller.page, 4);
+
+      final refresh = controller.onRefresh();
+      expect(controller.requestedPages.last, 5);
+      controller.requests.last.complete(const Error('网络错误'));
+      await refresh;
+
+      expect(
+        controller.page,
+        4,
+        reason: '回滚快照是映射后的实际页号，不得经倒序 setter 再减一次',
+      );
     });
 
     test('正序（默认）onReload 仍从第 1 页开始', () async {

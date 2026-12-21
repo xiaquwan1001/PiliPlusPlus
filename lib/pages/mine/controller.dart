@@ -336,6 +336,14 @@ mixin MineRefreshMixin<R, T> on CommonListController<R, T> {
   }
 
   @override
+  Object? capturePaginationCursor() => count;
+
+  @override
+  void restorePaginationCursor(Object? snapshot) {
+    count = snapshot as int?;
+  }
+
+  @override
   Future<void> onRefresh({bool isManual = true}) {
     count = null;
     if (isManual) {
@@ -366,6 +374,22 @@ class HistoryCtr extends CommonListController<HistoryData, HistoryItemModel>
     with MineRefreshMixin {
   int? viewAt;
   int? max;
+
+  @override
+  Object? capturePaginationCursor() => (
+    count: count,
+    viewAt: viewAt,
+    max: max,
+  );
+
+  @override
+  void restorePaginationCursor(Object? snapshot) {
+    if (snapshot is ({int? count, int? viewAt, int? max})) {
+      count = snapshot.count;
+      viewAt = snapshot.viewAt;
+      max = snapshot.max;
+    }
+  }
 
   @override
   List<HistoryItemModel>? getDataList(HistoryData response) {

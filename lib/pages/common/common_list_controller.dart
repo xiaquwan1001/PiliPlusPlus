@@ -1,5 +1,6 @@
 import 'package:piliplusplus/http/loading_state.dart';
 import 'package:piliplusplus/pages/common/common_controller.dart';
+import 'package:flutter/foundation.dart' show protected;
 import 'package:get/get.dart';
 
 abstract class CommonListController<R, T> extends CommonController<R, T> {
@@ -7,6 +8,40 @@ abstract class CommonListController<R, T> extends CommonController<R, T> {
   bool isEnd = false;
   bool get endIfNullOrEmpty => true;
   bool get hasFooter => false;
+
+  /// 最近一次成功响应后的分页快照：刷新失败且保留旧数据时据此回滚。
+  ({int page, bool isEnd, Object? cursor})? _lastSuccessfulPagination;
+
+  /// 子类维护额外分页游标时覆盖：返回当前游标快照（成功响应后采集），
+  /// 并与 [restorePaginationCursor] 成对实现。
+  @protected
+  Object? capturePaginationCursor() => null;
+
+  /// 刷新失败保留旧数据时恢复 [capturePaginationCursor] 保存的游标。
+  @protected
+  void restorePaginationCursor(Object? snapshot) {}
+
+  /// 回滚快照时恢复页号：默认直接写回 page；PageOrderMixin 倒序时覆盖为
+  /// 绕过自身映射 setter（快照存的已是映射后的实际页号，再走 setter 会被二次递减）。
+  @protected
+  void restorePageSnapshot(int value) => page = value;
+
+  void _savePaginationSnapshot() {
+    _lastSuccessfulPagination = (
+      page: page,
+      isEnd: isEnd,
+      cursor: capturePaginationCursor(),
+    );
+  }
+
+  @override
+  void restoreKeptDataPagination() {
+    final snapshot = _lastSuccessfulPagination;
+    if (snapshot == null) return;
+    restorePageSnapshot(snapshot.page);
+    isEnd = snapshot.isEnd;
+    restorePaginationCursor(snapshot.cursor);
+  }
 
   @override
   Rx<LoadingState<List<T>?>> loadingState =
@@ -47,6 +82,7 @@ abstract class CommonListController<R, T> extends CommonController<R, T> {
             } else if (hasFooter) {
               loadingState.refresh();
             }
+            _savePaginationSnapshot();
             return;
           }
           handleListResponse(dataList);
@@ -60,6 +96,7 @@ abstract class CommonListController<R, T> extends CommonController<R, T> {
           }
         }
         page++;
+        _savePaginationSnapshot();
       } else {
         handleQueryError(isRefresh, res is Error ? res.errMsg : null);
       }

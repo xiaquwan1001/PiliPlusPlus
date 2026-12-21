@@ -91,6 +91,9 @@ abstract class CommonController<R, T> extends GetxController
   void handleQueryError(bool isRefresh, String? errMsg) {
     if (!isRefresh) return;
     if (handleError(errMsg)) {
+      if (loadingState.value is Success) {
+        restoreKeptDataPagination();
+      }
       onRefreshErrorToast(errMsg, keptData: false);
       return;
     }
@@ -98,8 +101,15 @@ abstract class CommonController<R, T> extends GetxController
       loadingState.value = Error(errMsg);
       return;
     }
+    restoreKeptDataPagination();
     onRefreshErrorToast(errMsg);
   }
+
+  /// 刷新失败但保留了旧数据时，回滚 onRefresh 在发请求前复位的分页状态。
+  /// 默认无操作；CommonListController 覆盖为恢复最近一次成功响应后的
+  /// page/isEnd 与子类游标，避免旧列表继续 loadMore 时重复第 1 页。
+  @protected
+  void restoreKeptDataPagination() {}
 
   @override
   Future<void> onRefresh() {

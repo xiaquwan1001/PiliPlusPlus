@@ -33,6 +33,14 @@ class DynLikeController
   );
 
   @override
+  Object? capturePaginationCursor() => _uidOffset;
+
+  @override
+  void restorePaginationCursor(Object? snapshot) {
+    _uidOffset = snapshot as Int64?;
+  }
+
+  @override
   Future<void> onRefresh() {
     _uidOffset = null;
     return super.onRefresh();

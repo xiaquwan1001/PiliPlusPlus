@@ -36,6 +36,14 @@ class DynamicsTabController
   }
 
   @override
+  Object? capturePaginationCursor() => offset;
+
+  @override
+  void restorePaginationCursor(Object? snapshot) {
+    offset = snapshot as String?;
+  }
+
+  @override
   Future<void> onRefresh() {
     if (dynamicsType == .all) {
       mainController.setDynCount();

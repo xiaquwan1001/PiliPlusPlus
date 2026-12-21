@@ -109,6 +109,23 @@ class HorizontalMemberPageController
       );
 
   @override
+  Object? capturePaginationCursor() => (
+    isLoadPrevious: isLoadPrevious,
+    firstAid: firstAid,
+    lastAid: lastAid,
+  );
+
+  @override
+  void restorePaginationCursor(Object? snapshot) {
+    if (snapshot
+        is ({bool isLoadPrevious, String? firstAid, String? lastAid})) {
+      isLoadPrevious = snapshot.isLoadPrevious;
+      firstAid = snapshot.firstAid;
+      lastAid = snapshot.lastAid;
+    }
+  }
+
+  @override
   Future<void> onRefresh() {
     assert(hasPrev);
     isLoadPrevious = true;

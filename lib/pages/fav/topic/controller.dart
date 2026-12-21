@@ -29,6 +29,14 @@ class FavTopicController
   }
 
   @override
+  Object? capturePaginationCursor() => total;
+
+  @override
+  void restorePaginationCursor(Object? snapshot) {
+    total = snapshot as int?;
+  }
+
+  @override
   Future<void> onRefresh() {
     total = null;
     return super.onRefresh();

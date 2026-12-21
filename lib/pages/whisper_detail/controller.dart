@@ -149,6 +149,20 @@ class WhisperDetailController extends CommonListController<RspSessionMsg, Msg> {
   }
 
   @override
+  Object? capturePaginationCursor() => (
+    msgSeqno: msgSeqno,
+    eInfos: eInfos,
+  );
+
+  @override
+  void restorePaginationCursor(Object? snapshot) {
+    if (snapshot is ({Int64? msgSeqno, List<EmotionInfo>? eInfos})) {
+      msgSeqno = snapshot.msgSeqno;
+      eInfos = snapshot.eInfos;
+    }
+  }
+
+  @override
   Future<void> onRefresh() {
     msgSeqno = null;
     eInfos = null;

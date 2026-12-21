@@ -57,6 +57,30 @@ class HistoryController
   }
 
   @override
+  Object? capturePaginationCursor() => (
+    max: max,
+    viewAt: viewAt,
+    cursor: cursor,
+    lastCursor: lastCursor,
+  );
+
+  @override
+  void restorePaginationCursor(Object? snapshot) {
+    if (snapshot
+        is ({
+          int? max,
+          int? viewAt,
+          HistoryCursor? cursor,
+          HistoryCursor? lastCursor,
+        })) {
+      max = snapshot.max;
+      viewAt = snapshot.viewAt;
+      cursor = snapshot.cursor;
+      lastCursor = snapshot.lastCursor;
+    }
+  }
+
+  @override
   Future<void> onRefresh() {
     max = null;
     viewAt = null;

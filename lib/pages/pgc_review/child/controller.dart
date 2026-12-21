@@ -25,6 +25,14 @@ class PgcReviewController
   }
 
   @override
+  Object? capturePaginationCursor() => next;
+
+  @override
+  void restorePaginationCursor(Object? snapshot) {
+    next = snapshot as String?;
+  }
+
+  @override
   Future<void> onRefresh() {
     next = null;
     return super.onRefresh();

@@ -28,6 +28,14 @@ class DynRepostController
       DynGrpc.repostList(dynamicId: id, offset: _offset);
 
   @override
+  Object? capturePaginationCursor() => _offset;
+
+  @override
+  void restorePaginationCursor(Object? snapshot) {
+    _offset = snapshot as String?;
+  }
+
+  @override
   Future<void> onRefresh() {
     _offset = null;
     return super.onRefresh();

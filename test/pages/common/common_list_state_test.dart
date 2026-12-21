@@ -40,6 +40,45 @@ class FakeListController extends CommonListController<String, String> {
       toasts.add(errMsg);
 }
 
+/// 子类自己维护游标的形态（reply/dynamics_tab/member_dynamics 等）：onRefresh 会先把
+/// 游标复位成 null，再由成功响应写回下一页游标。
+class CursorPagingListController extends FakeListController {
+  String? cursor;
+  bool endOnFirstSuccess = false;
+  final List<(int, String?)> sent = [];
+
+  @override
+  Future<LoadingState<String>> customGetData() {
+    sent.add((page, cursor));
+    return super.customGetData();
+  }
+
+  @override
+  Object? capturePaginationCursor() => cursor;
+
+  @override
+  void restorePaginationCursor(Object? snapshot) {
+    cursor = snapshot as String?;
+  }
+
+  @override
+  List<String>? getDataList(String response) {
+    cursor = 'cursor-$response';
+    return ['item-$response'];
+  }
+
+  @override
+  void checkIsEnd(int length) {
+    if (endOnFirstSuccess) isEnd = true;
+  }
+
+  @override
+  Future<void> onRefresh() {
+    cursor = null;
+    return super.onRefresh();
+  }
+}
+
 /// 子类自己接管页哨兵的形态：override onRefresh 后直接 queryData（page=0 表示首屏/换个 freshIdx）。
 class SentinelListController extends FakeListController {
   @override
@@ -178,6 +217,94 @@ void main() {
     });
   });
 
+  group('刷新失败保留旧数据：分页游标回滚', () {
+    test('刷新失败 → page/游标回滚，继续 loadMore 不会重复第 1 页', () async {
+      final controller = CursorPagingListController();
+
+      final first = controller.queryData();
+      expect(controller.sent, [(1, null)]);
+      controller.requests[0].complete(const Success('a'));
+      await first;
+      expect(controller.loadingState.value.data, ['item-a']);
+      expect(controller.page, 2);
+      expect(controller.cursor, 'cursor-a');
+
+      final refresh = controller.onRefresh();
+      expect(
+        controller.sent.last,
+        (1, null),
+        reason: '刷新会先把 page/游标复位到第 1 页再请求',
+      );
+      controller.requests[1].complete(const Error('网络错误'));
+      await refresh;
+
+      expect(controller.loadingState.value.data, ['item-a'], reason: '旧列表保留');
+      expect(controller.page, 2, reason: '失败后 page 必须回到旧列表下一页');
+      expect(controller.cursor, 'cursor-a', reason: '子类游标必须一并回滚');
+
+      final more = controller.onLoadMore();
+      expect(
+        controller.sent.last,
+        (2, 'cursor-a'),
+        reason: '继续翻页必须用旧游标取第 2 页，而不是重新拉第 1 页',
+      );
+      controller.requests[2].complete(const Success('b'));
+      await more;
+      expect(
+        controller.loadingState.value.data,
+        ['item-a', 'item-b'],
+        reason: '不得把第 1 页重复追加到旧列表',
+      );
+    });
+
+    test('刷新失败后重试刷新成功 → 新游标接管，后续翻页不重复', () async {
+      final controller = CursorPagingListController();
+
+      final first = controller.queryData();
+      controller.requests[0].complete(const Success('a'));
+      await first;
+
+      final failedRefresh = controller.onRefresh();
+      controller.requests[1].complete(const Error('网络错误'));
+      await failedRefresh;
+      expect(controller.cursor, 'cursor-a');
+
+      final retryRefresh = controller.onRefresh();
+      controller.requests[2].complete(const Success('r'));
+      await retryRefresh;
+      expect(controller.loadingState.value.data, ['item-r']);
+      expect(controller.page, 2);
+      expect(controller.cursor, 'cursor-r');
+
+      final more = controller.onLoadMore();
+      expect(controller.sent.last, (2, 'cursor-r'));
+      controller.requests[3].complete(const Success('r2'));
+      await more;
+      expect(controller.loadingState.value.data, ['item-r', 'item-r2']);
+    });
+
+    test('旧列表已到末页时刷新失败 → isEnd 一并回滚，loadMore 不再拉页', () async {
+      final controller = CursorPagingListController()..endOnFirstSuccess = true;
+
+      final first = controller.queryData();
+      controller.requests[0].complete(const Success('a'));
+      await first;
+      expect(controller.isEnd, isTrue);
+      expect(controller.page, 2);
+
+      final refresh = controller.onRefresh();
+      expect(controller.isEnd, isFalse, reason: '刷新请求发出前先清末页标记');
+      controller.requests[1].complete(const Error('网络错误'));
+      await refresh;
+
+      expect(controller.isEnd, isTrue, reason: '保留旧列表时末页标记必须回滚');
+      expect(controller.page, 2);
+      final before = controller.sent.length;
+      await controller.onLoadMore();
+      expect(controller.sent.length, before, reason: '末页标记回滚后不得重新拉页');
+    });
+  });
+
   group('CommonListController 页哨兵（子类 override onRefresh）', () {
     test('子类 onRefresh 把 page 置 0 → customGetData 看到 page==0', () async {
       final controller = SentinelListController();
@@ -215,7 +342,11 @@ void main() {
       controller.requests.single.complete(const Error('boom'));
       await first;
 
-      expect(controller.handleErrorCalls, 1, reason: '子类勾子必须保留（member 的 tab/用户名副作用）');
+      expect(
+        controller.handleErrorCalls,
+        1,
+        reason: '子类勾子必须保留（member 的 tab/用户名副作用）',
+      );
       expect(controller.loadingState.value, isA<Loading>(), reason: '状态由子类决定');
       expect(controller.toasts, ['boom']);
       expect(controller.isLoading, isFalse);

@@ -44,6 +44,14 @@ class LikeDetailController
   }
 
   @override
+  Object? capturePaginationCursor() => lastMid;
+
+  @override
+  void restorePaginationCursor(Object? snapshot) {
+    if (snapshot is int) lastMid = snapshot;
+  }
+
+  @override
   Future<void> onRefresh() {
     lastMid = 0;
     return super.onRefresh();

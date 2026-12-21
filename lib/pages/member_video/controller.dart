@@ -1,6 +1,7 @@
 import 'package:piliplusplus/common/widgets/flutter/refresh_indicator.dart'
     show RefreshIndicatorState;
-import 'package:piliplusplus/common/widgets/scroll_physics.dart' show ReloadMixin;
+import 'package:piliplusplus/common/widgets/scroll_physics.dart'
+    show ReloadMixin;
 import 'package:piliplusplus/http/loading_state.dart';
 import 'package:piliplusplus/http/member.dart';
 import 'package:piliplusplus/http/search.dart';
@@ -73,6 +74,30 @@ class MemberVideoCtr
 
   @override
   GlobalKey<RefreshIndicatorState>? refreshKey;
+
+  @override
+  Object? capturePaginationCursor() => (
+    isLoadPrevious: isLoadPrevious,
+    firstAid: firstAid,
+    lastAid: lastAid,
+    next: next,
+  );
+
+  @override
+  void restorePaginationCursor(Object? snapshot) {
+    if (snapshot
+        is ({
+          bool isLoadPrevious,
+          String? firstAid,
+          String? lastAid,
+          int? next,
+        })) {
+      isLoadPrevious = snapshot.isLoadPrevious;
+      firstAid = snapshot.firstAid;
+      lastAid = snapshot.lastAid;
+      next = snapshot.next;
+    }
+  }
 
   @override
   Future<void> onRefresh() {

@@ -22,6 +22,12 @@ mixin PageOrderMixin<R, T> on CommonListController<R, T> {
     }
   }
 
+  @override
+  void restorePageSnapshot(int value) {
+    // 快照存的是映射后的实际页号，回滚必须直接写底层字段，不能再减一次。
+    super.page = value;
+  }
+
   /// 翻转排序：`_pageDesc` 一变，`page++` 的语义就反向（`set page` 里 -
   /// `super.page--`），所以必须整表重取。`onReload()` 会先 `page = 1`，
   /// 经本 mixin 的 setter 映射成倒序的第 1 页 `ceil(count/ps)`，不会从旧页号

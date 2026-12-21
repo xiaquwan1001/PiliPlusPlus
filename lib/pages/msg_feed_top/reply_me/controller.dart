@@ -29,6 +29,20 @@ class ReplyMeController
   }
 
   @override
+  Object? capturePaginationCursor() => (
+    cursor: cursor,
+    cursorTime: cursorTime,
+  );
+
+  @override
+  void restorePaginationCursor(Object? snapshot) {
+    if (snapshot is ({int? cursor, int? cursorTime})) {
+      cursor = snapshot.cursor;
+      cursorTime = snapshot.cursorTime;
+    }
+  }
+
+  @override
   Future<void> onRefresh() {
     cursor = null;
     cursorTime = null;
