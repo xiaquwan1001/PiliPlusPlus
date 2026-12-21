@@ -15,8 +15,18 @@
 | `FavHttp.communityAction` 表单→JSON | 匿名 curl：JSON 与 form 均止步 `-101`，无登录无法区分；服务端未抓包定性 | **无实证 → 回退上游默认 form**（PITFALL：勿再仅凭「嵌套 Map 应 JSON」推断改 contentType，待登录抓包） |
 | `LiveHttp.liveLikeReport` body→query | 匿名 curl 带有效 WBI 签名 + buvid3/4：body/form 与 query 均通过 WBI 校验到达账号校验 `-101`（无签名时 `-352`） | **无实证需搬 query → 回退上游 body/form**；保留 `wbiNoReplayExtra` 不重放保护 |
 
+## 补充真机验证（2026-12-21 收尾轮）
+
+同一 P40 Pro `MDX5T20730009849` / 最终 dev 包（SNAPSHOT+1），通过外部存储目录注入数据 + UI 操作验证：
+
+| 项 | 真机证据 | 结果 |
+|---|---|---|
+| 代理非法存量配置 | 经「关于→导入/导出设置→本地文件导入」注入 `enableSystemProxy=true` + `systemProxyHost=socks5://10.0.0.2` / `10.0.0.2:7890`（port 7890）两组存量值，force-stop 重启；首页推荐流均正常加载，代理弹窗仍原样显示存量值，无崩溃 | **通过**：非法存量配置不阻断启动/联网，按 `resolveProxyConfig` 返回 null 静默直连（`mpv_proxy_options_test` 覆盖同口径） |
+| 损坏 `entry.json` 隔离与残留 | 在 `Android/data/com.example.piliplus.dev/files/download/100/c_999/entry.json` 写入截断 JSON，启动后进入「离线缓存」：文件被改名 `entry.json.broken`，日志页显示「下载元数据损坏：1 条（已改名 .broken）」及路径/异常 | **通过**：坏条目不出现在列表、不阻断其它条目；目录与 `.broken` 文件留在磁盘（设计留证，无自动清理，等用户手动重下/清理） |
+| 删除暂停当前条目自动续下一条 | 预置两条待下条目 A（真实 cid，开始下载到 `12.55M/66.53M` 后点暂停显示「暂停中」）与 B（等待中）；长按 A→删除→确认：A 的 `c_<cid>` 及 avid 父目录被删除，B 从「等待中」变为「获取播放地址失败」（已被发起） | **通过**：删除暂停当前条目会删除其目录并自动接手队列下一条；同轮也观察到失败条目自动推进到队列下一条 |
+
+测试注入数据已在验证后从设备 `files/download/` 清除，测试注入的代理开关已关闭。
+
 ## 未闭合 / 需登录凭据（人工门）
 
-- 已登录态下 `communityAction` 收藏/取消收藏成功与否、系统消息已读游标推进、直播点赞上报返回 `code=0`。
-- 代理非法存量配置（socks5:// / host 带端口）升级后的静默直连：本机无存量配置，未测；新填校验 toast 可读代码路径。
-- 下载损坏 `entry.json.broken` 目录删除残留、删除暂停/失败当前条目自动续下一条：未测（需下载数据与私有目录）。
+- 已登录态下 `communityAction` 收藏/取消收藏成功与否、系统消息已读游标推进、直播点赞上报返回 `code=0`（P40 当前未登录且无凭据，需用户提供登录态/扫码）。
