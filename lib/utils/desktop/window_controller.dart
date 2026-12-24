@@ -163,7 +163,7 @@ class WindowController {
     await GStorage.compact();
     await GStorage.close();
     TrayController.instance.dispose();
-    DeviceUtils.exitApp();
+    await DeviceUtils.shutdownAndExit();
   }
 
   void _setOpacityOnWindows(double opacity) {

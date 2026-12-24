@@ -1,5 +1,6 @@
 import 'dart:io' show Platform, exit;
 
+import 'package:piliplusplus/services/play_cache/proxy_server.dart';
 import 'package:piliplusplus/utils/android/bindings.g.dart';
 import 'package:piliplusplus/utils/platform_utils.dart';
 import 'package:flutter/widgets.dart' show WidgetsBinding, Size;
@@ -58,6 +59,19 @@ abstract final class DeviceUtils {
       ? 'pad'
       : 'phone';
 
+  /// 正常退出路径：先关本进程播放缓存代理并删掉会话目录，再退出。
+  ///
+  /// 桌面关窗（`WindowController.onClose`）与定时关闭的「退出 APP」都走这里；
+  /// 直接调 [exitApp] 的同步硬退出（`exit(0)` / `TerminateProcess`）清不了
+  /// 会话目录，靠下次启动时 `PlayCacheProxyServer` 首次清理按死 pid 扫描删除。
+  static Future<void> shutdownAndExit() async {
+    try {
+      await PlayCacheProxyServer.instance.shutdown();
+    } catch (_) {}
+    exitApp();
+  }
+
+  /// 同步硬退出进程；需要清理播放缓存时用 [shutdownAndExit]。
   static void exitApp() {
     if (Platform.isWindows) {
       // flutter_inappwebview

@@ -35,20 +35,25 @@ extension VideoDetailControllerPlayerParts on VideoDetailController {
     Duration? seek = defaultST ?? playedTime;
     if (seek == .zero) seek = null;
     seek ??= getFirstSegment();
+    final DataSource dataSource;
+    if (isFileSource) {
+      dataSource = FileSource(
+        dir: args['dirPath'],
+        typeTag: entry.typeTag!,
+        isMp4: entry.mediaType == 1,
+        hasDashAudio: entry.hasDashAudio,
+      );
+    } else {
+      // playurl 的 backup_url：403/重取失败时由播放器轮换一次
+      dataSource = await wrapPlayCacheSource(
+        videoUrl: videoUrl!,
+        audioUrl: audioUrl,
+        backups: firstVideo.backupUrl ?? const [],
+      );
+    }
+    if (isClosed) return;
     await plPlayerController.setDataSource(
-      isFileSource
-          ? FileSource(
-              dir: args['dirPath'],
-              typeTag: entry.typeTag!,
-              isMp4: entry.mediaType == 1,
-              hasDashAudio: entry.hasDashAudio,
-            )
-          : NetworkSource(
-              videoSource: videoUrl!,
-              audioSource: audioUrl,
-              // playurl 的 backup_url：403/重取失败时由播放器轮换一次
-              backups: firstVideo.backupUrl ?? const [],
-            ),
+      dataSource,
       seekTo: seek,
       duration: data.timeLength == null
           ? null

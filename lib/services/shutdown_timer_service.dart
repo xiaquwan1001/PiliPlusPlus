@@ -215,11 +215,11 @@ class ShutdownTimerService {
         isManual: true,
       );
       if (res != null) {
-        res.whenComplete(onExit ?? DeviceUtils.exitApp);
+        res.whenComplete(onExit ?? DeviceUtils.shutdownAndExit);
         return;
       }
     }
-    (onExit ?? DeviceUtils.exitApp)();
+    (onExit ?? DeviceUtils.shutdownAndExit)();
   }
 
   /// 单测入口：按面板同样的参数布置一次定时，不做 UI / toast（[fireImmediately]

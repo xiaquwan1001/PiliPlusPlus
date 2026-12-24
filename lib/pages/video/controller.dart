@@ -54,6 +54,7 @@ import 'package:piliplusplus/plugin/pl_player/models/data_status.dart';
 import 'package:piliplusplus/plugin/pl_player/models/play_status.dart';
 import 'package:piliplusplus/plugin/pl_player/utils/play_url_age.dart';
 import 'package:piliplusplus/services/download/download_service.dart';
+import 'package:piliplusplus/services/play_cache/cache_session.dart';
 import 'package:piliplusplus/services/shutdown_timer_service.dart';
 import 'package:piliplusplus/utils/accounts.dart';
 import 'package:piliplusplus/utils/connectivity_utils.dart';
@@ -131,6 +132,57 @@ class VideoDetailController extends GetxController
   final Rxn<VideoQuality> currentVideoQa = Rxn<VideoQuality>();
   AudioQuality? currentAudioQa;
   late VideoDecodeFormatType currentDecodeFormats;
+
+  /// 本页会话级播放缓存；仅非 FileSource 时在 [onInit] 创建。
+  late final PlayCacheSession playCacheSession;
+
+  String get _playCacheMediaIdentity =>
+      'bvid=$bvid;cid=${cid.value};ep=${epId ?? ''};'
+      'season=${seasonId ?? ''};pgc=${pgcType ?? ''}';
+
+  /// 稳定 streamKey：媒体身份 + 当前画质/解码格式；不同画质/解码/分P隔离。
+  String get playCacheVideoStreamKey =>
+      '$_playCacheMediaIdentity;v;'
+      'qa=${currentVideoQa.value?.code ?? ''};'
+      'dec=${currentDecodeFormats.name}';
+
+  /// 稳定 streamKey：媒体身份 + 当前音质；不同音质/分P隔离。
+  String get playCacheAudioStreamKey =>
+      '$_playCacheMediaIdentity;a;qa=${currentAudioQa?.code ?? ''}';
+
+  /// 用本页缓存代理包装视频/音频及 backup 地址。
+  ///
+  /// backup 与主视频共享同一 video streamKey，各自注册 token；同一 streamKey
+  /// 下换 token/上游 URL（refetch、backup 轮换）仍命中已有块。
+  Future<NetworkSource> wrapPlayCacheSource({
+    required String videoUrl,
+    required String? audioUrl,
+    required List<String> backups,
+  }) async {
+    final session = playCacheSession;
+    final videoKey = playCacheVideoStreamKey;
+    final audioKey = playCacheAudioStreamKey;
+    final proxiedVideo = await session.proxyUrl(
+      streamKey: videoKey,
+      upstreamUrl: videoUrl,
+    );
+    final proxiedAudio = (audioUrl != null && audioUrl.isNotEmpty)
+        ? await session.proxyUrl(streamKey: audioKey, upstreamUrl: audioUrl)
+        : audioUrl;
+    final proxiedBackups = <String>[];
+    for (final backup in backups) {
+      proxiedBackups.add(
+        backup.isEmpty
+            ? backup
+            : await session.proxyUrl(streamKey: videoKey, upstreamUrl: backup),
+      );
+    }
+    return NetworkSource(
+      videoSource: proxiedVideo,
+      audioSource: proxiedAudio,
+      backups: proxiedBackups,
+    );
+  }
 
   // 是否开始自动播放 存在多p的情况下，第二p需要为true
   final RxBool _autoPlay = Pref.autoPlayEnable.obs;
@@ -436,10 +488,13 @@ class VideoDetailController extends GetxController
     isPlayAll = sourceType != SourceType.normal && !isFileSource;
     if (isFileSource) {
       initFileSource(args['entry']);
-    } else if (isPlayAll) {
-      watchLaterTitle = args['favTitle'];
-      _mediaDesc = args['desc'];
-      getMediaList();
+    } else {
+      playCacheSession = PlayCacheSession.create();
+      if (isPlayAll) {
+        watchLaterTitle = args['favTitle'];
+        _mediaDesc = args['desc'];
+        getMediaList();
+      }
     }
     if (!isFileSource) {
       _prevRefetchDataSource = plPlayerController.refetchDataSource;
@@ -748,6 +803,8 @@ class VideoDetailController extends GetxController
     cid.close();
     if (isFileSource) {
       cacheLocalProgress();
+    } else {
+      unawaited(playCacheSession.dispose());
     }
     introScrollCtr?.dispose();
     introScrollCtr = null;

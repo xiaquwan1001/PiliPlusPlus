@@ -136,9 +136,9 @@ extension VideoDetailControllerPlayUrlParts on VideoDetailController {
     if (!ok || video == null) {
       throw StateError('重新获取播放地址失败');
     }
-    return NetworkSource(
-      videoSource: video,
-      audioSource: audioUrl,
+    return wrapPlayCacheSource(
+      videoUrl: video,
+      audioUrl: audioUrl,
       backups: firstVideo.backupUrl ?? const [],
     );
   }
