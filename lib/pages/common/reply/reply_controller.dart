@@ -1,3 +1,5 @@
+import 'dart:collection';
+
 import 'package:PiliPlus/common/widgets/colored_box_transition.dart';
 import 'package:PiliPlus/common/widgets/flutter/text_field/controller.dart';
 import 'package:PiliPlus/grpc/bilibili/main/community/reply/v1.pb.dart'
@@ -173,19 +175,34 @@ abstract class ReplyController<R> extends CommonListController<R, ReplyInfo> {
       }
     }
 
+    _removeIntro(data);
     handlePagination(
+      isRefresh: isRefresh,
+      replies: data.replies,
       cursor: data.cursor,
       offset: data.paginationReply.nextOffset,
     );
 
-    _removeIntro(data);
-
     return false;
   }
 
-  void handlePagination({required CursorReply cursor, required String offset}) {
+  // Keep IDs until the list is replaced, including replies removed locally.
+  final _seenReplyIds = HashSet<Int64>();
+
+  bool markReplySeen(ReplyInfo reply) =>
+      reply.id.isZero || _seenReplyIds.add(reply.id);
+
+  void handlePagination({
+    required bool isRefresh,
+    required List<ReplyInfo> replies,
+    required CursorReply cursor,
+    required String offset,
+  }) {
+    // A page can overlap completely and still advance the cursor.
     if (cursor.isEnd || offset.isEmpty || nextOffset == offset) isEnd = true;
     nextOffset = offset;
+    if (isRefresh) _seenReplyIds.clear();
+    replies.retainWhere(markReplySeen);
   }
 
   void handleSubjectControl(SubjectControl control) {
@@ -241,6 +258,13 @@ abstract class ReplyController<R> extends CommonListController<R, ReplyInfo> {
     return (inputDisable, hint);
   }
 
+  void onReplySent(Object key, ReplyInfo replyInfo) {
+    savedReplies.remove(key);
+    if (enableCommAntifraud) {
+      onCheckReply(replyInfo, isManual: false);
+    }
+  }
+
   void onReply(
     ReplyInfo? replyItem, {
     int? oid,
@@ -293,7 +317,8 @@ abstract class ReplyController<R> extends CommonListController<R, ReplyInfo> {
         .then(
           (replyInfo) {
             if (replyInfo is ReplyInfo) {
-              savedReplies.remove(key);
+              onReplySent(key, replyInfo);
+              if (oid != null && !markReplySeen(replyInfo)) return;
               if (loadingState.value case Success(:final response)) {
                 if (response == null) {
                   loadingState.value = Success([replyInfo]);
@@ -311,11 +336,6 @@ abstract class ReplyController<R> extends CommonListController<R, ReplyInfo> {
                 loadingState.value = Success([replyInfo]);
               }
               count.value += 1;
-
-              // check reply
-              if (enableCommAntifraud) {
-                onCheckReply(replyInfo, isManual: false);
-              }
             }
           },
         );

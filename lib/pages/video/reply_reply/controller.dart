@@ -69,7 +69,7 @@ class VideoReplyReplyController extends ReplyController
   }
 
   @override
-  List<ReplyInfo>? getDataList(response) {
+  List<ReplyInfo> getDataList(response) {
     return dialog != null ? response.replies : response.root.replies;
   }
 
@@ -81,6 +81,14 @@ class VideoReplyReplyController extends ReplyController
       handleSubjectControl(data.subjectControl);
     }
 
+    final replies = getDataList(data);
+    handlePagination(
+      isRefresh: isRefresh,
+      replies: replies,
+      cursor: data.cursor,
+      offset: data.paginationReply.nextOffset,
+    );
+
     // reply2Reply // isDialogue.not
     if (data is DetailListReply) {
       count.value = data.root.count.toInt();
@@ -88,17 +96,12 @@ class VideoReplyReplyController extends ReplyController
         firstFloor.value ??= data.root;
       }
       if (id != null) {
-        setIndexById(Int64(id!), data.root.replies);
+        setIndexById(Int64(id!), replies);
         id = null;
       }
 
       getFoldCard(data.mixedCards);
     }
-
-    handlePagination(
-      cursor: data.cursor,
-      offset: data.paginationReply.nextOffset,
-    );
 
     return false;
   }
@@ -211,11 +214,9 @@ class VideoReplyReplyController extends ReplyController
     );
 
     if (replyInfo != null) {
-      savedReplies.remove(key);
+      onReplySent(key, replyInfo);
+      if (!markReplySeen(replyInfo)) return null;
       count.value += 1;
-      if (enableCommAntifraud) {
-        onCheckReply(replyInfo, isManual: false);
-      }
     }
     return replyInfo;
   }
