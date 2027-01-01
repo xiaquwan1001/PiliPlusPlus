@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:PiliPlus/grpc/bilibili/community/service/dm/v1.pb.dart';
@@ -38,7 +39,7 @@ class _PlDanmakuState extends State<PlDanmaku> {
 
   late final PlDanmakuController _plDanmakuController;
   DanmakuController<DanmakuExtra>? _controller;
-  int latestAddedPosition = -1;
+  late final StreamSubscription<bool> _enabledListener;
 
   @override
   void initState() {
@@ -48,15 +49,9 @@ class _PlDanmakuState extends State<PlDanmaku> {
       playerController,
       widget.isFileSource,
     );
-    if (playerController.enableShowDanmaku.value) {
-      if (widget.isFileSource) {
-        _plDanmakuController.initFileDmIfNeeded();
-      } else {
-        _plDanmakuController.queryDanmaku(
-          DmUtils.calcSegment(playerController.positionInMilliseconds),
-        );
-      }
-    }
+    final enabled = playerController.enableShowDanmaku;
+    _enabledListener = enabled.listen(_plDanmakuController.onEnabledChanged);
+    _plDanmakuController.onEnabledChanged(enabled.value);
     playerController
       ..addStatusLister(playerListener)
       ..addPositionListener(videoPositionListen);
@@ -92,7 +87,8 @@ class _PlDanmakuState extends State<PlDanmaku> {
 
   @pragma('vm:notify-debugger-on-exception')
   void videoPositionListen(Duration position) {
-    if (_controller == null || !playerController.enableShowDanmaku.value) {
+    final controller = _controller;
+    if (controller == null || !playerController.enableShowDanmaku.value) {
       return;
     }
 
@@ -104,15 +100,11 @@ class _PlDanmakuState extends State<PlDanmaku> {
       return;
     }
 
-    int currentPosition = position.inMilliseconds;
-    currentPosition -= currentPosition % 100; //取整百的毫秒数
-    if (currentPosition == latestAddedPosition) {
-      return;
-    }
-    latestAddedPosition = currentPosition;
-
-    List<DanmakuElem>? currentDanmakuList = _plDanmakuController
-        .getCurrentDanmaku(currentPosition);
+    // play() 也能直接更新 playerStatus，不一定收到对应的状态回调。
+    if (!controller.running) controller.resume();
+    final currentDanmakuList = _plDanmakuController.getCurrentDanmaku(
+      position.inMilliseconds,
+    );
     if (currentDanmakuList != null) {
       final blockColorful = DanmakuOptions.blockColorful;
       final danmakuWeight = DanmakuOptions.danmakuWeight;
@@ -120,7 +112,7 @@ class _PlDanmakuState extends State<PlDanmaku> {
         if (e.weight < danmakuWeight) continue;
         if (e.mode == 7) {
           try {
-            _controller!.addDanmaku(
+            controller.addDanmaku(
               SpecialDanmakuContentItem.fromList(
                 DmUtils.decimalToColor(e.color),
                 e.fontsize.toDouble(),
@@ -134,7 +126,7 @@ class _PlDanmakuState extends State<PlDanmaku> {
             );
           } catch (_) {}
         } else {
-          _controller!.addDanmaku(
+          controller.addDanmaku(
             DanmakuContentItem(
               e.content,
               color: blockColorful
@@ -163,6 +155,7 @@ class _PlDanmakuState extends State<PlDanmaku> {
     playerController
       ..removePositionListener(videoPositionListen)
       ..removeStatusLister(playerListener);
+    _enabledListener.cancel();
     _plDanmakuController.dispose();
     _controller = null;
     super.dispose();
